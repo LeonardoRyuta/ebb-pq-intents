@@ -64,18 +64,10 @@ describe("settlement ABI", () => {
   });
 
   it.runIf(existsSync(ARTIFACT))(
-    "matches the Foundry artifact (every hand-written item exists there)",
+    "is identical to the Foundry artifact (run `pnpm gen-abi` after forge build)",
     () => {
-      const art = JSON.parse(readFileSync(ARTIFACT, "utf8")) as { abi: { type: string; name?: string }[] };
-      const have = new Set(
-        art.abi
-          .filter((x) => x.type === "function")
-          .map((f) => toFunctionSignature(f as Parameters<typeof toFunctionSignature>[0])),
-      );
-      const missing = EBB_SETTLEMENT_ABI.filter((x) => x.type === "function" && x.name !== "hashOrder")
-        .map((f) => toFunctionSignature(f))
-        .filter((s) => !have.has(s));
-      expect(missing).toEqual([]);
+      const art = JSON.parse(readFileSync(ARTIFACT, "utf8")) as { abi: unknown[] };
+      expect(JSON.parse(JSON.stringify(EBB_SETTLEMENT_ABI))).toEqual(art.abi);
     },
   );
 });

@@ -179,7 +179,6 @@ export interface TxOverrides {
 
 export interface OrderState {
   filledSell: bigint;
-  cancelled: boolean;
   approvedKeyHash: Hex;
 }
 
@@ -219,8 +218,13 @@ export class EbbSettlementClient {
   }
 
   async orderState(orderHash: Hex): Promise<OrderState> {
-    const [filledSell, cancelled, approvedKeyHash] = await this.read("orderState", [orderHash]);
-    return { filledSell, cancelled, approvedKeyHash };
+    const [filledSell, approvedKeyHash] = await this.read("orderState", [orderHash]);
+    return { filledSell, approvedKeyHash };
+  }
+
+  /** Cancellation is keyed per maker: only `maker` can cancel under its own address. */
+  isCancelled(maker: Address, orderHash: Hex): Promise<boolean> {
+    return this.read("isCancelled", [canonicalAddress(maker), orderHash]);
   }
 
   makerEpoch(maker: Address): Promise<number> {

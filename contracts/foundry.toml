@@ -22,6 +22,8 @@ fail_on_revert = false
 # Real ML-DSA-87 verification through a Node verifier (vm.ffi). Run: FOUNDRY_PROFILE=ffi forge test
 [profile.ffi]
 ffi = true
+# Also lets script/GenFixtures.s.sol rewrite test/fixtures/mldsa87.json.
+fs_permissions = [{ access = "read-write", path = "./test/fixtures" }, { access = "read-write", path = "../deployments" }]
 
 [profile.ci.fuzz]
 runs = 1024
@@ -32,3 +34,12 @@ qore_mainnet = "https://evm.qore.host"
 
 [fmt]
 line_length = 110
+
+# forge-lint: lints excluded on purpose (each reviewed, see contracts/README.md "Static analysis").
+#  - block-timestamp: the Dutch-auction price and all deadlines are defined in block time by design.
+#  - require-revert-in-loop / calls-loop: fillBatch and cancel are atomic by design (all-or-nothing).
+#  - encode-packed-collision: EbbMessages builds human-readable signed text with labelled, fixed-format
+#    fields; it is never hashed with packed collisions in mind (rationale in EbbMessages.sol).
+[lint]
+exclude_lints = ["block-timestamp", "require-revert-in-loop", "calls-loop", "encode-packed-collision"]
+ignore = ["test/**", "script/**", "lib/**"]

@@ -36,7 +36,8 @@
     "lint": "biome check src test scripts",
     "lint:fix": "biome check --write src test scripts",
     "test": "vitest run",
-    "gen-vectors": "tsx scripts/gen-vectors.ts"
+    "gen-vectors": "tsx scripts/gen-vectors.ts",
+    "gen-abi": "tsx scripts/gen-abi.ts"
   },
   "dependencies": {
     "@cosmjs/stargate": "^0.39.0",

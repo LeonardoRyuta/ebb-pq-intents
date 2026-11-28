@@ -1,0 +1,14 @@
+{
+  "name": "@ebb/contracts-ffi",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Test-only ML-DSA-87 helpers that Foundry calls through vm.ffi",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.7.1"
+  }
+}
