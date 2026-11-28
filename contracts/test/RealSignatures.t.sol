@@ -101,7 +101,9 @@ contract RealSignaturesTest is Test {
         assertEq(s.cancelMessage(maker, _orderHashes()), _b(".cancelMessage"));
         assertEq(s.epochMessage(maker, Fixtures.NEW_EPOCH), _b(".epochMessage"));
         assertEq(
-            s.withdrawMessage(maker, Fixtures.qUsd(), Fixtures.WITHDRAW_AMOUNT, maker, 0, Fixtures.WITHDRAW_DEADLINE),
+            s.withdrawMessage(
+                maker, Fixtures.qUsd(), Fixtures.WITHDRAW_AMOUNT, maker, 0, Fixtures.WITHDRAW_DEADLINE
+            ),
             _b(".withdrawMessage")
         );
     }
@@ -192,9 +194,8 @@ contract RealSignaturesTest is Test {
 
     function test_ffi_precompileStandInViaStaticcall() public view {
         if (!ffiMode) return;
-        bytes memory data = abi.encodeWithSelector(
-            bytes4(0xf52bde0a), _pk(0), _b(".orderSignature0"), _b(".orderMessage")
-        );
+        bytes memory data =
+            abi.encodeWithSelector(bytes4(0xf52bde0a), _pk(0), _b(".orderSignature0"), _b(".orderMessage"));
         (bool ok, bytes memory ret) = PQC_VERIFY.staticcall(data);
         assertTrue(ok);
         assertEq(ret.length, 32);

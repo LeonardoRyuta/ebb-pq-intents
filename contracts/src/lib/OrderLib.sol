@@ -24,8 +24,8 @@ library OrderLib {
     ///         `0 < endBuyAmount <= startBuyAmount`, `startTime <= endTime <= deadline`.
     function isValid(IEbbSettlement.Order calldata order) internal pure returns (bool) {
         return order.maker != address(0) && order.sellToken != order.buyToken && order.sellAmount != 0
-            && order.endBuyAmount != 0 && order.endBuyAmount <= order.startBuyAmount && order.startTime <= order.endTime
-            && order.endTime <= order.deadline;
+            && order.endBuyAmount != 0 && order.endBuyAmount <= order.startBuyAmount
+            && order.startTime <= order.endTime && order.endTime <= order.deadline;
     }
 
     /// @notice Buy amount owed for the full `sellAmount` at time `t`.
@@ -34,7 +34,11 @@ library OrderLib {
     }
 
     /// @notice Buy amount owed for `sellFill` at time `t`: `ceil(sellFill * decayed(t) / sellAmount)`.
-    function buyOwed(IEbbSettlement.Order calldata order, uint256 sellFill, uint256 t) internal pure returns (uint256) {
+    function buyOwed(IEbbSettlement.Order calldata order, uint256 sellFill, uint256 t)
+        internal
+        pure
+        returns (uint256)
+    {
         return mulDivUp(sellFill, decayed(order, t), order.sellAmount);
     }
 

@@ -156,8 +156,9 @@ contract EbbHandler is Test {
         address solver = solvers[solverSeed % 5 == 0 ? 1 : 0];
         (uint128 filledBefore,,) = settlement.orderState(tr.hash);
         uint256 remaining = o.sellAmount - filledBefore;
-        uint128 amt =
-            o.partiallyFillable ? uint128(bound(amount, 1, remaining == 0 ? o.sellAmount : remaining)) : o.sellAmount;
+        uint128 amt = o.partiallyFillable
+            ? uint128(bound(amount, 1, remaining == 0 ? o.sellAmount : remaining))
+            : o.sellAmount;
         _fundSolver(solver, o);
         _ensureMakerBalance(o, amt);
         bool sendSig = !omitSig || solverSeed % 3 != 0;
@@ -182,17 +183,22 @@ contract EbbHandler is Test {
         Tracked storage b = orders[seedB % orders.length];
         IEbbSettlement.FillParams[] memory fs = new IEbbSettlement.FillParams[](2);
         fs[0] = IEbbSettlement.FillParams(
-            a.order, a.sig, a.order.partiallyFillable ? uint128(bound(amountA, 1, a.order.sellAmount)) : a.order.sellAmount
+            a.order,
+            a.sig,
+            a.order.partiallyFillable ? uint128(bound(amountA, 1, a.order.sellAmount)) : a.order.sellAmount
         );
         fs[1] = IEbbSettlement.FillParams(
-            b.order, b.sig, b.order.partiallyFillable ? uint128(bound(amountB, 1, b.order.sellAmount)) : b.order.sellAmount
+            b.order,
+            b.sig,
+            b.order.partiallyFillable ? uint128(bound(amountB, 1, b.order.sellAmount)) : b.order.sellAmount
         );
         _fundSolver(solvers[0], a.order);
         _fundSolver(solvers[0], b.order);
         _ensureMakerBalance(a.order, a.order.sellAmount);
         _ensureMakerBalance(b.order, b.order.sellAmount);
         bool mustRefuse = ghostCancelled[a.hash] || ghostCancelled[b.hash]
-            || a.order.epoch != settlement.makerEpoch(a.order.maker) || b.order.epoch != settlement.makerEpoch(b.order.maker);
+            || a.order.epoch != settlement.makerEpoch(a.order.maker)
+            || b.order.epoch != settlement.makerEpoch(b.order.maker);
         vm.prank(solvers[0]);
         try settlement.fillBatch(fs) {
             if (mustRefuse) _flag("batch filled a cancelled or stale-epoch order");
@@ -230,7 +236,8 @@ contract EbbHandler is Test {
         amount = bound(amount, 1, bal);
         uint256 nonce = settlement.withdrawNonce(maker);
         uint256 deadline = block.timestamp + 1 hours;
-        bytes memory sig = _sign(maker, settlement.withdrawMessage(maker, token, amount, maker, nonce, deadline));
+        bytes memory sig =
+            _sign(maker, settlement.withdrawMessage(maker, token, amount, maker, nonce, deadline));
         settlement.withdraw(maker, token, amount, maker, nonce, deadline, sig);
         ghostNonceUses[maker][nonce]++;
         ghostWithdrawals[maker]++;
@@ -255,7 +262,9 @@ contract EbbHandler is Test {
         // Old orders of this maker must be re-signed with the new key to fill: refresh their sigs so the
         // fuzzer can still exercise fills (cached approvals under the old key must NOT carry over).
         for (uint256 i; i < orders.length; ++i) {
-            if (orders[i].order.maker == maker) orders[i].sig = _sign(maker, settlement.orderMessage(orders[i].order));
+            if (orders[i].order.maker == maker) {
+                orders[i].sig = _sign(maker, settlement.orderMessage(orders[i].order));
+            }
         }
     }
 

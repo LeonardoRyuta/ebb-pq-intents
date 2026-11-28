@@ -262,7 +262,11 @@ contract QDayAttackTest is EbbBase {
 
     function test_stolenSolverKey_cannotRedirectProceeds() public {
         _fill(solver, honest, honestSig, 10e18);
-        assertEq(settlement.balanceOf(alice, address(qUsd)), 50_000e6 + 31_000e6, "proceeds to the signed recipient");
+        assertEq(
+            settlement.balanceOf(alice, address(qUsd)),
+            50_000e6 + 31_000e6,
+            "proceeds to the signed recipient"
+        );
         assertEq(settlement.balanceOf(solver, address(qUsd)), 0);
     }
 

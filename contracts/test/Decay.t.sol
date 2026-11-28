@@ -60,7 +60,9 @@ contract DecayTest is Test {
         assertEq(OrderLib.mulDivUp(1, 10, 3), 4);
         assertEq(OrderLib.mulDivUp(3, 10, 3), 10);
         assertEq(OrderLib.mulDivUp(1, 1, type(uint128).max), 1);
-        assertEq(OrderLib.mulDivUp(type(uint128).max, type(uint128).max, type(uint128).max), type(uint128).max);
+        assertEq(
+            OrderLib.mulDivUp(type(uint128).max, type(uint128).max, type(uint128).max), type(uint128).max
+        );
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -78,10 +80,14 @@ contract DecayTest is Test {
         t1 = bound(te, t0, type(uint40).max);
     }
 
-    function testFuzz_decay_boundedAndMonotonic(uint128 s, uint128 e, uint40 ts, uint40 te, uint40 ta, uint40 tb)
-        public
-        pure
-    {
+    function testFuzz_decay_boundedAndMonotonic(
+        uint128 s,
+        uint128 e,
+        uint40 ts,
+        uint40 te,
+        uint40 ta,
+        uint40 tb
+    ) public pure {
         (uint256 sb, uint256 eb, uint256 t0, uint256 t1) = _bound(s, e, ts, te);
         (uint256 a, uint256 b) = ta <= tb ? (uint256(ta), uint256(tb)) : (uint256(tb), uint256(ta));
         uint256 da = OrderLib.decay(sb, eb, t0, t1, a);
@@ -91,7 +97,10 @@ contract DecayTest is Test {
         assertGe(db, eb);
     }
 
-    function testFuzz_decay_roundsUpForMaker(uint128 s, uint128 e, uint40 ts, uint40 te, uint40 t) public pure {
+    function testFuzz_decay_roundsUpForMaker(uint128 s, uint128 e, uint40 ts, uint40 te, uint40 t)
+        public
+        pure
+    {
         (uint256 sb, uint256 eb, uint256 t0, uint256 t1) = _bound(s, e, ts, te);
         vm.assume(t1 > t0 + 1);
         uint256 tt = bound(t, t0 + 1, t1 - 1);
@@ -102,7 +111,10 @@ contract DecayTest is Test {
         assertGt((subtracted + 1) * (t1 - t0), (sb - eb) * (tt - t0), "within one unit of it");
     }
 
-    function testFuzz_buyOwed_ceilsInMakersFavour(uint128 sellAmount, uint128 sellFill, uint128 decayed) public pure {
+    function testFuzz_buyOwed_ceilsInMakersFavour(uint128 sellAmount, uint128 sellFill, uint128 decayed)
+        public
+        pure
+    {
         uint256 sa = bound(sellAmount, 1, type(uint128).max);
         uint256 sf = bound(sellFill, 1, sa);
         uint256 d = bound(decayed, 1, type(uint128).max);
@@ -120,9 +132,10 @@ contract PartialFillFuzzTest is EbbBase {
         return false;
     }
 
-    function testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve(uint128[6] memory fills, uint16[6] memory dts)
-        public
-    {
+    function testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve(
+        uint128[6] memory fills,
+        uint16[6] memory dts
+    ) public {
         IEbbSettlement.Order memory o = _order();
         bytes memory sig = _signOrder(ALICE_KEY, o);
         uint256 total;
@@ -161,7 +174,8 @@ contract PartialFillFuzzTest is EbbBase {
         uint256 solverBefore = qUsd.balanceOf(solver);
         _fill(solver, o, sig, amt);
         uint256 paid = solverBefore - qUsd.balanceOf(solver);
-        uint256 curve = OrderLib.decay(o.startBuyAmount, o.endBuyAmount, o.startTime, o.endTime, block.timestamp);
+        uint256 curve =
+            OrderLib.decay(o.startBuyAmount, o.endBuyAmount, o.startTime, o.endTime, block.timestamp);
         assertGe(paid * o.sellAmount, curve * amt);
         assertGe(curve, o.endBuyAmount);
         assertEq(paid, settlement.quoteFill(o, amt, block.timestamp));

@@ -172,7 +172,9 @@ contract EbbMessagesTest is Test {
         hs[1] = b;
         hs[2] = c;
         string memory m = string(s.cancelMessage(MAKER, hs));
-        assertTrue(_contains(m, string.concat("\norders:", vm.toString(keccak256(abi.encodePacked(a, b, c))))));
+        assertTrue(
+            _contains(m, string.concat("\norders:", vm.toString(keccak256(abi.encodePacked(a, b, c)))))
+        );
     }
 
     function testFuzz_epochMessages_injective(address m1, uint32 e1, address m2, uint32 e2) public view {

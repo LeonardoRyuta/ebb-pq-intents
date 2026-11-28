@@ -80,7 +80,9 @@ abstract contract EbbBase is Test {
         string memory json = vm.readFile(Fixtures.PATH);
         for (uint256 i; i < Fixtures.KEY_COUNT; ++i) {
             publicKeys.push(vm.parseJsonBytes(json, string.concat(".publicKey", vm.toString(i))));
-            secretKeys.push(ffiMode ? vm.parseJsonBytes(json, string.concat(".secretKey", vm.toString(i))) : bytes(""));
+            secretKeys.push(
+                ffiMode ? vm.parseJsonBytes(json, string.concat(".secretKey", vm.toString(i))) : bytes("")
+            );
         }
     }
 
@@ -132,7 +134,10 @@ abstract contract EbbBase is Test {
         return _sign(keyIndex, settlement.orderMessage(o));
     }
 
-    function _signCancel(uint256 keyIndex, address maker, bytes32[] memory hashes) internal returns (bytes memory) {
+    function _signCancel(uint256 keyIndex, address maker, bytes32[] memory hashes)
+        internal
+        returns (bytes memory)
+    {
         return _sign(keyIndex, settlement.cancelMessage(maker, hashes));
     }
 

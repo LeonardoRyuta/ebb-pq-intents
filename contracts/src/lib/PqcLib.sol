@@ -37,7 +37,8 @@ library PqcLib {
     ///      `registered && algorithmId == 1 && possessionProven && pubkey.length == 2592`.
     ///      The returned `bytes` aliases the returndata buffer in memory (no copy).
     function provenKey(address account) internal view returns (bytes memory pubkey) {
-        (bool ok, bytes memory ret) = PQC_KEY_STATUS.staticcall(abi.encodeWithSelector(KEY_STATUS_SELECTOR, account));
+        (bool ok, bytes memory ret) =
+            PQC_KEY_STATUS.staticcall(abi.encodeWithSelector(KEY_STATUS_SELECTOR, account));
         if (!ok || ret.length < MIN_KEY_STATUS_RETURN) revert IEbbSettlement.PqcUnavailable();
 
         uint256 registered;
@@ -50,7 +51,9 @@ library PqcLib {
             offset := mload(add(ret, 0x60))
             proven := mload(add(ret, 0x80))
         }
-        if (registered > 1 || proven > 1 || algorithmId > type(uint8).max) revert IEbbSettlement.PqcUnavailable();
+        if (registered > 1 || proven > 1 || algorithmId > type(uint8).max) {
+            revert IEbbSettlement.PqcUnavailable();
+        }
         // The length word must lie inside the returndata, after the head. ret.length >= 160 so no underflow.
         if (offset < KEY_STATUS_HEAD || offset > ret.length - 32) revert IEbbSettlement.PqcUnavailable();
 

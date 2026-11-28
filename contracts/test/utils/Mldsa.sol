@@ -34,7 +34,10 @@ library Mldsa {
         signature = abi.decode(VM.ffi(cmd), (bytes));
     }
 
-    function verify(bytes memory publicKey, bytes memory message, bytes memory signature) internal returns (bool) {
+    function verify(bytes memory publicKey, bytes memory message, bytes memory signature)
+        internal
+        returns (bool)
+    {
         string[] memory cmd = new string[](5);
         cmd[0] = "node";
         cmd[1] = "ffi/verify.mjs";

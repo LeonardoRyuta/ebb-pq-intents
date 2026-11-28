@@ -14,7 +14,13 @@ contract MiniAMM is TransientReentrancyGuard {
     /// @notice Liquidity was added.
     event LiquidityAdded(address indexed provider, uint256 amount0, uint256 amount1);
     /// @notice A swap executed.
-    event Swap(address indexed sender, address indexed tokenIn, uint256 amountIn, uint256 amountOut, address indexed to);
+    event Swap(
+        address indexed sender,
+        address indexed tokenIn,
+        uint256 amountIn,
+        uint256 amountOut,
+        address indexed to
+    );
 
     /// @notice A guarded function was re-entered.
     error Reentrancy();
@@ -63,6 +69,11 @@ contract MiniAMM is TransientReentrancyGuard {
         emit LiquidityAdded(msg.sender, in0, in1);
     }
 
+    /// @notice Both tracked reserves, `(reserve0, reserve1)`, ordered as `(token0, token1)`.
+    function reserves() external view returns (uint256, uint256) {
+        return (reserve0, reserve1);
+    }
+
     /// @notice Output for swapping `amountIn` of `tokenIn` at the current reserves (0.3% fee on input).
     function getAmountOut(address tokenIn, uint256 amountIn) public view returns (uint256) {
         (uint256 reserveIn, uint256 reserveOut) = _reserves(tokenIn);
@@ -106,7 +117,11 @@ contract MiniAMM is TransientReentrancyGuard {
     }
 
     /// @dev out = in*997*rOut / (rIn*1000 + in*997), rounded down (pool-favourable). Reverts on a zero result.
-    function _amountOut(uint256 amountIn, uint256 reserveIn, uint256 reserveOut) private pure returns (uint256 out) {
+    function _amountOut(uint256 amountIn, uint256 reserveIn, uint256 reserveOut)
+        private
+        pure
+        returns (uint256 out)
+    {
         if (amountIn == 0 || reserveIn == 0 || reserveOut == 0) revert ZeroAmount();
         uint256 inWithFee = amountIn * FEE_NUM;
         out = (inWithFee * reserveOut) / (reserveIn * FEE_DEN + inWithFee);

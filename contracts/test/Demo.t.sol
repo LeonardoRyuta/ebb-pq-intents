@@ -186,6 +186,11 @@ contract MiniAMMTest is Test {
         vm.prank(lp);
         amm.addLiquidity(10e6, 0);
         assertEq(amm.reserve0(), 3_000_010e6);
+        (uint256 r0, uint256 r1) = amm.reserves();
+        assertEq(r0, 3_000_010e6);
+        assertEq(r1, 1_000e18);
+        assertEq(amm.token0(), address(usd));
+        assertEq(amm.token1(), address(eth));
     }
 
     function test_swap_feeOnTransferInputPricedOnReceived() public {

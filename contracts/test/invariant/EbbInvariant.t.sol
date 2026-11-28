@@ -91,6 +91,8 @@ contract EbbInvariantTest is Test {
         console2.log("  refused: expired", handler.refusals(IEbbSettlement.OrderExpired.selector));
         console2.log("  refused: exclusivity", handler.refusals(IEbbSettlement.NotExclusiveFiller.selector));
         console2.log("  refused: needs re-sign", handler.refusals(IEbbSettlement.BadSignatureLength.selector));
-        console2.log("  refused: partial rule", handler.refusals(IEbbSettlement.PartialFillNotAllowed.selector));
+        console2.log(
+            "  refused: partial rule", handler.refusals(IEbbSettlement.PartialFillNotAllowed.selector)
+        );
     }
 }

@@ -36,7 +36,9 @@ contract Deploy is Script {
         string memory path = string.concat("../deployments/", vm.toString(block.chainid), ".json");
         try vm.writeFile(path, "{}") {}
         catch {
-            revert("Deploy: cannot write ../deployments/<chainid>.json; run `mkdir deployments` at the repo root");
+            revert(
+                "Deploy: cannot write ../deployments/<chainid>.json; run `mkdir deployments` at the repo root"
+            );
         }
 
         vm.startBroadcast();
@@ -66,7 +68,9 @@ contract Deploy is Script {
         }
     }
 
-    function _write(Deployed memory d, string memory cosmosChainId, address deployer, string memory path) internal {
+    function _write(Deployed memory d, string memory cosmosChainId, address deployer, string memory path)
+        internal
+    {
         string memory key = "deployment";
         vm.serializeUint(key, "chainId", block.chainid);
         vm.serializeString(key, "cosmosChainId", cosmosChainId);

@@ -22,9 +22,13 @@ contract MockPqcKeyStatus {
     }
 
     /// @notice Sets every field independently (for negative tests).
-    function setRecord(address account, bool registered, uint8 algorithmId, bytes calldata pubkey, bool proven)
-        external
-    {
+    function setRecord(
+        address account,
+        bool registered,
+        uint8 algorithmId,
+        bytes calldata pubkey,
+        bool proven
+    ) external {
         _keys[account] = KeyRecord(registered, algorithmId, proven, pubkey);
     }
 

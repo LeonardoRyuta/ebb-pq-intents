@@ -34,11 +34,13 @@ library EbbMessages {
 
     /// @notice CANCEL: `Ebb cancel v1\nchain:..\nsettlement:..\nmaker:<maker>\norders:<ordersDigest>`.
     /// @param digest `keccak256(abi.encodePacked(orderHashes))`, see `ordersDigest`.
-    function cancelMessage(bytes memory pre, uint256 chainId, address settlement, address maker, bytes32 digest)
-        internal
-        pure
-        returns (bytes memory)
-    {
+    function cancelMessage(
+        bytes memory pre,
+        uint256 chainId,
+        address settlement,
+        address maker,
+        bytes32 digest
+    ) internal pure returns (bytes memory) {
         return abi.encodePacked(
             pre,
             "Ebb cancel v1",
@@ -51,11 +53,13 @@ library EbbMessages {
     }
 
     /// @notice EPOCH: `Ebb epoch v1\nchain:..\nsettlement:..\nmaker:<maker>\nepoch:<newEpoch>`.
-    function epochMessage(bytes memory pre, uint256 chainId, address settlement, address maker, uint32 newEpoch)
-        internal
-        pure
-        returns (bytes memory)
-    {
+    function epochMessage(
+        bytes memory pre,
+        uint256 chainId,
+        address settlement,
+        address maker,
+        uint32 newEpoch
+    ) internal pure returns (bytes memory) {
         return abi.encodePacked(
             pre,
             "Ebb epoch v1",
@@ -112,7 +116,8 @@ library EbbMessages {
 
     /// @dev `\nchain:<CHAIN>\nsettlement:<SETTLEMENT>`, the lines shared by every message after its title.
     function _header(uint256 chainId, address settlement) private pure returns (bytes memory) {
-        return abi.encodePacked("\nchain:", toDecimalString(chainId), "\nsettlement:", toHexString(settlement));
+        return
+            abi.encodePacked("\nchain:", toDecimalString(chainId), "\nsettlement:", toHexString(settlement));
     }
 
     // ---------------------------------------------------------------------------------------------

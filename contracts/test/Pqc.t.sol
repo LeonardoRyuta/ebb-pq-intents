@@ -46,7 +46,9 @@ contract PqcTest is EbbBase {
         pure
         returns (bytes memory)
     {
-        return abi.encodePacked(registered, alg, offset, proven, pk.length, pk, new bytes((32 - pk.length % 32) % 32));
+        return abi.encodePacked(
+            registered, alg, offset, proven, pk.length, pk, new bytes((32 - pk.length % 32) % 32)
+        );
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -166,7 +168,9 @@ contract PqcTest is EbbBase {
     function test_keyStatus_nonCanonicalButInBoundsOffset_isAccepted() public {
         // A later (non-canonical) offset is fine as long as it is in bounds and after the head.
         bytes memory pk = publicKeys[ALICE_KEY];
-        _rawKeyStatus(abi.encodePacked(uint256(1), uint256(1), uint256(0xa0), uint256(1), uint256(0), pk.length, pk));
+        _rawKeyStatus(
+            abi.encodePacked(uint256(1), uint256(1), uint256(0xa0), uint256(1), uint256(0), pk.length, pk)
+        );
         IEbbSettlement.Order memory o = _order();
         bytes memory sig = _signOrder(ALICE_KEY, o);
         _fill(solver, o, sig, 1e18);
@@ -288,14 +292,18 @@ contract PqcTest is EbbBase {
         bytes memory message = settlement.orderMessage(o);
         bytes memory sig = _sign(ALICE_KEY, message);
         vm.expectCall(PQC_KEY_STATUS, abi.encodeWithSelector(bytes4(0x850dfe51), alice));
-        vm.expectCall(PQC_VERIFY, abi.encodeWithSelector(bytes4(0xf52bde0a), publicKeys[ALICE_KEY], sig, message));
+        vm.expectCall(
+            PQC_VERIFY, abi.encodeWithSelector(bytes4(0xf52bde0a), publicKeys[ALICE_KEY], sig, message)
+        );
         _fill(solver, o, sig, 1e18);
     }
 
     function test_exactPrecompileCalldata_withdraw() public {
         bytes memory message = settlement.withdrawMessage(alice, address(qEth), 1e18, carol, 0, T0);
         bytes memory sig = _sign(ALICE_KEY, message);
-        vm.expectCall(PQC_VERIFY, abi.encodeWithSelector(bytes4(0xf52bde0a), publicKeys[ALICE_KEY], sig, message));
+        vm.expectCall(
+            PQC_VERIFY, abi.encodeWithSelector(bytes4(0xf52bde0a), publicKeys[ALICE_KEY], sig, message)
+        );
         settlement.withdraw(alice, address(qEth), 1e18, carol, 0, T0, sig);
     }
 

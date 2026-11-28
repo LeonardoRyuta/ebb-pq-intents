@@ -67,7 +67,13 @@ contract EbbSettlementTest is EbbBase {
         o.epoch = 7;
         o.partiallyFillable = false;
         bytes memory a = abi.encode(
-            settlement.ORDER_TYPEHASH(), o.maker, o.sellToken, o.buyToken, o.recipient, o.sellAmount, o.startBuyAmount
+            settlement.ORDER_TYPEHASH(),
+            o.maker,
+            o.sellToken,
+            o.buyToken,
+            o.recipient,
+            o.sellAmount,
+            o.startBuyAmount
         );
         bytes memory b = abi.encode(o.endBuyAmount, o.startTime, o.endTime, o.deadline, o.exclusiveFiller);
         bytes memory c = abi.encode(o.exclusivityEnd, o.epoch, o.partiallyFillable, o.salt);

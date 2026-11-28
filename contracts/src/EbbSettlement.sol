@@ -133,7 +133,9 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
     }
 
     /// @dev Steps 4-6: price, balance check, effects, then the measured pull and the payout.
-    function _settle(Order calldata order, bytes32 orderHash, OrderState storage st, uint128 sellFill) private {
+    function _settle(Order calldata order, bytes32 orderHash, OrderState storage st, uint128 sellFill)
+        private
+    {
         address maker = order.maker;
         address sellToken = order.sellToken;
         address buyToken = order.buyToken;
@@ -223,7 +225,9 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
 
     /// @dev Authorises, then applies the withdrawal (nonce bump, debit, event, transfer).
     function _executeWithdraw(EbbMessages.Withdrawal memory w, bytes calldata sig) private {
-        PqcLib.authorize(w.maker, sig, EbbMessages.withdrawMessage(_prefix(), block.chainid, address(this), w));
+        PqcLib.authorize(
+            w.maker, sig, EbbMessages.withdrawMessage(_prefix(), block.chainid, address(this), w)
+        );
         withdrawNonce[w.maker] = w.nonce + 1;
         // The balance was checked by the caller and nothing in between can lower it.
         unchecked {
@@ -261,7 +265,12 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
     }
 
     /// @inheritdoc IEbbSettlement
-    function quoteFill(Order calldata order, uint128 sellFill, uint256 t) external pure override returns (uint256) {
+    function quoteFill(Order calldata order, uint128 sellFill, uint256 t)
+        external
+        pure
+        override
+        returns (uint256)
+    {
         if (!OrderLib.isValid(order)) revert InvalidOrder();
         return OrderLib.buyOwed(order, sellFill, t);
     }
@@ -305,11 +314,14 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
     // ---------------------------------------------------------------------------------------------
 
     /// @dev Packs the withdrawal fields into memory field by field (keeps the stack shallow).
-    function _withdrawal(address maker, address token, uint256 amount, address to, uint256 nonce, uint256 deadline)
-        private
-        pure
-        returns (EbbMessages.Withdrawal memory w)
-    {
+    function _withdrawal(
+        address maker,
+        address token,
+        uint256 amount,
+        address to,
+        uint256 nonce,
+        uint256 deadline
+    ) private pure returns (EbbMessages.Withdrawal memory w) {
         w.maker = maker;
         w.token = token;
         w.amount = amount;
@@ -333,7 +345,11 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
         return EbbMessages.orderMessage(_prefix(), block.chainid, address(this), orderHash);
     }
 
-    function _cancelMessage(address maker, bytes32[] calldata orderHashes) private view returns (bytes memory) {
+    function _cancelMessage(address maker, bytes32[] calldata orderHashes)
+        private
+        view
+        returns (bytes memory)
+    {
         return EbbMessages.cancelMessage(
             _prefix(), block.chainid, address(this), maker, EbbMessages.ordersDigest(orderHashes)
         );

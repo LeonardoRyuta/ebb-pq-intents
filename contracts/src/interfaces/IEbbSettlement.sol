@@ -78,7 +78,9 @@ interface IEbbSettlement {
     /// @notice `maker` moved to `epoch`; every order signed for an older epoch is dead.
     event EpochBumped(address indexed maker, uint32 epoch);
     /// @notice `amount` of `token` left `maker`'s internal balance for `to` under withdraw nonce `nonce`.
-    event Withdrawn(address indexed maker, address indexed token, address indexed to, uint256 amount, uint256 nonce);
+    event Withdrawn(
+        address indexed maker, address indexed token, address indexed to, uint256 amount, uint256 nonce
+    );
 
     // ---------------------------------------------------------------------------------------------
     // Errors

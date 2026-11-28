@@ -24,7 +24,10 @@ contract TokensTest is EbbBase {
         vm.stopPrank();
     }
 
-    function _orderWith(address sellToken, address buyToken) internal returns (IEbbSettlement.Order memory o) {
+    function _orderWith(address sellToken, address buyToken)
+        internal
+        returns (IEbbSettlement.Order memory o)
+    {
         o = _order();
         o.sellToken = sellToken;
         o.buyToken = buyToken;
@@ -261,7 +264,10 @@ contract TokensTest is EbbBase {
 
         _depositMock(alice, t, 100);
         bytes memory sig = _signWithdraw(ALICE_KEY, alice, address(t), 50, alice, 0, T0);
-        t.arm(address(settlement), abi.encodeCall(settlement.withdraw, (alice, address(t), 50, alice, 0, T0, sig)));
+        t.arm(
+            address(settlement),
+            abi.encodeCall(settlement.withdraw, (alice, address(t), 50, alice, 0, T0, sig))
+        );
         settlement.withdraw(alice, address(t), 50, alice, 0, T0, sig);
         assertEq(t.lastRevertData(), abi.encodeWithSelector(IEbbSettlement.Reentrancy.selector));
         assertEq(settlement.balanceOf(alice, address(t)), 50);
