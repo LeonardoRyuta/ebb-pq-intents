@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Night sea, moonlight, water. One accent (moon); tide is the data colour of the ebbing level. */
+  --color-abyss: #050a12;
+  --color-deep: #0a1320;
+  --color-shoal: #0f1b2c;
+  --color-reef: #15243a;
+  --color-line: #1c2b42;
+  --color-line-strong: #2b3e5b;
+  --color-foam: #e8eef6;
+  --color-mist: #9aabc0;
+  --color-haze: #6b7d95;
+  --color-moon: #f2c660;
+  --color-moon-soft: #f2c66024;
+  --color-moon-ink: #1b1505;
+  --color-tide: #3b8edb;
+  --color-tide-bright: #6cb6f5;
+  --color-tide-deep: #143e6b;
+  --color-ok: #3dd69a;
+  --color-ok-soft: #3dd69a1f;
+  --color-bad: #ff6270;
+  --color-bad-soft: #ff62701f;
+  --color-warn: #ffa64d;
+  --color-warn-soft: #ffa64d1f;
+
+  --radius-panel: 14px;
+  --radius-control: 8px;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-sine: cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-abyss);
+  }
+  body {
+    margin: 0;
+    background: var(--color-abyss);
+    color: var(--color-foam);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "ss01" 0;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-moon) 35%, transparent);
+    color: var(--color-foam);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-moon);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  /* Thin, low-contrast scrollbars that don't fight the content. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+@layer components {
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+  .panel {
+    background: color-mix(in srgb, var(--color-deep) 88%, transparent);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    backdrop-filter: blur(6px);
+  }
+  .field {
+    background: var(--color-shoal);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-control);
+    color: var(--color-foam);
+    transition: border-color 140ms var(--ease-out-quint), background-color 140ms var(--ease-out-quint);
+  }
+  .field:hover {
+    border-color: var(--color-line-strong);
+  }
+  .field:focus-within {
+    border-color: color-mix(in srgb, var(--color-moon) 70%, transparent);
+  }
+  .field[data-invalid="true"] {
+    border-color: color-mix(in srgb, var(--color-bad) 70%, transparent);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 40px;
+    padding: 0 1rem;
+    border-radius: var(--radius-control);
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: 0.005em;
+    transition:
+      background-color 140ms var(--ease-out-quint),
+      border-color 140ms var(--ease-out-quint),
+      color 140ms var(--ease-out-quint),
+      transform 120ms var(--ease-out-quint);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn-primary {
+    background: var(--color-moon);
+    color: var(--color-moon-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #f7d482;
+  }
+  .btn-primary:disabled {
+    background: color-mix(in srgb, var(--color-moon) 30%, var(--color-shoal));
+    color: color-mix(in srgb, var(--color-moon-ink) 70%, var(--color-mist));
+  }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--color-line-strong);
+    color: var(--color-foam);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--color-shoal);
+    border-color: var(--color-haze);
+  }
+  .btn-danger {
+    background: var(--color-bad-soft);
+    border: 1px solid color-mix(in srgb, var(--color-bad) 45%, transparent);
+    color: #ffb3ba;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-bad) 22%, transparent);
+  }
+  .btn:disabled {
+    opacity: 0.6;
+  }
+  .label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-mist);
+  }
+  .hash {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* The water surface in the tide chart breathes slowly. Off when the user prefers less motion. */
+@keyframes swell {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-24px);
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.swell {
+  animation: swell 7s var(--ease-in-out-sine) infinite;
+}
+.caret {
+  animation: blink 1.1s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .swell,
+  .caret {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
