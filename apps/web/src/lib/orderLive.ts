@@ -1,5 +1,5 @@
 import type { OrderRow } from "../data/types";
-import { decayedBuyAmountAtMs } from "./decay";
+import { decayedBuyAmountAtMs } from "./ebb";
 import { fmtDuration } from "./format";
 
 /** Live numbers for one order at `nowMs`. */

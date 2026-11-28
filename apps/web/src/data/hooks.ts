@@ -1,22 +1,37 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAccount } from "wagmi";
-import { USE_MOCK, ebb } from "./client";
+import { ebb } from "./client";
 import { DEMO_MAKER } from "./mockClient";
-import type { Address, Balances, PqcKeyStatus, TokenSymbol } from "./types";
+import { useSignerInfo } from "./signer";
+import type { Address, Balances, PqcKeyStatus } from "./types";
 import { useEbb } from "./store";
 
-/** The account the UI acts for: the connected wallet, or the demo maker in mock mode. */
-export function useMaker(): { address: Address | undefined; isDemo: boolean; isConnected: boolean } {
+/** True once the data source is chosen and serving; null while loading. */
+export function useIsMock(): boolean | null {
+  return useEbb((s) => (s.config ? s.config.mock : null));
+}
+
+/**
+ * The maker the UI acts for:
+ * - in relay mode, the active ML-DSA signer's address (QoreX or the demo signer), else the connected wallet;
+ * - in mock mode, the connected wallet, else the demo maker.
+ */
+export function useMaker(): { address: Address | undefined; isDemo: boolean; isConnected: boolean; wallet: Address | undefined } {
   const { address, isConnected } = useAccount();
-  if (address) return { address: address.toLowerCase() as Address, isDemo: false, isConnected };
-  if (USE_MOCK) return { address: DEMO_MAKER, isDemo: true, isConnected: false };
-  return { address: undefined, isDemo: false, isConnected: false };
+  const signer = useSignerInfo();
+  const mock = useIsMock();
+  const wallet = address ? (address.toLowerCase() as Address) : undefined;
+  if (mock === false && signer) return { address: signer.address, isDemo: signer.kind === "demo", isConnected, wallet };
+  if (wallet) return { address: wallet, isDemo: false, isConnected, wallet };
+  if (mock) return { address: DEMO_MAKER, isDemo: true, isConnected: false, wallet };
+  return { address: undefined, isDemo: false, isConnected: false, wallet };
 }
 
 export function useKeyStatus(addr: Address | undefined) {
+  const ready = useEbb((s) => s.status === "ready");
   const [result, setResult] = useState<{ addr: Address; status: PqcKeyStatus | null } | null>(null);
   useEffect(() => {
-    if (!addr) return;
+    if (!addr || !ready) return;
     let live = true;
     ebb
       .keyStatus(addr)
@@ -25,18 +40,19 @@ export function useKeyStatus(addr: Address | undefined) {
     return () => {
       live = false;
     };
-  }, [addr]);
+  }, [addr, ready]);
   const current = result && result.addr === addr ? result : null;
   return { status: current?.status ?? null, loading: !!addr && !current };
 }
 
-/** Balances, refreshed on demand and after fills that involve the owner. */
+/** Balances, refreshed on demand and after each fill. */
 export function useBalances(owner: Address | undefined) {
+  const ready = useEbb((s) => s.status === "ready");
   const [data, setData] = useState<Balances | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lastFill = useEbb((s) => s.lastFill);
   const refresh = useCallback(() => {
-    if (!owner) return;
+    if (!owner || !ready) return;
     ebb
       .balances(owner)
       .then((b) => {
@@ -44,16 +60,9 @@ export function useBalances(owner: Address | undefined) {
         setError(null);
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, [owner]);
+  }, [owner, ready]);
   useEffect(() => {
     refresh();
   }, [refresh, lastFill]);
-  return { data: owner ? data : null, error, refresh };
+  return { data: owner && data?.owner === owner ? data : null, error, refresh };
 }
-
-export function useTokenInfo(sym: TokenSymbol) {
-  const cfg = useEbb((s) => s.config);
-  return cfg?.tokens[sym] ?? { symbol: sym, address: "0x" as Address, decimals: sym === "qUSD" ? 6 : 18 };
-}
-
-export const DECIMALS: Record<TokenSymbol, number> = { qUSD: 6, qETH: 18 };

@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { emitPulse } from "../lib/pulse";
-import { ebb } from "./client";
+import { ebb, selectClient } from "./client";
 import type { EbbConfig, EbbEvent, FillEvent, Hex, MarketTick, OrderRow, SolverLogEvent, WindowEvent } from "./types";
 
 export interface EbbState {
@@ -65,17 +65,19 @@ function apply(e: EbbEvent) {
 export function startEbb() {
   if (started) return;
   started = true;
-  Promise.all([ebb.getConfig(), ebb.listOrders()])
+  selectClient()
+    .then(() => Promise.all([ebb.getConfig(), ebb.listOrders()]))
     .then(([config, rows]) => {
       const m = new Map(state.orders);
       for (const r of rows) m.set(r.orderHash, r);
       set({ config, orders: m, status: "ready" });
+      // Subscribe after the first list so fills can be matched to known orders.
+      if (!subscribed) {
+        subscribed = true;
+        ebb.subscribe(apply);
+      }
     })
     .catch((err: unknown) => set({ status: "error", error: err instanceof Error ? err.message : String(err) }));
-  if (!subscribed) {
-    subscribed = true;
-    ebb.subscribe(apply);
-  }
 }
 let subscribed = false;
 

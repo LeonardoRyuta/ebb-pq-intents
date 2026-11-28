@@ -1,7 +1,7 @@
 import type {
   Address,
   AttackResult,
-  AttackScenarioId,
+  AttackPlan,
   Balances,
   DepositStep,
   EbbConfig,
@@ -66,8 +66,10 @@ export interface EbbClient {
     confirm?: ConfirmSign,
   ): Promise<SignedAction>;
 
-  /** Attack console: replay one step of scripts/attack.ts against the deployment. */
-  runAttack(scenario: AttackScenarioId): Promise<AttackResult>;
+  /** Attack console: the scenarios and where they come from (mock simulation, or a recorded real run). */
+  attackPlan(): Promise<AttackPlan>;
+  /** Play one scenario of the plan. In relay mode this replays the recorded result; it sends nothing. */
+  runAttack(scenarioId: string): Promise<AttackResult>;
 }
 
 /** Thrown when the user declines a signature in the UI preview or the wallet. */
