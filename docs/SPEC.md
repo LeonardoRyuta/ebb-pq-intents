@@ -79,14 +79,14 @@ Contract rules: use `staticcall`. Revert `PqcUnavailable()` if the call fails or
 
 No owner, no admin, no upgradability, no ETH handling. Reentrancy guard uses transient storage.
 
-Storage: `balanceOf[owner][token]`, `orderState[orderHash] = {uint128 filledSell; bool cancelled; bytes32 approvedKeyHash}`, `makerEpoch[maker]` (uint32), `withdrawNonce[maker]` (uint256).
+Storage: `balanceOf[owner][token]`, `orderState[orderHash] = {uint128 filledSell; bytes32 approvedKeyHash}`, `cancelled[maker][orderHash]` (**per maker** — a maker can only cancel under its own address; fill checks `cancelled[order.maker][hash]`), `makerEpoch[maker]` (uint32), `withdrawNonce[maker]` (uint256).
 
 | Function | Auth | Behaviour |
 |---|---|---|
 | `deposit(address token, uint256 amount, address onBehalfOf)` | none | `transferFrom(msg.sender)`. Credits the measured balance delta to `onBehalfOf` |
 | `fill(Order order, bytes sig, uint128 sellFill)` | ML-DSA order sig | See below; `msg.sender` is the filler |
 | `fillBatch(FillParams[] fills)` | per order | `struct FillParams { Order order; bytes sig; uint128 sellFill; }`. Atomic: all fills or none |
-| `cancel(address maker, bytes32[] orderHashes, bytes sig)` | ML-DSA CANCEL | `orderHashes.length > 0` (else `ZeroAmount`). Marks each order cancelled (idempotent). Anyone may relay |
+| `cancel(address maker, bytes32[] orderHashes, bytes sig)` | ML-DSA CANCEL | `orderHashes.length > 0` (else `ZeroAmount`). Sets `cancelled[maker][h]` for each (idempotent; only affects orders whose `order.maker == maker`). Anyone may relay |
 | `bumpEpoch(address maker, uint32 newEpoch, bytes sig)` | ML-DSA EPOCH | Requires `newEpoch > makerEpoch[maker]` |
 | `hashOrder(Order) view returns (bytes32)` | — | Canonical hash (§1) |
 | `withdraw(address maker, address token, uint256 amount, address to, uint256 nonce, uint256 deadline, bytes sig)` | ML-DSA WITHDRAW | `nonce == withdrawNonce[maker]`, `block.timestamp <= deadline`, `to != 0`. Bump the nonce, debit, emit, transfer |
