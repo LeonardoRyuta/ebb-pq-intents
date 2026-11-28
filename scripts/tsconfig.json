@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "noEmit": true,
+    "paths": {
+      "@ebb/sdk": ["../packages/ebb-sdk/src/index.ts"],
+      "@ebb/sdk/node": ["../packages/ebb-sdk/src/node/index.ts"]
+    }
+  },
+  "include": ["src"]
+}
