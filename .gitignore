@@ -32,3 +32,6 @@ wallet*.json
 .DS_Store
 Thumbs.db
 *.log
+
+# agent worktrees
+.claude/worktrees/
