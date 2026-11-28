@@ -1,0 +1,160 @@
+<!doctype html>
+<!-- Ebb featured image (1920x1080, 16:9). Render: see docs/FEATURED_IMAGE.md. Colours and fonts match apps/web/src/styles/index.css. MIT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Ebb featured image</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=block" rel="stylesheet" />
+<style>
+  :root {
+    --abyss: #050a12; --deep: #0a1320; --shoal: #0f1b2c; --line: #1c2b42; --line-strong: #2b3e5b;
+    --foam: #e8eef6; --mist: #9aabc0; --haze: #6b7d95;
+    --moon: #f2c660; --tide: #3b8edb; --tide-bright: #6cb6f5; --tide-deep: #143e6b;
+    --ok: #3dd69a; --bad: #ff6270;
+  }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--abyss); }
+  body { font-family: "Schibsted Grotesk", system-ui, sans-serif; color: var(--foam); -webkit-font-smoothing: antialiased; }
+  .stage { position: relative; width: 1920px; height: 1080px; }
+  svg.bg { position: absolute; inset: 0; }
+  .copy { position: absolute; left: 140px; top: 190px; width: 880px; }
+  .mark { display: flex; align-items: center; gap: 34px; }
+  .word { font-weight: 900; font-size: 236px; letter-spacing: -0.055em; line-height: 0.9; }
+  .tag { margin-top: 48px; font-size: 47px; font-weight: 600; line-height: 1.16; letter-spacing: -0.012em; }
+  .tag em { font-style: normal; color: var(--moon); }
+  .sub { margin-top: 30px; font-size: 29px; color: var(--mist); line-height: 1.45; max-width: 800px; }
+  .chips { position: absolute; left: 140px; bottom: 110px; display: flex; gap: 14px; }
+  .chip { font-family: "IBM Plex Mono", monospace; font-size: 20px; color: var(--mist); padding: 12px 20px;
+          border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(10,19,32,0.78); }
+  .chip b { color: var(--foam); font-weight: 600; }
+  .card { position: absolute; right: 130px; top: 150px; width: 760px; height: 560px; border-radius: 22px;
+          background: rgba(10,19,32,0.86); border: 1px solid var(--line); box-shadow: 0 40px 120px rgba(0,0,0,0.45); }
+  .card h3 { margin: 34px 40px 0; font-size: 30px; font-weight: 800; letter-spacing: -0.01em; }
+  .card p { margin: 6px 40px 0; font-size: 21px; color: var(--mist); }
+  .stat { position: absolute; right: 130px; bottom: 110px; width: 760px; height: 190px; border-radius: 22px;
+          background: linear-gradient(90deg, rgba(61,214,154,0.13), rgba(10,19,32,0.86) 70%);
+          border: 1px solid rgba(61,214,154,0.42); display: flex; align-items: center; gap: 36px; padding: 0 44px; box-sizing: border-box; }
+  .big { font-size: 118px; font-weight: 900; letter-spacing: -0.05em; line-height: 1; }
+  .big .of { color: var(--haze); }
+  .stat .lbl { font-size: 34px; font-weight: 800; line-height: 1.15; }
+  .stat .lbl span { display: block; font-size: 21px; font-weight: 400; color: var(--mist); margin-top: 8px; white-space: nowrap; font-family: "IBM Plex Mono", monospace; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <!-- Background: a skewed 2-D lattice (same basis vectors as apps/web LatticeField), scaled 1.5x -->
+  <svg class="bg" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+    <defs>
+      <radialGradient id="vign" cx="38%" cy="42%" r="75%">
+        <stop offset="0" stop-color="#050a12" stop-opacity="0.55" />
+        <stop offset="0.6" stop-color="#050a12" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="deepfade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0.55" stop-color="#143e6b" stop-opacity="0" />
+        <stop offset="1" stop-color="#143e6b" stop-opacity="0.35" />
+      </linearGradient>
+    </defs>
+    <g id="lattice"></g>
+    <rect width="1920" height="1080" fill="url(#vign)" />
+    <rect width="1920" height="1080" fill="url(#deepfade)" />
+  </svg>
+
+  <div class="copy">
+    <div class="mark">
+      <svg width="220" height="204" viewBox="0 0 28 26" aria-hidden="true">
+        <path d="M2 6.5 C 8 3.5, 14 9.5, 26 6.5" stroke="#f2c660" stroke-width="2.6" stroke-linecap="round" fill="none" />
+        <path d="M5 13.5 C 10 11, 15 16, 23 13.5" stroke="#6cb6f5" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.9" />
+        <path d="M8 20.5 C 12 18.5, 15 22.5, 20 20.5" stroke="#3b8edb" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.7" />
+      </svg>
+      <div class="word">ebb</div>
+    </div>
+    <div class="tag">Post-quantum Dutch-auction intents.<br /><em>A stolen ECDSA key moves nothing.</em></div>
+    <div class="sub">Makers sign with ML-DSA-87. The price ebbs to their floor. Solvers fill through scoped windows on QoreChain.</div>
+  </div>
+
+  <div class="chips">
+    <div class="chip"><b>pqcVerify</b> 0x…0a01</div>
+    <div class="chip"><b>pqcKeyStatus</b> 0x…0a02</div>
+    <div class="chip"><b>scoped</b> EVM windows</div>
+  </div>
+
+  <div class="card">
+    <h3>The ebb</h3>
+    <p>What the maker receives, from signing to deadline</p>
+    <svg width="760" height="440" viewBox="0 0 760 440" style="position:absolute;left:0;bottom:0" aria-hidden="true">
+      <defs>
+        <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3b8edb" stop-opacity="0.55" />
+          <stop offset="1" stop-color="#143e6b" stop-opacity="0.05" />
+        </linearGradient>
+      </defs>
+      <!-- axes / guides -->
+      <line x1="60" y1="370" x2="710" y2="370" stroke="#1c2b42" stroke-width="2" />
+      <line x1="60" y1="100" x2="710" y2="100" stroke="#1c2b42" stroke-width="1.5" stroke-dasharray="4 8" />
+      <line x1="60" y1="300" x2="710" y2="300" stroke="#ff6270" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="8 8" />
+      <!-- market (AMM) level as a wave -->
+      <path d="M60 222 C 100 212, 140 232, 180 222 S 260 212, 300 222 S 380 232, 420 222 S 500 212, 540 222 S 620 232, 660 222 S 700 216, 710 220 L 710 370 L 60 370 Z" fill="url(#water)" />
+      <path d="M60 222 C 100 212, 140 232, 180 222 S 260 212, 300 222 S 380 232, 420 222 S 500 212, 540 222 S 620 232, 660 222 S 700 216, 710 220" fill="none" stroke="#6cb6f5" stroke-width="2.5" />
+      <!-- decay curve: start → floor → deadline -->
+      <path d="M60 100 L 120 100 L 470 300 L 710 300" fill="none" stroke="#e8eef6" stroke-width="4" stroke-linejoin="round" />
+      <!-- fill point where the curve crosses the market -->
+      <line x1="336" y1="70" x2="336" y2="370" stroke="#f2c660" stroke-width="2.5" />
+      <circle cx="336" cy="222" r="11" fill="#f2c660" stroke="#050a12" stroke-width="3" />
+      <rect x="248" y="44" width="176" height="40" rx="20" fill="#f2c660" />
+      <text x="336" y="71" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="20" font-weight="600" fill="#1b1505">solver fills</text>
+      <!-- labels -->
+      <text x="128" y="88" font-family="IBM Plex Mono, monospace" font-size="19" fill="#9aabc0">start</text>
+      <text x="704" y="290" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="19" fill="#ff6270">floor</text>
+      <text x="704" y="212" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="19" fill="#6cb6f5">market</text>
+      <text x="60" y="404" font-family="IBM Plex Mono, monospace" font-size="18" fill="#6b7d95">start</text>
+      <text x="470" y="404" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="18" fill="#6b7d95">floor reached</text>
+      <text x="710" y="404" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="18" fill="#6b7d95">deadline</text>
+    </svg>
+  </div>
+
+  <div class="stat">
+    <div class="big" style="color:#3dd69a">9<span class="of">/9</span></div>
+    <div class="lbl">attacks refused<span>stolen ECDSA key · 0 tokens moved</span></div>
+  </div>
+</div>
+<script>
+  // Draw the lattice: nodes i*B1 + j*B2 (B1=(93,15), B2=(28.5,85.5)), links to i+1 and j+1.
+  const B1 = { x: 93, y: 15 }, B2 = { x: 28.5, y: 85.5 };
+  const W = 1920, H = 1080, g = document.getElementById("lattice"), NS = "http://www.w3.org/2000/svg";
+  const span = 40, pts = {};
+  for (let i = -span; i <= span; i++) for (let j = -span; j <= span; j++) {
+    const x = i * B1.x + j * B2.x, y = i * B1.y + j * B2.y;
+    if (x > -120 && x < W + 120 && y > -120 && y < H + 120) pts[i + "," + j] = { x, y };
+  }
+  let d = "";
+  for (const k in pts) {
+    const [i, j] = k.split(",").map(Number), p = pts[k];
+    const r = pts[(i + 1) + "," + j], dn = pts[i + "," + (j + 1)];
+    if (r) d += `M${p.x} ${p.y}L${r.x} ${r.y}`;
+    if (dn) d += `M${p.x} ${p.y}L${dn.x} ${dn.y}`;
+  }
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", d); path.setAttribute("stroke", "rgba(120,150,190,0.10)"); path.setAttribute("stroke-width", "1.2"); path.setAttribute("fill", "none");
+  g.appendChild(path);
+  // A few nodes lit in the app's pulse colours (sign = moon, fill = tide, refuse = bad), fading with distance.
+  const glows = [ { cx: 1500, cy: 90, c: "108,182,245" }, { cx: 1900, cy: 760, c: "255,98,112" }, { cx: 40, cy: 1060, c: "242,198,96" } ];
+  for (const k in pts) {
+    const p = pts[k];
+    const dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("cx", p.x); dot.setAttribute("cy", p.y); dot.setAttribute("r", 1.8);
+    dot.setAttribute("fill", "rgba(150,175,210,0.30)");
+    g.appendChild(dot);
+    for (const gl of glows) {
+      const dist = Math.hypot(p.x - gl.cx, p.y - gl.cy);
+      if (dist < 340) {
+        const f = 1 - dist / 340, c = document.createElementNS(NS, "circle");
+        c.setAttribute("cx", p.x); c.setAttribute("cy", p.y); c.setAttribute("r", 2.4 + 3 * f);
+        c.setAttribute("fill", `rgba(${gl.c},${(0.85 * f).toFixed(3)})`);
+        g.appendChild(c);
+      }
+    }
+  }
+</script>
+</body>
+</html>
