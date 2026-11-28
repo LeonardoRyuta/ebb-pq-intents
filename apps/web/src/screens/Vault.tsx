@@ -9,7 +9,7 @@ import { ebb } from "../data/client";
 import { useBalances, useMaker } from "../data/hooks";
 import { useEbb } from "../data/store";
 import type { Address, DepositStep, TokenSymbol } from "../data/types";
-import { fmtAmount, safeParseUnits } from "../lib/format";
+import { fmtAmount, safeParseUnits, shortHex } from "../lib/format";
 import { pulseFrom } from "../lib/pulse";
 import { DECIMALS } from "../lib/tokens";
 
@@ -160,20 +160,21 @@ export function VaultScreen() {
         </section>
 
         <section className="panel" aria-labelledby="rot-h">
-          <PanelHead title={<span id="rot-h">Key rotation is a cancel-all too</span>} />
+          <PanelHead title={<span id="rot-h">What a key rotation does to your orders</span>} />
           <div className="space-y-3 px-5 py-4 text-[13.5px] leading-relaxed text-mist">
             <p>
               The first fill of each order verifies your ML-DSA-87 signature and caches <span className="hash text-foam">keccak256(pubkey)</span> next to
               it. Later partial fills compare that hash with the key <span className="hash text-foam">pqcKeyStatus</span> reports in that block.
             </p>
             <p>
-              Rotate your post-quantum key in QoreX and the hash no longer matches. Every cached approval and every unfilled signature stops working
-              at once. If you think a device is compromised, rotating is the strongest cancel there is.
+              Rotate your post-quantum key in QoreX and the hash no longer matches, so cached approvals and unfilled signatures stop working. That
+              holds only while the old key stays unregistered: rotating back to it revives them.
             </p>
             <div className="flex items-start gap-3 rounded-[var(--radius-control)] border border-line bg-shoal/70 px-4 py-3">
               <KeyRound className="mt-0.5 size-4 shrink-0 text-moon" aria-hidden />
               <p>
-                QoreX → your account → <span className="text-foam">Rotate post-quantum key</span>. Re-sign any orders you still want afterwards.
+                For a permanent cancel-all, use <span className="text-foam">Cancel all orders</span> above: it raises your epoch, and an epoch never goes
+                back down.
               </p>
             </div>
           </div>
@@ -249,7 +250,10 @@ function DepositCard({ owner, wallet, onDone }: { owner: Address; wallet?: Recor
           {step ? <Spinner /> : null}
           {step === "approving" ? "Approving…" : step === "depositing" ? "Depositing…" : needsApprove ? "Approve and deposit" : "Deposit"}
         </button>
-        <p className="text-[12px] text-haze">QoreX opens a ten-minute window for each tx and asks for a second tap, because contract calls can't be simulated on QoreChain yet.</p>
+        <p className="text-[12px] text-haze">
+          Paid from your connected wallet and credited to {shortHex(owner)}, which needs a proven ML-DSA-87 key. QoreX opens a ten-minute window for each
+          tx and asks for a second tap, because contract calls can't be simulated on QoreChain yet.
+        </p>
       </div>
     </section>
   );

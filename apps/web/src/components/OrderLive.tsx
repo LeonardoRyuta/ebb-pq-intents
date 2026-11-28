@@ -1,5 +1,5 @@
 import type { OrderRow } from "../data/types";
-import { decayProgress } from "../lib/decay";
+import { decayProgress } from "../lib/ebb";
 
 /** The ebbing level of one order: how much of the start→floor gap is still above water. */
 export function TideBar({ row, nowMs, className = "" }: { row: OrderRow; nowMs: number; className?: string }) {

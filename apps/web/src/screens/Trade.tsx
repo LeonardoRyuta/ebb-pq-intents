@@ -7,7 +7,8 @@ import { TideChart } from "../components/TideChart";
 import { MessageBlock, PanelHead, Spinner, TokenDot } from "../components/ui";
 import { UserRejected } from "../data/EbbClient";
 import { ebb } from "../data/client";
-import { useBalances, useKeyStatus, useMaker } from "../data/hooks";
+import { useBalances, useIsMock, useKeyStatus, useMaker } from "../data/hooks";
+import { useSignerInfo } from "../data/signer";
 import { useEbb } from "../data/store";
 import type { Address, OrderDraft, PreparedOrder, TokenSymbol } from "../data/types";
 import { fmtAmount, fmtDuration, safeParseUnits } from "../lib/format";
@@ -42,6 +43,8 @@ export function TradeScreen() {
   const { address } = useMaker();
   const { data: balances } = useBalances(address);
   const { status: key } = useKeyStatus(address);
+  const mock = useIsMock();
+  const signer = useSignerInfo();
   const { confirmSign, toast } = useFeedback();
 
   const [sell, setSell] = useState<TokenSymbol>("qETH");
@@ -248,10 +251,26 @@ export function TradeScreen() {
           </div>
 
           <div className="space-y-2 pt-1">
-            <button type="button" disabled={!valid || !!busy || !address} onClick={onSign} className="btn btn-primary h-12 w-full text-[15px]">
+            <button
+              type="button"
+              disabled={!valid || !!busy || !address || (mock === false && !signer)}
+              onClick={onSign}
+              className="btn btn-primary h-12 w-full text-[15px]"
+            >
               {busy ? <Spinner /> : <ShieldCheck className="size-4.5" aria-hidden />}
-              {busy === "signing" ? "Waiting for QoreX…" : busy === "preparing" ? "Preparing…" : "Sign with QoreX (ML-DSA-87)"}
+              {busy === "signing"
+                ? signer?.kind === "demo"
+                  ? "Signing with the demo key…"
+                  : "Waiting for QoreX…"
+                : busy === "preparing"
+                  ? "Preparing…"
+                  : signer?.kind === "demo"
+                    ? "Sign with demo key (ML-DSA-87)"
+                    : "Sign with QoreX (ML-DSA-87)"}
             </button>
+            {mock === false && !signer && (
+              <p className="text-[12.5px] text-mist">Choose a signer in the header first: QoreX, or the demo signer for a testnet key.</p>
+            )}
             {!keyOk && key && (
               <p className="text-[12.5px] text-warn">This account has no proven ML-DSA-87 key, so the relay will refuse the order. See the key badge above.</p>
             )}

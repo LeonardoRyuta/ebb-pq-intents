@@ -2,8 +2,8 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { AnimatePresence, motion } from "motion/react";
 import { ShieldAlert, ShieldCheck, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { USE_MOCK } from "../data/client";
-import { useKeyStatus, useMaker } from "../data/hooks";
+import { useIsMock, useKeyStatus, useMaker } from "../data/hooks";
+import { SignerMenu } from "./SignerMenu";
 import { useEbb } from "../data/store";
 import type { PqcKeyStatus } from "../data/types";
 import { shortHex } from "../lib/format";
@@ -42,7 +42,9 @@ export function Header({ route }: { route: Route }) {
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <SourcePill />
           <NetworkPill />
+          <SignerMenu />
           <KeyBadge />
           <Connect />
         </div>
@@ -66,9 +68,30 @@ export function Header({ route }: { route: Route }) {
   );
 }
 
+/** Always visible while mock data is on screen, at every width: mock data must never pass for real. */
+function SourcePill() {
+  const mock = useIsMock();
+  if (mock === null) return null;
+  return mock ? (
+    <span
+      className="inline-flex h-7 items-center rounded-full border border-warn/45 bg-warn-soft px-2.5 text-[12px] font-semibold text-warn"
+      title="Simulated in your browser. No relay or chain is behind this data."
+    >
+      mock data
+    </span>
+  ) : (
+    <span
+      className="hidden h-7 items-center rounded-full border border-ok/35 bg-ok-soft px-2.5 text-[12px] font-semibold text-ok sm:inline-flex"
+      title="Live: relay and QoreChain testnet"
+    >
+      live
+    </span>
+  );
+}
+
 function NetworkPill() {
   const cfg = useEbb((s) => s.config);
-  const block = useEbb((s) => s.market?.block ?? s.window?.currentBlock);
+  const block = useEbb((s) => s.market?.block ?? s.window?.currentBlock ?? null);
   return (
     <div
       className="hidden h-9 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-deep/80 px-3 text-[13px] text-mist md:inline-flex"
@@ -81,8 +104,7 @@ function NetworkPill() {
       <span className="hash text-foam">{cfg?.cosmosChainId ?? "qorechain-diana"}</span>
       <span className="text-haze">·</span>
       <span className="hash">{cfg?.chainId ?? 9800}</span>
-      {block !== undefined && <span className="hash hidden text-haze 2xl:inline">#{block.toLocaleString("en-US")}</span>}
-      {USE_MOCK && <span className="rounded bg-reef px-1.5 py-px text-[11px] font-medium text-mist">mock</span>}
+      {block !== null && <span className="hash hidden text-haze 2xl:inline">#{block.toLocaleString("en-US")}</span>}
     </div>
   );
 }
@@ -159,7 +181,7 @@ function KeyBadge() {
                 </dl>
                 <p className="mt-3 text-mist">
                   Every order, cancel and withdrawal you sign is checked against this key by <span className="hash">pqcKeyStatus</span>.
-                  Rotating it in QoreX voids all your open orders at once.
+                  Raising your epoch on the Vault tab cancels every open order for good.
                 </p>
               </>
             ) : (
