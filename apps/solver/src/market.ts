@@ -9,8 +9,8 @@ import {
   type OrderState,
   readKeyStatus,
 } from "@ebb/sdk";
+import { DEFAULT_TIP_WEI, FLOOR_BASE_FEE_WEI } from "@ebb/sdk/node";
 import type { Chain, PublicClient, Transport } from "viem";
-import { DEFAULT_TIP_WEI, FLOOR_BASE_FEE_WEI } from "./txchain.js";
 
 export interface Head {
   number: bigint;

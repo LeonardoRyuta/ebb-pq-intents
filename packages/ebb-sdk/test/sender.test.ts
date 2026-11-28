@@ -1,9 +1,9 @@
-import { type Address, EBB_SETTLEMENT_ABI, type EvmWindowStatus, windowSatisfies } from "@ebb/sdk";
 import { encodeErrorResult, type Hash, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { classifySendError, isScopeError, revertName } from "../src/classify.js";
-import type { Fees, Receipt, TxChain, WindowLike } from "../src/sender.js";
-import { WindowedSender } from "../src/sender.js";
+import { type Address, EBB_SETTLEMENT_ABI, type EvmWindowStatus, windowSatisfies } from "../src/index.js";
+import { classifySendError, isScopeError, revertName } from "../src/node/classify.js";
+import type { Fees, Receipt, TxChain, WindowLike } from "../src/node/sender.js";
+import { WindowedSender } from "../src/node/sender.js";
 
 const SETTLEMENT: Address = "0xebb0000000000000000000000000000000000001";
 const TOKEN: Address = "0x3000000000000000000000000000000000000003";

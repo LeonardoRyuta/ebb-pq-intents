@@ -9,6 +9,7 @@ import {
   type OrderState,
   ZERO_ADDRESS,
 } from "@ebb/sdk";
+import type { SendResult, TxRequest, WindowedSender } from "@ebb/sdk/node";
 import { decodeFunctionData, keccak256 } from "viem";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,7 +22,6 @@ import {
 import type { Head, Market } from "../src/market.js";
 import type { BookOrder, SolverLogEntry } from "../src/relay.js";
 import { parseBook } from "../src/relay.js";
-import type { SendResult, TxRequest, WindowedSender } from "../src/sender.js";
 import { defaultConfig, Solver } from "../src/solver.js";
 
 const ME: Address = "0x4000000000000000000000000000000000000004";

@@ -47,6 +47,31 @@ describe("classifyWindowError", () => {
     expect(classifyWindowError(outer)).toBe("exhausted");
   });
 
+  it("splits scope refusals from genuine exhaustion", () => {
+    const scope =
+      "EVM authorisation window exhausted: the window does not list 0xebb0000000000000000000000000000000000001 as an allowed recipient";
+    expect(classifyWindowError(new Error(scope))).toBe("scope");
+    expect(classifyWindowError({ codespace: "pqc", code: 27, rawLog: scope })).toBe("scope");
+    expect(
+      classifyWindowError(
+        new Error("wrapped", { cause: { message: "admits listed recipients only, not contract creation" } }),
+      ),
+    ).toBe("scope");
+    // An outer exhaustion text does not hide an inner scope text.
+    expect(
+      classifyWindowError(
+        new Error("EVM authorisation window exhausted", {
+          cause: new Error(
+            "does not list 0x1000000000000000000000000000000000000001 as an allowed recipient",
+          ),
+        }),
+      ),
+    ).toBe("scope");
+    expect(classifyWindowError(new Error("EVM authorisation window exhausted: max_txs, remaining: 0"))).toBe(
+      "exhausted",
+    );
+  });
+
   it("falls back to codespace pqc + code", () => {
     expect(classifyWindowError({ codespace: "pqc", code: 26 })).toBe("no-window");
     expect(classifyWindowError({ codespace: "pqc", code: 27 })).toBe("exhausted");
@@ -106,6 +131,15 @@ describe("parseWindowStatus / windowSatisfies", () => {
     ).toBe(true);
     expect(windowSatisfies({ ...w, nativeOnly: true }, {})).toBe(false);
     expect(windowSatisfies({ ...w, live: false }, {})).toBe(false);
+  });
+
+  it("unscoped: true requires an unscoped window; targets: [] does not", () => {
+    const scoped = parseWindowStatus(REST_SAMPLE);
+    const unscoped = { ...scoped, allowedTargets: [] };
+    expect(windowSatisfies(scoped, { targets: [] })).toBe(true); // backwards compatible: asks for nothing
+    expect(windowSatisfies(scoped, { unscoped: true })).toBe(false);
+    expect(windowSatisfies(unscoped, { unscoped: true })).toBe(true);
+    expect(windowSatisfies(unscoped, { unscoped: true, targets: [SETTLEMENT] })).toBe(true);
   });
 });
 
@@ -197,6 +231,19 @@ describe("WindowManager", () => {
     });
     expect(r.opened).toBe(true);
     expect(r.window.allowedTargets).toEqual([SETTLEMENT, token]);
+  });
+
+  it("ensureWindow({ unscoped: true }) replaces a scoped window with an unscoped one", async () => {
+    const b = new FakeBackend();
+    const m = mk(b);
+    await m.ensureWindow();
+    expect(b.window.allowedTargets).toEqual([SETTLEMENT]);
+    expect((await m.ensureWindow({ targets: [] })).opened).toBe(false);
+    const r = await m.ensureWindow({ unscoped: true });
+    expect(r.opened).toBe(true);
+    expect(r.window.allowedTargets).toEqual([]);
+    expect((await m.ensureWindow({ unscoped: true })).opened).toBe(false);
+    expect(b.opens).toBe(2);
   });
 
   it("throws when the new window still cannot satisfy the requirement", async () => {

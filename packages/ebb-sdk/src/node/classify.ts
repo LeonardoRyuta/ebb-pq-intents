@@ -1,24 +1,21 @@
 // SPDX-License-Identifier: MIT
 /**
- * Classify why an EVM send failed, on top of the SDK's `classifyWindowError`.
+ * Classify why an EVM send failed, on top of `classifyWindowError` (moved here from apps/relay and apps/solver).
  *
- * The chain (and `classifyEvmWindowRejection`) reports a SCOPE refusal with the same code 27 as a genuine
- * exhaustion. They need opposite handling, so we split them by text (testnet spike, docs/research/R8):
+ * The chain reports a SCOPE refusal with the same code 27 as a genuine exhaustion. They need opposite handling,
+ * so `classifyWindowError` splits them by text (testnet spike, docs/research/R8):
  *   - "does not list 0x… as an allowed recipient" / "admits listed recipients only, not contract creation"
  *     → `scope`: a configuration bug (the target is not in allowed_targets). Re-opening the same window would
  *     not help, so never renew in a loop: log an error and skip.
  *   - "EVM authorisation window exhausted … remaining: …" → `exhausted`: renew.
  * A refused tx costs nothing and consumes no budget, but our local nonce counter has moved: always resync.
  */
-import { classifyWindowError, type WindowErrorKind } from "@ebb/sdk";
 import { type Abi, decodeErrorResult, type Hex, isHex } from "viem";
+import { classifyWindowError, SCOPE_ERROR_PATTERNS, type WindowErrorKind } from "../window.js";
 
+/** Includes `"scope"` (part of {@link WindowErrorKind}). */
 export type SendErrorKind = WindowErrorKind | "scope" | "revert" | "unknown";
 
-const SCOPE_RES: readonly RegExp[] = [
-  /does not list 0x[0-9a-f]{40} as an allowed recipient/i,
-  /admits listed recipients only,? not contract creation/i,
-];
 const REVERT_RES: readonly RegExp[] = [/execution reverted/i, /reverted with/i, /\brevert(ed)?\b/i];
 
 const TEXT_KEYS = ["message", "shortMessage", "details", "log", "rawLog", "reason"] as const;
@@ -44,7 +41,7 @@ export function errorTexts(err: unknown): string[] {
 
 /** True for an allowed_targets refusal (see the module comment). */
 export function isScopeError(err: unknown): boolean {
-  return errorTexts(err).some((t) => SCOPE_RES.some((re) => re.test(t)));
+  return errorTexts(err).some((t) => SCOPE_ERROR_PATTERNS.some((re) => re.test(t)));
 }
 
 export function classifySendError(err: unknown): SendErrorKind {

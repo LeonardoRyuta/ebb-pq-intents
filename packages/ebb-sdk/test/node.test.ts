@@ -108,5 +108,9 @@ describe("deployments", () => {
     expect(b.settlement).toBe("0xebb0000000000000000000000000000000000001");
     expect(b.tokens.qUSD).toBe("0x3000000000000000000000000000000000000003");
     expect(parseDeployments({}, 9800, "z").tokens).toEqual({});
+    expect(parseDeployments({}, 9800, "z").deployBlock).toBeUndefined();
+    expect(parseDeployments({ block: 10937094 }, 9800, "z").deployBlock).toBe(10937094n);
+    expect(parseDeployments({ deployBlock: "0x10" }, 9800, "z").deployBlock).toBe(16n);
+    expect(parseDeployments({ deployBlock: -1 }, 9800, "z").deployBlock).toBeUndefined();
   });
 });

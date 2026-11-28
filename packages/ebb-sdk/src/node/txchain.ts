@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** The real {@link TxChain} over viem: explicit gas, a tight EIP-1559 fee cap, raw `sendTransaction`. */
 
-import type { Address } from "@ebb/sdk";
 import type { Account, Chain, Hash, Hex, PublicClient, Transport, WalletClient } from "viem";
+import type { Address } from "../types.js";
 import type { Fees, Receipt, TxChain } from "./sender.js";
 
 /** 12.5 gwei: `eth_maxPriorityFeePerGas` on the testnet (R2 §1). */

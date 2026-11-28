@@ -19,26 +19,12 @@
  * Renewal protocol (a re-open REPLACES the window and consumes one EVM nonce): pause the queue → await the
  * receipts of every tx in flight → open → wait for inclusion (WindowManager does) → `resyncNonce` → resume.
  */
-import {
-  type Address,
-  budgetFor,
-  type EvmWindowStatus,
-  type WindowRequirement,
-  windowSatisfies,
-} from "@ebb/sdk";
 import type { Abi, Hash, Hex } from "viem";
+import type { Address } from "../types.js";
+import { budgetFor, type WindowLike, type WindowRequirement, windowSatisfies } from "../window.js";
 import { classifySendError, revertName, type SendErrorKind } from "./classify.js";
 
-/** The subset of `@ebb/sdk/node`'s `WindowManager` the sender needs (mockable). */
-export interface WindowLike {
-  status(): Promise<EvmWindowStatus>;
-  ensureWindow(
-    req?: WindowRequirement,
-  ): Promise<{ opened: boolean; window: EvmWindowStatus; txHash?: string }>;
-  open(): Promise<{ txHash: string; window: EvmWindowStatus; nonce: number }>;
-  takeNonce(): Promise<number>;
-  resyncNonce(): Promise<number>;
-}
+export type { WindowLike };
 
 export interface Fees {
   maxFeePerGas: bigint;
