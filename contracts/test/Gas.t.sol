@@ -6,9 +6,10 @@ import {EbbBase} from "./utils/EbbBase.sol";
 import {IEbbSettlement} from "../src/interfaces/IEbbSettlement.sol";
 import {RawPrecompile} from "./mocks/PqcMocks.sol";
 
-/// @notice Execution-gas measurements with near-free precompile stand-ins, so the numbers are the contract's
-///         own cost. Add the real precompile costs on top: pqcVerify 91,425 (R8, measured on testnet) and
-///         pqcKeyStatus ~10k, plus the tx intrinsic/calldata cost (EIP-7623 floor ~185k for a 4.6 KB signature).
+/// @notice Execution-gas measurements. The pqcVerify stand-in here is near-free, so add the real verify cost on top
+///         (91,425, measured on testnet in R8). The pqcKeyStatus stand-in already charges a realistic ~10k
+///         (IR-1 TQ-a), so it is included. Also add the tx intrinsic/calldata cost (EIP-7623 floor ~185k for a
+///         4.6 KB signature).
 ///         Run with: forge test --mc GasTest -vv
 contract GasTest is EbbBase {
     function _allowFfi() internal pure override returns (bool) {

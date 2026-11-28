@@ -117,7 +117,7 @@ DATA (ASCII, human-readable in the QoreX prompt):
   - **Why a relay, not on-chain posting:** posting on chain would make every maker open a window and pay ~200k gas of calldata, which defeats the point. Orders are self-authenticating, so a relay can censor but can't forge. Anyone can run one, and fills are verified on chain anyway.
 - `apps/solver`:
   - **Main loop:** poll orders, compute the decayed price each block, and compare it with the MiniAMM quote minus gas. Fill when profitable, optionally via `fillBatch`.
-  - **Window manager:** opens a window with `allowedTargets=[Settlement]` plus an explicit gas cap. It renews when blocks or txs fall below a threshold: pause, drain, reopen, wait, re-read the nonce, resume.
+  - **Window manager:** opens a window with `allowedTargets=[Settlement, MiniAMM, qUSD, qETH]` (settlement for fills, the rest for approvals and AMM rebalancing) plus an explicit gas cap. It renews when blocks or txs fall below a threshold: pause, drain, reopen, wait, re-read the nonce, resume.
   - It handles nonces and retries, logs a structured feed to the relay, and supports N solvers (stretch: two competing).
 - `apps/web`: Vite + React + wagmi/viem + RainbowKit with `qorexWallet`.
   - Screens: connect; faucet-mint test tokens; deposit; a create-order form showing the decay curve; sign via QoreX; a live order book with prices ticking down; a fills feed; balances; cancel and withdraw; an **Attack console**.
@@ -151,7 +151,7 @@ Residual risks we document honestly: funds still in the EOA; the relay's livenes
 - **Fuzz tests:** decay monotonicity and bounds; `buyOwed × sellAmount ≥ decayed × sellFill`; no fill below the curve at any `t`; partial-fill sums never exceed `sellAmount`.
 - **Invariants:** `Σ internal balances[token] == token.balanceOf(settlement)`; a cancelled order or an order with a stale epoch is never filled again; a withdraw nonce is used at most once; `filledSell ≤ sellAmount`.
 - **Cross-language test:** TS-built messages and hashes equal the Solidity views byte for byte.
-- **Testnet E2E** (`scripts/e2e.ts`): deploy, mint, deposit, sign, the solver fills, a partial fill, cancel, withdraw. All tx hashes go to `deployments/testnet.json`.
+- **Testnet E2E** (`scripts/e2e.ts`): deploy, mint, deposit, sign, the solver fills, a partial fill, cancel, withdraw. All tx hashes go to `deployments/9800.json`.
 - **Attack script** (`scripts/attack.ts`), using the maker's ECDSA key with an open window, shows each of these refused **on chain** with a real tx and a revert reason:
   - withdrawing the internal balance
   - forging an order
@@ -177,7 +177,7 @@ Now: Sat 28 Nov, about 23:00 UTC. Feature freeze: **Tue 1 Dec 18:00**. Submissio
 | W3 Solver + relay | agent | W2 core | Mon 00:00 → Tue 12:00 | Relay, solver, scoped-window loop |
 | W4 Frontend | agent | W2 types; relay API stub | Sun 12:00 → Tue 18:00 | Web app + Attack console |
 | W5 Attack + E2E | agent | deploy | Mon 18:00 → Tue 18:00 | `e2e.ts`, `attack.ts`, recorded results |
-| Deploy | me | W1 green + stage-1 fixes | **Mon ~20:00**; final redeploy Tue after stage 2 | `deployments/testnet.json` |
+| Deploy | me | W1 green + stage-1 fixes | **Mon ~20:00**; final redeploy Tue after stage 2 | `deployments/9800.json` |
 | W7 Reviewer | fresh agent | W1 draft + fixes | Mon 12:00–20:00 | Security review, fed back before stage 2 |
 | Stage-2 audit | Leo pastes | final contract | **Tue morning** (a new UTC day = free) | stage-2 report |
 | W6 Docs + submission | agent, continuously | all | Mon → Wed 12:00 | README, THREAT_MODEL, AUDIT, AI_USAGE, featured image, video script and shot list |

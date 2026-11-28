@@ -94,7 +94,7 @@ Storage: `balanceOf[owner][token]`, `orderState[orderHash] = {uint128 filledSell
 **Fill algorithm** (checks, effects, interactions):
 1. Validate the order (§1 rules), `block.timestamp <= deadline`, `order.epoch == makerEpoch[maker]`, not cancelled, exclusivity, `sellFill > 0`, `filledSell + sellFill <= sellAmount`, and the partial-fill rule.
 2. Read `(pubkey)` via `pqcKeyStatus(maker)` with the strict checks, and compute `keyHash = keccak256(pubkey)`.
-3. If `orderState.approvedKeyHash != keyHash`: verify `sig` over `orderMessage(order)`, set `approvedKeyHash = keyHash` and emit `OrderApproved`. Otherwise (the cache hit) `sig` may be empty and is ignored. **Key rotation changes `keyHash`, so every cached approval stops working.**
+3. If `orderState.approvedKeyHash != keyHash`: verify `sig` over `orderMessage(order)`, set `approvedKeyHash = keyHash` and emit `OrderApproved`. Otherwise (the cache hit) `sig` may be empty and is ignored. **Key rotation changes `keyHash`, so cached approvals stop working while a different key is registered** (rotating back revives them — see §8 IR-1 L-2; `bumpEpoch` is the durable cancel-all).
 4. Compute `buyOwed` (§1). Check `balanceOf[maker][sellToken] >= sellFill`.
 5. Effects: `filledSell += sellFill`, `balanceOf[maker][sellToken] -= sellFill`, `balanceOf[recipientOrMaker][buyToken] += buyOwed`, emit `Filled`.
 6. Interactions: pull `buyOwed` of `buyToken` from `msg.sender` and require that the contract's balance delta is at least `buyOwed`, else revert `TransferShortfall()`. Then transfer `sellFill` of `sellToken` to `msg.sender`. Use a safe-transfer helper that tolerates tokens returning no bool and reverts on a `false` return.
