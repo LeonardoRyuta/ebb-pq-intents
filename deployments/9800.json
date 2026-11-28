@@ -1,0 +1,172 @@
+{
+  "chainId": 9800,
+  "cosmosChainId": "qorechain-diana",
+  "settlement": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+  "settlement2": "0xf0e8e9d4f52252aff9445b02cdbfacdb44003c0d",
+  "qUSD": "0x9a058b88bffd24ff81be116e41c741933640068d",
+  "qETH": "0xb7fc39a786ca361a67888db30f81c043be4f03df",
+  "amm": "0xfece1d7bfa820d20216250a5fa8ffb400f70f2bb",
+  "tokens": {
+    "qUSD": "0x9a058b88bffd24ff81be116e41c741933640068d",
+    "qETH": "0xb7fc39a786ca361a67888db30f81c043be4f03df"
+  },
+  "deployer": "0xa7e42ed07daa52fc95e136adc114dc1cb42f702f",
+  "deployedAt": "2026-11-28T23:30:24.165Z",
+  "block": 10937094,
+  "method": "forge script script/Deploy.s.sol --broadcast --slow --with-gas-price 115gwei --priority-gas-price 1gwei",
+  "commit": "4997f8c1ef27d950a71d66a3e1e9564d0272d39f",
+  "txs": {
+    "windowOpen": {
+      "hash": "C24BA30B5D30CCC6EE193AFD152665B6261F127D140B144E0446ED37820D7788",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/C24BA30B5D30CCC6EE193AFD152665B6261F127D140B144E0446ED37820D7788"
+    },
+    "deploy_EbbSettlement": {
+      "hash": "0x04394f7f66c3f1e4f91dfaef1395c849a5e94b4ecafc73886d5157039bd19e03",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x04394f7f66c3f1e4f91dfaef1395c849a5e94b4ecafc73886d5157039bd19e03",
+      "gasUsed": "2420343",
+      "contract": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955"
+    },
+    "deploy_qUSD": {
+      "hash": "0xc0f57353a45b42c3a3932af89ec87a34f57ee4835832edf4a036b7d10a80053a",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xc0f57353a45b42c3a3932af89ec87a34f57ee4835832edf4a036b7d10a80053a",
+      "gasUsed": "484111",
+      "contract": "0x9a058b88bffd24ff81be116e41c741933640068d"
+    },
+    "deploy_qETH": {
+      "hash": "0x0b46793e5c3a19eaeee56b91f9bebb972720c3f1e727ac20dbb1f43ef1e8303c",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x0b46793e5c3a19eaeee56b91f9bebb972720c3f1e727ac20dbb1f43ef1e8303c",
+      "gasUsed": "484171",
+      "contract": "0xb7fc39a786ca361a67888db30f81c043be4f03df"
+    },
+    "deploy_MiniAMM": {
+      "hash": "0x0210aa2547f91d1e1262fe804074229522264e05b7e0d14108cc3be759b5630a",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x0210aa2547f91d1e1262fe804074229522264e05b7e0d14108cc3be759b5630a",
+      "gasUsed": "584963",
+      "contract": "0xfece1d7bfa820d20216250a5fa8ffb400f70f2bb"
+    },
+    "seed_mint_0": {
+      "hash": "0x5f6924d5ffae9c6921abd7a209dc006365c30072e2af6a881838903d2d6eb1cb",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x5f6924d5ffae9c6921abd7a209dc006365c30072e2af6a881838903d2d6eb1cb",
+      "gasUsed": "68203",
+      "contract": "0x9a058b88bffd24ff81be116e41c741933640068d"
+    },
+    "seed_mint_1": {
+      "hash": "0xd4292cbf00b493ab1f99f52e69528811eb1764aead94055b59703319bd74a090",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xd4292cbf00b493ab1f99f52e69528811eb1764aead94055b59703319bd74a090",
+      "gasUsed": "34003",
+      "contract": "0x9a058b88bffd24ff81be116e41c741933640068d"
+    },
+    "seed_mint_2": {
+      "hash": "0x60c7e900dcbdf98b40241eb08e40d563e8bbcc2a464c47a7bf9093f9d6759fac",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x60c7e900dcbdf98b40241eb08e40d563e8bbcc2a464c47a7bf9093f9d6759fac",
+      "gasUsed": "34003",
+      "contract": "0x9a058b88bffd24ff81be116e41c741933640068d"
+    },
+    "seed_mint_3": {
+      "hash": "0x2720bbd1d5bc3d047438e7f2a96709545dcca9c8c289ef8c997b14a4b602cde8",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x2720bbd1d5bc3d047438e7f2a96709545dcca9c8c289ef8c997b14a4b602cde8",
+      "gasUsed": "34003",
+      "contract": "0x9a058b88bffd24ff81be116e41c741933640068d"
+    },
+    "seed_mint_4": {
+      "hash": "0x7133e35af8b3d2e2ddeb439c1f36d9156c0631a235c11e85437aa63ce2d54a0e",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x7133e35af8b3d2e2ddeb439c1f36d9156c0631a235c11e85437aa63ce2d54a0e",
+      "gasUsed": "68239",
+      "contract": "0xb7fc39a786ca361a67888db30f81c043be4f03df"
+    },
+    "seed_approve_qUSD": {
+      "hash": "0xc389ebf8342dd548877744040bb225ba45eeb2817387e1cc39570fd8ff80b426",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xc389ebf8342dd548877744040bb225ba45eeb2817387e1cc39570fd8ff80b426",
+      "gasUsed": "46127",
+      "contract": "0x9a058b88bffd24ff81be116e41c741933640068d"
+    },
+    "seed_approve_qETH": {
+      "hash": "0x84e1285bcbb29fdf0c1de557f91925010aac131956da6fb82e53c6f49a309586",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x84e1285bcbb29fdf0c1de557f91925010aac131956da6fb82e53c6f49a309586",
+      "gasUsed": "46163",
+      "contract": "0xb7fc39a786ca361a67888db30f81c043be4f03df"
+    },
+    "seed_addLiquidity": {
+      "hash": "0x77640e6ffad13d24be2a070d38775b1cea8b861a0f67e75ef7c894b50fbf2a47",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x77640e6ffad13d24be2a070d38775b1cea8b861a0f67e75ef7c894b50fbf2a47",
+      "gasUsed": "128944",
+      "contract": "0xfece1d7bfa820d20216250a5fa8ffb400f70f2bb"
+    },
+    "deploy_EbbSettlement2": {
+      "hash": "0x579edaa935e9b20034b7b104f9d33e3efc63d8976eab38abcd7431769b4770a4",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x579edaa935e9b20034b7b104f9d33e3efc63d8976eab38abcd7431769b4770a4",
+      "gasUsed": "2420343",
+      "contract": "0xf0e8e9d4f52252aff9445b02cdbfacdb44003c0d"
+    },
+    "mint_qUSD_maker1": {
+      "hash": "0xc6270e82bcd296c128d72d84fe452b2fea4163bd2fb6332d0d5d9ede92ad661f",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xc6270e82bcd296c128d72d84fe452b2fea4163bd2fb6332d0d5d9ede92ad661f",
+      "gasUsed": "51103"
+    },
+    "mint_qETH_maker1": {
+      "hash": "0x8f02a3138d8e23aec6164fd17cbc21865d73e09ec0e13ef3b68cd778c5af4908",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x8f02a3138d8e23aec6164fd17cbc21865d73e09ec0e13ef3b68cd778c5af4908",
+      "gasUsed": "51127"
+    },
+    "mint_qUSD_maker2": {
+      "hash": "0xc4926d4e6d83a1203d9ede992ca3c8712fccee2f77e4beaea529f256b9bd3799",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xc4926d4e6d83a1203d9ede992ca3c8712fccee2f77e4beaea529f256b9bd3799",
+      "gasUsed": "51103"
+    },
+    "mint_qETH_maker2": {
+      "hash": "0x644215c17d3c440a2f2e2ea93b102ff8717616fa5c0d129cc214ff1ec0d6e2b9",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x644215c17d3c440a2f2e2ea93b102ff8717616fa5c0d129cc214ff1ec0d6e2b9",
+      "gasUsed": "51127"
+    },
+    "mint_qUSD_victim": {
+      "hash": "0x3a519e448ca81f0713819560e3d24e31cd085e098577414ce17f34507faecc2d",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x3a519e448ca81f0713819560e3d24e31cd085e098577414ce17f34507faecc2d",
+      "gasUsed": "51103"
+    },
+    "mint_qETH_victim": {
+      "hash": "0x5d7dd8de3a6db4b639ca427d7304e889313f3c3b2317436a9bbba097d0810012",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x5d7dd8de3a6db4b639ca427d7304e889313f3c3b2317436a9bbba097d0810012",
+      "gasUsed": "51127"
+    },
+    "mint_qUSD_solver1": {
+      "hash": "0xe6a1468c3156f0c4318f72ad419094e47aa961c0026d57682cd10d2ad5064b04",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xe6a1468c3156f0c4318f72ad419094e47aa961c0026d57682cd10d2ad5064b04",
+      "gasUsed": "51103"
+    },
+    "mint_qETH_solver1": {
+      "hash": "0xacaec71eafe4c0bf011698a1c146b8c21a410e9a7353faa4ff62a7343af9ab89",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xacaec71eafe4c0bf011698a1c146b8c21a410e9a7353faa4ff62a7343af9ab89",
+      "gasUsed": "51139"
+    },
+    "mint_qUSD_solver2": {
+      "hash": "0xe0f7137934daaac9060824a8e0fd80429c27e9bb6ca7c4eaa6c28d7e2666e7aa",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xe0f7137934daaac9060824a8e0fd80429c27e9bb6ca7c4eaa6c28d7e2666e7aa",
+      "gasUsed": "51103"
+    },
+    "mint_qETH_solver2": {
+      "hash": "0x5424ffa1a4f7a03185f092d137f8625ec8bd779f76622675214c3480feeb53ea",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x5424ffa1a4f7a03185f092d137f8625ec8bd779f76622675214c3480feeb53ea",
+      "gasUsed": "51139"
+    },
+    "windowClose": {
+      "hash": "8F49BD802C91CC655E9996483D68753CCE8C64B00EA8D62593B80E7CBB49AECF",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/8F49BD802C91CC655E9996483D68753CCE8C64B00EA8D62593B80E7CBB49AECF"
+    }
+  },
+  "ammReserves": {
+    "reserve0": "3200000000000",
+    "reserve1": "1000000000000000000000"
+  },
+  "previous": [
+    {
+      "settlement": "0x4f8761e2272563168d701fa886988cb3a4303d32",
+      "settlement2": "0x3bc918ab39502a08aad8f552de95f70cf9986311",
+      "qUSD": "0x97324d6ddee6167215f04956caed21eae02a20e5",
+      "qETH": "0x3d63c2952b2d930d0133e0b6250eb5682fa1c645",
+      "amm": "0x4be8604598096ad793d5267c3ded1f42a210f34f",
+      "deployedAt": "2026-11-28T23:15:16.356Z",
+      "commit": "c03f3e7ffc0d41779b828f3937fdc38edeb505e4",
+      "note": "pre-IR-1 contract (commit c03f3e7): deposit/recipient credit did not require a proven PQC key; attack run deployments/attack-2026-11-28T23-27-57Z.json shows scenario 11 SUCCEEDED here"
+    }
+  ]
+}

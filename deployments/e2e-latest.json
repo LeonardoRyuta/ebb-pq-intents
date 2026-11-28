@@ -1,0 +1,362 @@
+{
+  "network": "qorechain-diana",
+  "chainId": 9800,
+  "settlement": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+  "ranAt": "2026-11-28T23:32:11.266Z",
+  "actors": {
+    "maker1": "0x3f7c2d061001affa61def04184bfa7a0c2186a63",
+    "solver1": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+    "relay": "0x5d7b5a9438a4680387700cea40f92af4d6f067c5"
+  },
+  "windows": {
+    "maker1": [
+      "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+      "0xb7fc39a786ca361a67888db30f81c043be4f03df"
+    ],
+    "solver1": [
+      "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+      "0x9a058b88bffd24ff81be116e41c741933640068d",
+      "0xb7fc39a786ca361a67888db30f81c043be4f03df",
+      "0xfece1d7bfa820d20216250a5fa8ffb400f70f2bb"
+    ],
+    "relay": [
+      "0x0c2de79f882bab11b9cf83f7a31f027a29e65955"
+    ]
+  },
+  "orders": {
+    "A": {
+      "orderHash": "0x45466da6096a941ae0875b6542d523585d27201d7a2468549f068323c61bf265",
+      "orderEncoded": "0x0000000000000000000000003f7c2d061001affa61def04184bfa7a0c2186a63000000000000000000000000b7fc39a786ca361a67888db30f81c043be4f03df0000000000000000000000009a058b88bffd24ff81be116e41c741933640068d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000de0b6b3a764000000000000000000000000000000000000000000000000000000000000caa7e20000000000000000000000000000000000000000000000000000000000b2d05e00000000000000000000000000000000000000000000000000000000006b0b6428000000000000000000000000000000000000000000000000000000006b0b6482000000000000000000000000000000000000000000000000000000006b0b67ac0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c552ceb35a70fabe658cf67ff21756f7411ff3e70599f25a3fe1db17ec978d5b",
+      "sellAmount": "1000000000000000000",
+      "partiallyFillable": false
+    },
+    "B": {
+      "orderHash": "0x989d0cf05aa1875a6c5d8de8b47937db63e16ed2c684cb1b3f679f92682f8b71",
+      "orderEncoded": "0x0000000000000000000000003f7c2d061001affa61def04184bfa7a0c2186a63000000000000000000000000b7fc39a786ca361a67888db30f81c043be4f03df0000000000000000000000009a058b88bffd24ff81be116e41c741933640068d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001bc16d674ec800000000000000000000000000000000000000000000000000000000000177825f000000000000000000000000000000000000000000000000000000000165a0bc00000000000000000000000000000000000000000000000000000000006b0b6428000000000000000000000000000000000000000000000000000000006b0b6680000000000000000000000000000000000000000000000000000000006b0b67ac00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000014a34e1f7ca88443b4c9a8d8100ee3b025c7777cd18373e659a6897a34dd16648",
+      "sellAmount": "2000000000000000000",
+      "partiallyFillable": true
+    },
+    "C": {
+      "orderHash": "0xd92fca9f00de24b7ccbd70cf1c2c6d03e448dfd475b86690bba5dafc6afb0a78",
+      "orderEncoded": "0x0000000000000000000000003f7c2d061001affa61def04184bfa7a0c2186a63000000000000000000000000b7fc39a786ca361a67888db30f81c043be4f03df0000000000000000000000009a058b88bffd24ff81be116e41c741933640068d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000de0b6b3a764000000000000000000000000000000000000000000000000000000000000c4b2010000000000000000000000000000000000000000000000000000000000b2d05e00000000000000000000000000000000000000000000000000000000006b0b6428000000000000000000000000000000000000000000000000000000006b0b6680000000000000000000000000000000000000000000000000000000006b0b67ac0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000181dc1864e55aed048143a08a9c115bd3d040f764d93fcd36d66ad067fd2ec2a",
+      "sellAmount": "1000000000000000000",
+      "partiallyFillable": false
+    },
+    "D": {
+      "orderHash": "0x9d26af2adfb4360b9805cb5c294592256c7c6d61154454c5fd5b85fbcb08f2e9",
+      "orderEncoded": "0x0000000000000000000000003f7c2d061001affa61def04184bfa7a0c2186a63000000000000000000000000b7fc39a786ca361a67888db30f81c043be4f03df0000000000000000000000009a058b88bffd24ff81be116e41c741933640068d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000de0b6b3a764000000000000000000000000000000000000000000000000000000000000bbc12f8000000000000000000000000000000000000000000000000000000000b2d05e00000000000000000000000000000000000000000000000000000000006b0b6428000000000000000000000000000000000000000000000000000000006b0b6680000000000000000000000000000000000000000000000000000000006b0b67ac0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000354d72d1af42230b9713958092cb77bcbea6f1e47cdfff6fdd34de5608f6082d",
+      "sellAmount": "1000000000000000000",
+      "partiallyFillable": false
+    }
+  },
+  "steps": [
+    {
+      "step": "maker1 window open [settlement, qETH]",
+      "actor": "maker1",
+      "native": {
+        "hash": "B358E66097F143BCAA4F64C2CE9649C00B4629DE1C6A4CE94D5C378AC2A76189",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/B358E66097F143BCAA4F64C2CE9649C00B4629DE1C6A4CE94D5C378AC2A76189"
+      }
+    },
+    {
+      "step": "maker1 approve qETH",
+      "actor": "maker1",
+      "tx": {
+        "label": "approve qETH → settlement",
+        "from": "0x3f7c2d061001affa61def04184bfa7a0c2186a63",
+        "to": "0xb7fc39a786ca361a67888db30f81c043be4f03df",
+        "hash": "0x533442e3248e9587da7eff52371ba5ef14684efce1f422697a0f65a6636f75d7",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x533442e3248e9587da7eff52371ba5ef14684efce1f422697a0f65a6636f75d7",
+        "status": "success",
+        "gasUsed": "46463",
+        "gasLimit": "78078",
+        "blockNumber": "10937138"
+      }
+    },
+    {
+      "step": "maker1 deposit 5 qETH",
+      "actor": "maker1",
+      "tx": {
+        "label": "deposit 5 qETH",
+        "from": "0x3f7c2d061001affa61def04184bfa7a0c2186a63",
+        "to": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+        "hash": "0xbe4ee1a27e5c24ba0a7b1cf5b145e4ae22845df9709aabf0d058833e7f83860b",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0xbe4ee1a27e5c24ba0a7b1cf5b145e4ae22845df9709aabf0d058833e7f83860b",
+        "status": "success",
+        "gasUsed": "91371",
+        "gasLimit": "134213",
+        "blockNumber": "10937139"
+      }
+    },
+    {
+      "step": "sign order A (Dutch, full)",
+      "actor": "maker1",
+      "note": "orderHash 0x45466da6096a941ae0875b6542d523585d27201d7a2468549f068323c61bf265"
+    },
+    {
+      "step": "sign order B (partial)",
+      "actor": "maker1",
+      "note": "orderHash 0x989d0cf05aa1875a6c5d8de8b47937db63e16ed2c684cb1b3f679f92682f8b71"
+    },
+    {
+      "step": "sign order C (to cancel)",
+      "actor": "maker1",
+      "note": "orderHash 0xd92fca9f00de24b7ccbd70cf1c2c6d03e448dfd475b86690bba5dafc6afb0a78"
+    },
+    {
+      "step": "sign order D (stale epoch)",
+      "actor": "maker1",
+      "note": "orderHash 0x9d26af2adfb4360b9805cb5c294592256c7c6d61154454c5fd5b85fbcb08f2e9"
+    },
+    {
+      "step": "solver1 window open [settlement, qUSD, qETH, amm]",
+      "actor": "solver1",
+      "native": {
+        "hash": "AA94EC8B4A9E9D9F6E21E46BA5E54AF8B10FF4B8ABBE3917F9F1516A6F878F35",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/AA94EC8B4A9E9D9F6E21E46BA5E54AF8B10FF4B8ABBE3917F9F1516A6F878F35"
+      }
+    },
+    {
+      "step": "solver1 approve qUSD → settlement",
+      "actor": "solver1",
+      "tx": {
+        "label": "approve qUSD → settlement",
+        "from": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+        "to": "0x9a058b88bffd24ff81be116e41c741933640068d",
+        "hash": "0xaea96dc7768b4379be37261f3bc7519aa223583cacb7691022828a5fb01e3243",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0xaea96dc7768b4379be37261f3bc7519aa223583cacb7691022828a5fb01e3243",
+        "status": "success",
+        "gasUsed": "46463",
+        "gasLimit": "78078",
+        "blockNumber": "10937144"
+      }
+    },
+    {
+      "step": "solver1 approve qETH → amm",
+      "actor": "solver1",
+      "tx": {
+        "label": "approve qETH → amm",
+        "from": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+        "to": "0xb7fc39a786ca361a67888db30f81c043be4f03df",
+        "hash": "0x3da2a06c5e8984e925843e9e363aec55faea564468762e76323b985352c6bed8",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x3da2a06c5e8984e925843e9e363aec55faea564468762e76323b985352c6bed8",
+        "status": "success",
+        "gasUsed": "46463",
+        "gasLimit": "78078",
+        "blockNumber": "10937146"
+      }
+    },
+    {
+      "step": "solver1 fill order A (cold verify)",
+      "actor": "solver1",
+      "tx": {
+        "label": "fill A (cold: pqcKeyStatus + pqcVerify)",
+        "from": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+        "to": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+        "hash": "0x4897c65fc1c851eaed6dc0496588d1fb4a4bd444e4da5423a056394a0330499e",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x4897c65fc1c851eaed6dc0496588d1fb4a4bd444e4da5423a056394a0330499e",
+        "status": "success",
+        "gasUsed": "357478",
+        "gasLimit": "466847",
+        "blockNumber": "10937173"
+      },
+      "note": "decayed 3177777778 vs AMM 3187222339"
+    },
+    {
+      "step": "solver1 swaps the filled qETH on MiniAMM (closes the arb)",
+      "actor": "solver1",
+      "tx": {
+        "label": "swap 1 qETH → qUSD on MiniAMM",
+        "from": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+        "to": "0xfece1d7bfa820d20216250a5fa8ffb400f70f2bb",
+        "hash": "0x6b0f09cec17794033828e564f7c7e87080a636015d0ad7078640a70e80d56e8a",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x6b0f09cec17794033828e564f7c7e87080a636015d0ad7078640a70e80d56e8a",
+        "status": "success",
+        "gasUsed": "72041",
+        "gasLimit": "110051",
+        "blockNumber": "10937175"
+      }
+    },
+    {
+      "step": "solver1 fill B 1 qETH (verify + cache approval)",
+      "actor": "solver1",
+      "tx": {
+        "label": "fill B 1/2 (cold verify)",
+        "from": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+        "to": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+        "hash": "0xae9e1f44b93e1b8f47d84d5f9e815fc44ca1352e5167cc3f50b5cb0c9aa0aa4f",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0xae9e1f44b93e1b8f47d84d5f9e815fc44ca1352e5167cc3f50b5cb0c9aa0aa4f",
+        "status": "success",
+        "gasUsed": "322890",
+        "gasLimit": "423612",
+        "blockNumber": "10937177"
+      }
+    },
+    {
+      "step": "solver1 fill B 1 qETH (cache hit, empty sig)",
+      "actor": "solver1",
+      "tx": {
+        "label": "fill B 2/2 (cache hit, sig = 0x)",
+        "from": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+        "to": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+        "hash": "0x7db643b920c0d7eec86c090bc36a5ab358f0ff84aea1205e65a5bc919ea8f7e1",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x7db643b920c0d7eec86c090bc36a5ab358f0ff84aea1205e65a5bc919ea8f7e1",
+        "status": "success",
+        "gasUsed": "103656",
+        "gasLimit": "149570",
+        "blockNumber": "10937181"
+      }
+    },
+    {
+      "step": "relay window open [settlement]",
+      "actor": "relay",
+      "native": {
+        "hash": "1FC94992DA7FF8A478062EA518A6D91207FCCB50ACC79433375FCCD32355BFAE",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/1FC94992DA7FF8A478062EA518A6D91207FCCB50ACC79433375FCCD32355BFAE"
+      }
+    },
+    {
+      "step": "relay submits maker1's cancel of C",
+      "actor": "relay",
+      "tx": {
+        "label": "cancel C (maker1-signed, relay-submitted)",
+        "from": "0x5d7b5a9438a4680387700cea40f92af4d6f067c5",
+        "to": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+        "hash": "0x73a47ce4bc112256ce5a086a17e118fdf1799e5e746c177d86c2861c15e5ce39",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x73a47ce4bc112256ce5a086a17e118fdf1799e5e746c177d86c2861c15e5ce39",
+        "status": "success",
+        "gasUsed": "241074",
+        "gasLimit": "321342",
+        "blockNumber": "10937186"
+      }
+    },
+    {
+      "step": "solver1 fill of cancelled order C → refused",
+      "actor": "solver1",
+      "tx": {
+        "label": "fill C after cancel (expect OrderCancelled)",
+        "from": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+        "to": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+        "hash": "0xe40a223e812719736bfb93df09544ad48cb93b93c12a1335ed29575df0263b93",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0xe40a223e812719736bfb93df09544ad48cb93b93c12a1335ed29575df0263b93",
+        "status": "reverted",
+        "gasUsed": "200000",
+        "gasLimit": "400000",
+        "blockNumber": "10937187",
+        "error": "OrderCancelled()"
+      }
+    },
+    {
+      "step": "relay submits maker1's withdraw",
+      "actor": "relay",
+      "tx": {
+        "label": "withdraw 4,721.79 qUSD (relayed)",
+        "from": "0x5d7b5a9438a4680387700cea40f92af4d6f067c5",
+        "to": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+        "hash": "0xd10e0ae095af7e3cd9d1efbbec5c5466a33009c20bda35f2764017c966d51b20",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0xd10e0ae095af7e3cd9d1efbbec5c5466a33009c20bda35f2764017c966d51b20",
+        "status": "success",
+        "gasUsed": "272361",
+        "gasLimit": "360451",
+        "blockNumber": "10937189"
+      },
+      "note": "amount 4721791667 qUSD base units to maker1"
+    },
+    {
+      "step": "relay submits maker1's epoch bump",
+      "actor": "relay",
+      "tx": {
+        "label": "bumpEpoch 0 → 1 (relayed)",
+        "from": "0x5d7b5a9438a4680387700cea40f92af4d6f067c5",
+        "to": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+        "hash": "0x1e76a8c3bf73f367b79ae3e7f7f7dd15bf2e969de89a760f6425a95ef03ec080",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x1e76a8c3bf73f367b79ae3e7f7f7dd15bf2e969de89a760f6425a95ef03ec080",
+        "status": "success",
+        "gasUsed": "233482",
+        "gasLimit": "311852",
+        "blockNumber": "10937190"
+      }
+    },
+    {
+      "step": "solver1 fill of stale-epoch order D → refused",
+      "actor": "solver1",
+      "tx": {
+        "label": "fill D at stale epoch (expect StaleEpoch)",
+        "from": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+        "to": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+        "hash": "0x86d11ae896c43414e239f5daefde83a787a4e25850281f355235174a780db3bf",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x86d11ae896c43414e239f5daefde83a787a4e25850281f355235174a780db3bf",
+        "status": "reverted",
+        "gasUsed": "200000",
+        "gasLimit": "400000",
+        "blockNumber": "10937191",
+        "error": "StaleEpoch()"
+      }
+    }
+  ],
+  "gas": {
+    "coldFill": "357478",
+    "partialFillCold": "322890",
+    "cacheHitFill": "103656",
+    "cancel": "241074",
+    "withdraw": "272361",
+    "bumpEpoch": "233482",
+    "refusedFillCancelled": "200000",
+    "refusedFillStaleEpoch": "200000"
+  },
+  "refusals": {
+    "fillCancelled": "OrderCancelled()",
+    "fillStaleEpoch": "StaleEpoch()"
+  },
+  "balances": {
+    "before": {
+      "maker1": {
+        "eoa": {
+          "qUSD": "20000000000",
+          "qETH": "10000000000000000000"
+        },
+        "internal": {
+          "qUSD": "0",
+          "qETH": "0"
+        }
+      },
+      "solver1": {
+        "eoa": {
+          "qUSD": "100000000000",
+          "qETH": "20000000000000000000"
+        },
+        "internal": {
+          "qUSD": "0",
+          "qETH": "0"
+        }
+      }
+    },
+    "after": {
+      "maker1": {
+        "eoa": {
+          "qUSD": "24721791667",
+          "qETH": "5000000000000000000"
+        },
+        "internal": {
+          "qUSD": "4721791667",
+          "qETH": "2000000000000000000"
+        }
+      },
+      "solver1": {
+        "eoa": {
+          "qUSD": "93743639005",
+          "qETH": "22000000000000000000"
+        },
+        "internal": {
+          "qUSD": "0",
+          "qETH": "0"
+        }
+      }
+    }
+  },
+  "qorSpentUqor": {
+    "maker1": "113921",
+    "solver1": "236249",
+    "relay": "175438"
+  }
+}
