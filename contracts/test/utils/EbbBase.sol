@@ -59,6 +59,8 @@ abstract contract EbbBase is Test {
 
         keyStatus.setKey(alice, publicKeys[ALICE_KEY]);
         keyStatus.setKey(bob, publicKeys[BOB_KEY]);
+        // carol only ever RECEIVES credits; she still needs a proven key (IR1 M-1). She never signs.
+        keyStatus.setKey(carol, _syntheticKey("carol"));
 
         vm.warp(T0);
         _deposit(alice, qEth, 100e18);
@@ -123,6 +125,18 @@ abstract contract EbbBase is Test {
         if (ffiMode) return Mldsa.sign(secretKeys[keyIndex], message);
         sig = _fakeSignature(keyIndex, message);
         fixtureVerifier.accept(publicKeys[keyIndex], message, sig);
+    }
+
+    /// @dev A 2592-byte stand-in public key for accounts that never sign (only receive credits).
+    function _syntheticKey(string memory label) internal pure returns (bytes memory pk) {
+        pk = new bytes(2592);
+        bytes32 seed = keccak256(bytes(label));
+        for (uint256 i; i < 81; ++i) {
+            bytes32 w = keccak256(abi.encode(seed, i));
+            assembly {
+                mstore(add(add(pk, 0x20), mul(i, 0x20)), w)
+            }
+        }
     }
 
     /// @dev A deterministic 4627-byte stand-in signature, unique per (key, message).

@@ -83,7 +83,7 @@ Storage: `balanceOf[owner][token]`, `orderState[orderHash] = {uint128 filledSell
 
 | Function | Auth | Behaviour |
 |---|---|---|
-| `deposit(address token, uint256 amount, address onBehalfOf)` | none | `transferFrom(msg.sender)`. Credits the measured balance delta to `onBehalfOf` |
+| `deposit(address token, uint256 amount, address onBehalfOf)` | none | `onBehalfOf` must hold a proven PQC key (`PqcKeyNotProven`) and != settlement (`ZeroAddress`). `transferFrom(msg.sender)`. Credits the measured balance delta to `onBehalfOf` |
 | `fill(Order order, bytes sig, uint128 sellFill)` | ML-DSA order sig | See below; `msg.sender` is the filler |
 | `fillBatch(FillParams[] fills)` | per order | `struct FillParams { Order order; bytes sig; uint128 sellFill; }`. Atomic: all fills or none |
 | `cancel(address maker, bytes32[] orderHashes, bytes sig)` | ML-DSA CANCEL | `orderHashes.length > 0` (else `ZeroAmount`). Sets `cancelled[maker][h]` for each (idempotent; only affects orders whose `order.maker == maker`). Anyone may relay |
@@ -94,7 +94,7 @@ Storage: `balanceOf[owner][token]`, `orderState[orderHash] = {uint128 filledSell
 **Fill algorithm** (checks, effects, interactions):
 1. Validate the order (§1 rules), `block.timestamp <= deadline`, `order.epoch == makerEpoch[maker]`, not cancelled, exclusivity, `sellFill > 0`, `filledSell + sellFill <= sellAmount`, and the partial-fill rule.
 2. Read `(pubkey)` via `pqcKeyStatus(maker)` with the strict checks, and compute `keyHash = keccak256(pubkey)`.
-3. If `orderState.approvedKeyHash != keyHash`: verify `sig` over `orderMessage(order)`, set `approvedKeyHash = keyHash` and emit `OrderApproved`. Otherwise (the cache hit) `sig` may be empty and is ignored. **Key rotation changes `keyHash`, so every cached approval stops working.**
+3. If `orderState.approvedKeyHash != keyHash`: verify `sig` over `orderMessage(order)`, set `approvedKeyHash = keyHash` and emit `OrderApproved`. Otherwise (the cache hit) `sig` may be empty and is ignored. **Key rotation changes `keyHash`, so cached approvals stop working while a different key is registered** (rotating back revives them — see §8 IR-1 L-2; `bumpEpoch` is the durable cancel-all).
 4. Compute `buyOwed` (§1). Check `balanceOf[maker][sellToken] >= sellFill`.
 5. Effects: `filledSell += sellFill`, `balanceOf[maker][sellToken] -= sellFill`, `balanceOf[recipientOrMaker][buyToken] += buyOwed`, emit `Filled`.
 6. Interactions: pull `buyOwed` of `buyToken` from `msg.sender` and require that the contract's balance delta is at least `buyOwed`, else revert `TransferShortfall()`. Then transfer `sellFill` of `sellToken` to `msg.sender`. Use a safe-transfer helper that tolerates tokens returning no bool and reverts on a `false` return.
