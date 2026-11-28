@@ -35,3 +35,6 @@ Thumbs.db
 
 # agent worktrees
 .claude/worktrees/
+
+# forge broadcast logs (public tx data; cache with sensitive values is in contracts/cache)
+contracts/broadcast/
