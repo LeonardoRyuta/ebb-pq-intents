@@ -86,7 +86,7 @@ export function SignerMenu() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.14 }}
-            className="panel absolute right-0 top-11 z-40 w-[380px] origin-top-right p-4 text-[13px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)]"
+            className="panel absolute right-0 top-11 z-40 w-[380px] origin-top-right bg-deep p-4 text-[13px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)]"
           >
             <p className="font-semibold text-foam">Who signs your orders</p>
             <p className="mt-1 text-mist">Orders, cancels and withdrawals need an ML-DSA-87 signature from the maker's registered key.</p>

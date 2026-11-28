@@ -30,7 +30,8 @@ function ebbDeployments(): Plugin {
     resolveId: (source) => (source === id ? resolved : undefined),
     load(source) {
       if (source !== resolved) return undefined;
-      for (const f of Object.values(files)) this.addWatchFile(DEPLOYMENTS + f);
+      // Watch only files that exist: in dev, a watched path is treated as an import and must resolve.
+      for (const f of Object.values(files)) if (existsSync(DEPLOYMENTS + f)) this.addWatchFile(DEPLOYMENTS + f);
       return `export const deployment = ${JSON.stringify(read(files.deployment))};\nexport const attack = ${JSON.stringify(read(files.attack))};\n`;
     },
   };

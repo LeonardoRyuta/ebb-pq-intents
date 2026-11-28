@@ -229,7 +229,7 @@ function MarketStrip() {
       </div>
       <Stat k="Open orders" v={String(open)} sub="all signed with ML-DSA-87" />
       <Stat k="Fills, last 5 min" v={String(recent.length)} sub={`${new Set(recent.map((f) => f.solverName)).size || 0} solvers competing`} />
-      <Stat k="Avg. above floor" v={`+${avgImprove.toFixed(2)}%`} sub="what the ebb earned makers" tone="ok" />
+      <Stat k="Avg. above floor" v={recent.length ? `+${avgImprove.toFixed(2)}%` : "–"} sub="what the ebb earned makers" tone="ok" />
     </div>
   );
 }
@@ -527,10 +527,18 @@ function OrderCard({
 
 function WindowCard() {
   const w = useEbb((s) => s.window);
+  const ready = useEbb((s) => s.status === "ready");
   if (!w)
     return (
-      <section className="panel p-5">
-        <Skeleton className="h-24" />
+      <section className="panel" aria-labelledby="win-h">
+        <PanelHead title={<span id="win-h">Solver window</span>} sub="The contract-scoped EVM window solvers pay gas from" />
+        {ready ? (
+          <p className="px-5 py-4 text-[13px] text-mist">No window activity yet. It appears when a solver opens or renews its window.</p>
+        ) : (
+          <div className="p-5">
+            <Skeleton className="h-16" />
+          </div>
+        )}
       </section>
     );
   return <WindowView w={w} />;

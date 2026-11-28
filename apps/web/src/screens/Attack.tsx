@@ -3,7 +3,7 @@ import { CircleCheck, FlaskConical, KeyRound, Play, RotateCcw, ShieldAlert, Shie
 import { useEffect, useRef, useState } from "react";
 import { Skeleton, Spinner, TxLink } from "../components/ui";
 import { ebb } from "../data/client";
-import { useEbb } from "../data/store";
+import { setSimulatedOnScreen, useEbb } from "../data/store";
 import type { AttackPlan, AttackResult, AttackScenarioInfo } from "../data/types";
 import { shortHex } from "../lib/format";
 import { pulseFrom } from "../lib/pulse";
@@ -43,6 +43,12 @@ export function AttackScreen() {
       live = false;
     };
   }, [ready]);
+
+  // In live mode without a recorded run the drill is simulated: make the header say "mock data" too.
+  useEffect(() => {
+    setSimulatedOnScreen(plan?.source === "mock");
+    return () => setSimulatedOnScreen(false);
+  }, [plan]);
 
   useEffect(() => {
     const el = termRef.current;
@@ -148,8 +154,8 @@ export function AttackScreen() {
               <dd className="text-foam">secp256k1</dd>
               <dt className="text-mist">victim</dt>
               <dd className="text-foam">{plan?.victim ? shortHex(plan.victim, 8, 6) : "–"}</dd>
-              <dt className="text-mist">attacker</dt>
-              <dd className="text-foam">{plan?.attacker ? shortHex(plan.attacker, 8, 6) : "–"}</dd>
+              <dt className="text-mist">secret</dt>
+              <dd className="tracking-[0.2em] text-bad" aria-label="masked">●●●●●●●●●●●●</dd>
               <dt className="text-mist">window</dt>
               <dd className="text-foam">open · any calldata</dd>
             </dl>

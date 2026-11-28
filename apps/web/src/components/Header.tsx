@@ -70,8 +70,10 @@ export function Header({ route }: { route: Route }) {
 
 /** Always visible while mock data is on screen, at every width: mock data must never pass for real. */
 function SourcePill() {
-  const mock = useIsMock();
-  if (mock === null) return null;
+  const sourceMock = useIsMock();
+  const simulated = useEbb((s) => !!s.simulatedOnScreen);
+  if (sourceMock === null) return null;
+  const mock = sourceMock || simulated;
   return mock ? (
     <span
       className="inline-flex h-7 items-center rounded-full border border-warn/45 bg-warn-soft px-2.5 text-[12px] font-semibold text-warn"
@@ -160,7 +162,7 @@ function KeyBadge() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.14 }}
-            className="panel absolute right-0 top-11 z-40 w-[340px] origin-top-right p-4 text-[13px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)]"
+            className="panel absolute right-0 top-11 z-40 w-[340px] origin-top-right bg-deep p-4 text-[13px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)]"
           >
             {ok ? (
               <>

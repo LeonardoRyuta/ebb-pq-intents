@@ -19,6 +19,8 @@ export interface EbbState {
   marketHistory: readonly MarketTick[];
   /** Order hashes that changed in the last event, for row flashes. */
   lastFill?: FillEvent;
+  /** True while a screen shows simulated data in live mode (the Attack console without a recorded run). */
+  simulatedOnScreen?: boolean;
 }
 
 let state: EbbState = { status: "loading", orders: new Map(), fills: [], logs: [], marketHistory: [] };
@@ -80,6 +82,11 @@ export function startEbb() {
     .catch((err: unknown) => set({ status: "error", error: err instanceof Error ? err.message : String(err) }));
 }
 let subscribed = false;
+
+/** Screens call this while they show simulated data in live mode, so the header can say so. */
+export function setSimulatedOnScreen(v: boolean) {
+  if (!!state.simulatedOnScreen !== v) set({ simulatedOnScreen: v });
+}
 
 export function retryEbb() {
   started = false;

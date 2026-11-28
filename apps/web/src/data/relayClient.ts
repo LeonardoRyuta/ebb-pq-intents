@@ -158,6 +158,7 @@ export function createRelayClient(deps: RelayClientDeps): EbbClient {
 
   const j = async <T>(path: string, init?: RequestInit): Promise<T> => {
     const res = await fetch(`${base}${path}`, {
+      cache: "no-store",
       ...init,
       headers: { ...(init?.body ? { "content-type": "application/json" } : {}), ...(init?.headers ?? {}) },
     });

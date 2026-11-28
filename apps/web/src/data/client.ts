@@ -21,7 +21,7 @@ async function relayReachable(): Promise<boolean> {
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 1800);
-    const res = await fetch(`${RELAY_URL.replace(/\/$/, "")}/config`, { signal: ctl.signal });
+    const res = await fetch(`${RELAY_URL.replace(/\/$/, "")}/config`, { signal: ctl.signal, cache: "no-store" });
     clearTimeout(t);
     if (!res.ok) return false;
     const c = (await res.json()) as { settlement?: string | null };
