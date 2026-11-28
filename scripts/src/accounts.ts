@@ -74,7 +74,7 @@ async function main(): Promise<void> {
     out[n] = {
       evm: a.evm,
       cosmos: a.cosmos,
-      keyHash: st.keyHash,
+      pqcPubDigest: st.keyHash, // keccak256(registered ML-DSA-87 pubkey) = the contract's approval cache tag
       possessionProven: st.possessionProven,
       registration: reg.alreadyRegistered ? "pre-existing" : { txHash, explorer: explorer(txHash) },
       balanceUqor: (await bankBalance(a.cosmos)).toString(),

@@ -1,0 +1,97 @@
+{
+  "network": "qorechain-diana",
+  "chainId": 9800,
+  "updatedAt": "2026-11-28T23:12:05.686Z",
+  "fundingTx": {
+    "hash": "2C2C6AB520A31F49DA53E90EC5FB0F20B93B9AD9311C29261E11C8321F328B1B",
+    "explorer": "https://dashboard.qorechain.io/explorer/tx/2C2C6AB520A31F49DA53E90EC5FB0F20B93B9AD9311C29261E11C8321F328B1B",
+    "gasUsed": "413973"
+  },
+  "accounts": {
+    "deployer": {
+      "evm": "0xa7e42ed07daa52fc95e136adc114dc1cb42f702f",
+      "cosmos": "qor15ljza5ra4ff0e90px6kuz9xurj6z7up0f5m0k5",
+      "pqcPubDigest": "0x1f917098b16307c556a6dc2b3b39e219243ad0d4f23a7d4bd358d999de582bb5",
+      "possessionProven": true,
+      "registration": "pre-existing",
+      "balanceUqor": "69157976"
+    },
+    "maker1": {
+      "evm": "0x3f7c2d061001affa61def04184bfa7a0c2186a63",
+      "cosmos": "qor18a7z6pssqxhl5cw77pqcf0a85rpps6nr2yrn7y",
+      "pqcPubDigest": "0xafe043739adf1b5c5d2a4d16140089d154db87e332facc9238e570a83a7ee6b0",
+      "possessionProven": true,
+      "registration": {
+        "txHash": "E3822DCB562CD10E086D1719CE639BE93F8BAE15031020C5AF0605F695A232B5",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/E3822DCB562CD10E086D1719CE639BE93F8BAE15031020C5AF0605F695A232B5"
+      },
+      "balanceUqor": "3900000"
+    },
+    "maker2": {
+      "evm": "0x9008b0f766e7f4a4cdae739cef81488e2737823c",
+      "cosmos": "qor1jqytpamxul62fndwwwwwlq2g3cnn0q3uzwggfp",
+      "pqcPubDigest": "0xf2a33a7b3e95ff379b564cf447d069470bd5e625f63c033ddb8866d321898b5a",
+      "possessionProven": true,
+      "registration": {
+        "txHash": "9EF86B0B4ED177351A8D56377DAD7E8150172FEC44A441AA5633600611EE96A1",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/9EF86B0B4ED177351A8D56377DAD7E8150172FEC44A441AA5633600611EE96A1"
+      },
+      "balanceUqor": "3900000"
+    },
+    "victim": {
+      "evm": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
+      "cosmos": "qor1j5pn54nkksx222jmjkks0ulutjzvufpd0wmt47",
+      "pqcPubDigest": "0x47ffc0edacb3278632cf40bc227c01c8a211f982c4a8b08a168f2fcec9e8860b",
+      "possessionProven": true,
+      "registration": {
+        "txHash": "EC2D592AA65EE7680C3B428563C954615EB5E4CBC180EE0A4B00C0C62606E347",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/EC2D592AA65EE7680C3B428563C954615EB5E4CBC180EE0A4B00C0C62606E347"
+      },
+      "balanceUqor": "3900000"
+    },
+    "relay": {
+      "evm": "0x5d7b5a9438a4680387700cea40f92af4d6f067c5",
+      "cosmos": "qor1t4a449pc535q8pmspn4yp7f27nt0qe79c9wj4q",
+      "pqcPubDigest": "0xdfbecf95aec7c2e0862f24b7ad0d55836ef61ce7697d7ce74347e0dcc90212a8",
+      "possessionProven": true,
+      "registration": {
+        "txHash": "F4BB7EE2EBAC5024F74CB3C51A6BDB3D82DE9CFF6027F2FFF81FC8FD6F03B58D",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/F4BB7EE2EBAC5024F74CB3C51A6BDB3D82DE9CFF6027F2FFF81FC8FD6F03B58D"
+      },
+      "balanceUqor": "3900000"
+    },
+    "solver1": {
+      "evm": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
+      "cosmos": "qor1cjwh2xj7vkenmtarylzkcvqch3vy6p43e97pqx",
+      "pqcPubDigest": "0x80d8de5331a367e5efa8e49ebc29cca1b7f2fd89ebf7a2447b4a1f19ba8bee2e",
+      "possessionProven": true,
+      "registration": {
+        "txHash": "A79754E3643035A4375454FAA07F648714BE69C6B48B46F98B7FEF547B4AC498",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/A79754E3643035A4375454FAA07F648714BE69C6B48B46F98B7FEF547B4AC498"
+      },
+      "balanceUqor": "5900000"
+    },
+    "solver2": {
+      "evm": "0x4395c91c4978491b9f98825af2ee15c527106328",
+      "cosmos": "qor1gw2uj8zf0py3h8ucsfd09ms4c5n3qcegsdryct",
+      "pqcPubDigest": "0x5e0a5b1615f43a80e8ce20b8a90b28070bd8b1a8338617b50be09ff2ac98de1c",
+      "possessionProven": true,
+      "registration": {
+        "txHash": "405F0A6E4AC8656040925204D171C5D87DB970187207F89B6964F8A7C25F74D9",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/405F0A6E4AC8656040925204D171C5D87DB970187207F89B6964F8A7C25F74D9"
+      },
+      "balanceUqor": "5900000"
+    },
+    "attacker": {
+      "evm": "0x0582e6f49ad73e3be922a21eb8e07e2f0adc8cd3",
+      "cosmos": "qor1qkpwday66ulrh6fz5g0t3cr79u9derxnj0cykx",
+      "pqcPubDigest": "0x6b0a73d1f734167c5871949c5cc433d9ce1c65537adf29665c98368cfdc48db0",
+      "possessionProven": true,
+      "registration": {
+        "txHash": "0AFA194E28A2E8F14F93B4A70FB4E57428B823F99558937EA1A4F5BEEB712CF0",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0AFA194E28A2E8F14F93B4A70FB4E57428B823F99558937EA1A4F5BEEB712CF0"
+      },
+      "balanceUqor": "1900000"
+    }
+  }
+}
