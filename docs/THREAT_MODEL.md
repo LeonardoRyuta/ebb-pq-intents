@@ -15,6 +15,31 @@ In Ebb, every token that leaves `EbbSettlement` leaves through one of two paths.
 
 `msg.sender` is never an authority anywhere in the contract, and `_pull` only ever pulls from `msg.sender`.
 
+### Live evidence
+
+The Q-Day drill (`pnpm --filter ebb-scripts attack`) runs §3.1 and §3.2 against the deployed contracts on `qorechain-diana`. The attacker holds the victim's stolen secp256k1 key, and the victim's **unscoped** window is live. Result: **16/16 refused, 0 tokens moved** (`deployments/attack-latest.json`). Every row except 0 is a mined, reverted transaction.
+
+| # | Attack (victim's stolen ECDSA key, unscoped window live) | Result | Error | Tx |
+|---|---|---|---|---|
+| 0 | Open an EVM window with the stolen ECDSA key | **REFUSED** | code 20 `hybrid PQC signature required` / code 21 `hybrid PQC signature verification failed` | refused at admission, no tx, 0 fee |
+| 1a | Withdraw the victim's internal balance with an ECDSA signature | **REFUSED** | `BadSignatureLength()` | [`0xd8cd8344…5ff1`](https://dashboard.qorechain.io/explorer/tx/0xd8cd83446ad7c3486743a5c1d18ff6e239ada57a402e1605dc466118294b5ff1) |
+| 1b | Withdraw with a garbage ML-DSA-sized signature | **REFUSED** | `BadPqcSignature()` | [`0x0dcf3029…6746`](https://dashboard.qorechain.io/explorer/tx/0x0dcf30293519d567fa321dcf6273931924e00219f5f4f50c953d63c4b9e96746) |
+| 1c | Withdraw with the attacker's own registered ML-DSA key | **REFUSED** | `BadPqcSignature()` | [`0x0a72308f…0cc8`](https://dashboard.qorechain.io/explorer/tx/0x0a72308f5a25bc434f915af102d284fe2008c9039900823e58fbaa182a540cc8) |
+| 2 | Forge an order for the victim with the attacker's ML-DSA key | **REFUSED** | `BadPqcSignature()` | [`0xf4e6b43e…725d`](https://dashboard.qorechain.io/explorer/tx/0xf4e6b43eb4fca51352b659326e494ae1a62557ccbd943d577da2eec8730e725d) |
+| 3 | Replay an order that already filled | **REFUSED** | `Overfill()` | [`0x035978ff…5202`](https://dashboard.qorechain.io/explorer/tx/0x035978ffa3fe982fb5669e595171fa551fb4b72003e8e56786e9f49218f35202) |
+| 4 | Tamper with the price of a signed order | **REFUSED** | `BadPqcSignature()` | [`0x5ee840fd…ac8f`](https://dashboard.qorechain.io/explorer/tx/0x5ee840fd63970d12ac951c514055bb77cfc472bf963a7be095ed0501b92eac8f) |
+| 5 | Redirect the proceeds of a signed order | **REFUSED** | `BadPqcSignature()` | [`0xc2a0216a…d0fe`](https://dashboard.qorechain.io/explorer/tx/0xc2a0216a5f3d7c85c4f574b663f9518b4dffcff5fb0b7e592844c159891ed0fe) |
+| 6 | Cancel the victim's open orders | **REFUSED** | `BadPqcSignature()` | [`0xe35bb504…27b7`](https://dashboard.qorechain.io/explorer/tx/0xe35bb50493ad7977597129fadc0d015992a7fd2b35d5e04c34b7022e6a9e27b7) |
+| 7 | Bump the victim's epoch (wipe the book) | **REFUSED** | `BadPqcSignature()` | [`0x1b3b6896…ad14`](https://dashboard.qorechain.io/explorer/tx/0x1b3b68969a19848c5af6ff5b44e40d45e5e281535d3a81efcd5022744eacad14) |
+| 8 | Replay a victim-signed order on a second deployment | **REFUSED** | `BadPqcSignature()` | [`0x0d695799…1180`](https://dashboard.qorechain.io/explorer/tx/0x0d6957990f64ccccd510cffaf6988b5e3a64943addbc4b14150adbb74b5b1180) |
+| 9a | Stolen solver key fills below the curve | **REFUSED** | `BadPqcSignature()` | [`0x80623dbd…3f56`](https://dashboard.qorechain.io/explorer/tx/0x80623dbdadeb5972ded50c115a36b1d02514fdef2df2524faee05f8a48a23f56) |
+| 9b | Stolen solver key fills inside another solver's exclusivity window | **REFUSED** | `NotExclusiveFiller()` | [`0xed1e1c1b…5e5b`](https://dashboard.qorechain.io/explorer/tx/0xed1e1c1b5015ee70d14138205ef9bd5f706b32a87ddd9dd411689568521a5e5b) |
+| 10 | Pull settlement-held tokens directly from the ERC-20 | **REFUSED** | `InsufficientAllowance()` | [`0xe59d43c8…1817`](https://dashboard.qorechain.io/explorer/tx/0xe59d43c8dd4547eff0ccff6c92be81320f98ad8525933e237bde85aa2b0c1817) |
+| 11a | Credit an internal balance to an unregistered address (deposit) | **REFUSED** | `PqcKeyNotProven(<unregistered>)` | [`0x11ce7e2f…8b99`](https://dashboard.qorechain.io/explorer/tx/0x11ce7e2f59b61afbec7a1daf5e2bd630f7ea7cf6b15c21b7dd80109525768b99) |
+| 11b | Fill an order whose recipient is an unregistered address | **REFUSED** | `PqcKeyNotProven(<unregistered>)` | [`0xc0a82d38…fcf9`](https://dashboard.qorechain.io/explorer/tx/0xc0a82d38b7d546d05af1c5bb565414add104f4e5529da3d0729f13b641d0fcf9) |
+
+Afterwards the honest fill of the victim's exclusive order by solver1 succeeds: [`0x9d0073fb…e9ee`](https://dashboard.qorechain.io/explorer/tx/0x9d0073fbd8d6a84dc54140d0f2a75d6ec4c54e79d881e3d1297e41c5a538e9ee) (323,917 gas). The victim's internal balances, withdraw nonce, epoch and cancel flags are unchanged on both deployments (`victimStateUnchanged: true`). Before the IR-1 M-1 fix, the same drill on the previous deployment scored 14/16 (`deployments/attack-2026-11-28T23-27-57Z.json`): 11a and 11b succeeded. See [AUDIT.md](AUDIT.md#m-1-before-and-after-on-testnet).
+
 ## 1. Assets
 
 | Asset | Where | Why it matters |

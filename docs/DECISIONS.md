@@ -14,3 +14,5 @@
 | 2026-11-29 | SPEC: relay /relay/* bodies, hashOrder view, cancel requires non-empty array, vectors at synthetic 0xebb0…0001 | W2 report |
 | 2026-11-28 | Cancellation keyed per maker (`cancelled[maker][hash]`) | W1 found cross-maker cancel griefing in the SPEC-as-written draft; fixed before stage 2, kept in stage-1 draft as an honest finding |
 | 2026-11-28 | Adopt IR-1 fixes: PQC-proven key required for every credited address; no credit to settlement; rotation claim corrected (bumpEpoch is the permanent cancel-all) | Internal review #1 (M-1, L-1..3) |
+| 2026-11-28 | Canonical testnet deployment = post-IR-1 build (`deployments/9800.json`); pre-fix set kept under `previous` for the honest M-1 before/after | W5 |
+| 2026-11-28 | Live dry run passed: CLI ML-DSA order → relay verify → solver1 fill on testnet (tx 0xdfca1706…a3e5, 323,338 gas, paid 1,585 qUSD = decayed price at inclusion block) | Orchestrator |

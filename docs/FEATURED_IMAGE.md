@@ -13,7 +13,7 @@
 - **The "ebb" wordmark.** Three receding waterlines (moon, tide-bright, tide), the same mark as `apps/web/src/components/Wordmark.tsx`.
 - **The tagline:** "Post-quantum Dutch-auction intents. A stolen ECDSA key moves nothing."
 - **A decaying price curve.** The order starts high, ebbs to the floor and holds until the deadline. A solver fills where the curve meets the market (the water line). It mirrors the app's tide chart on the Trade screen.
-- **"9/9 attacks refused · 0 tokens moved."** These are the nine stolen-ECDSA-key scenarios of the Attack console (`apps/web/src/data/attacks.ts`), each refused by the contract and covered by `contracts/test/QDayAttack.t.sol`.
+- **"16/16 attacks refused · 0 tokens moved."** The live Q-Day drill on testnet (`deployments/attack-latest.json`): 16 attacks with a maker's stolen ECDSA key and a live window, each refused, with the tx hashes in the README.
 - **A lattice background** built from the same skewed 2-D basis as `apps/web/src/components/LatticeField.tsx` (a nod to the q-ary lattices under ML-DSA), with nodes lit in the app's pulse colours.
 - **Chips** for `pqcVerify 0x…0a01`, `pqcKeyStatus 0x…0a02` and scoped EVM windows.
 
