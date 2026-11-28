@@ -83,7 +83,7 @@ Storage: `balanceOf[owner][token]`, `orderState[orderHash] = {uint128 filledSell
 
 | Function | Auth | Behaviour |
 |---|---|---|
-| `deposit(address token, uint256 amount, address onBehalfOf)` | none | `transferFrom(msg.sender)`. Credits the measured balance delta to `onBehalfOf` |
+| `deposit(address token, uint256 amount, address onBehalfOf)` | none | `onBehalfOf` must hold a proven PQC key (`PqcKeyNotProven`) and != settlement (`ZeroAddress`). `transferFrom(msg.sender)`. Credits the measured balance delta to `onBehalfOf` |
 | `fill(Order order, bytes sig, uint128 sellFill)` | ML-DSA order sig | See below; `msg.sender` is the filler |
 | `fillBatch(FillParams[] fills)` | per order | `struct FillParams { Order order; bytes sig; uint128 sellFill; }`. Atomic: all fills or none |
 | `cancel(address maker, bytes32[] orderHashes, bytes sig)` | ML-DSA CANCEL | `orderHashes.length > 0` (else `ZeroAmount`). Sets `cancelled[maker][h]` for each (idempotent; only affects orders whose `order.maker == maker`). Anyone may relay |

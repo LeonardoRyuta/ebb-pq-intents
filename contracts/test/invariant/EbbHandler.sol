@@ -27,7 +27,11 @@ contract EbbHandler is Test {
         IEbbSettlement.Order order;
         bytes sig;
         bytes32 hash;
+        uint256 signedKey; // key index + 1 that produced `sig`
     }
+
+    /// @dev Ghost model of the verify-once cache: key index + 1 the order was last approved under (0 = never).
+    mapping(bytes32 => uint256) public ghostApprovedUnder;
 
     Tracked[] internal orders;
     mapping(bytes32 => bool) public ghostCancelled;
@@ -42,6 +46,7 @@ contract EbbHandler is Test {
     uint256 internal salt;
     mapping(bytes4 => uint256) public calls;
     uint256 public okFills;
+    uint256 public priceChecks;
     uint256 public okBatches;
     uint256 public refusedFills;
     mapping(bytes4 errorSelector => uint256) public refusals;
@@ -67,6 +72,8 @@ contract EbbHandler is Test {
         currentKey[makers[1]] = 1;
         keyStatus.setKey(makers[0], pks[0]);
         keyStatus.setKey(makers[1], pks[1]);
+        // CAROL only receives credits (deposits on her behalf, order recipient); she needs a proven key (IR1 M-1).
+        keyStatus.setKey(CAROL, bytes.concat(keccak256("carol"), new bytes(2592 - 32)));
         for (uint256 i; i < 2; ++i) {
             for (uint256 t; t < 2; ++t) {
                 vm.prank(solvers[i]);
@@ -142,7 +149,22 @@ contract EbbHandler is Test {
         o.partiallyFillable = partialFill;
         o.salt = ++salt;
         bytes memory sig = _sign(maker, settlement.orderMessage(o));
-        orders.push(Tracked(o, sig, settlement.hashOrder(o)));
+        orders.push(Tracked(o, sig, settlement.hashOrder(o), currentKey[maker] + 1));
+    }
+
+    /// @dev Snapshot taken before a fill, checked after it (kept in memory to stay within the stack limit).
+    struct FillCheck {
+        bytes32 hash;
+        address solver;
+        address buyToken;
+        uint128 amt;
+        uint128 sellAmount;
+        uint128 filledBefore;
+        uint256 paidBefore;
+        uint256 decayedNow;
+        uint256 cur;
+        bool mustRefuse;
+        bool authorised;
     }
 
     function fill(uint256 orderSeed, uint256 solverSeed, uint128 amount, bool omitSig) external {
@@ -153,31 +175,48 @@ contract EbbHandler is Test {
         uint256 idx = orderSeed % 4 == 0 ? orderSeed % n : n - 1 - (orderSeed % (n < 3 ? n : 3));
         Tracked storage tr = orders[idx];
         IEbbSettlement.Order memory o = tr.order;
+        FillCheck memory c;
+        c.hash = tr.hash;
         // Usually the exclusive filler (solvers[0]) so exclusivity rarely blocks; sometimes the other one.
-        address solver = solvers[solverSeed % 5 == 0 ? 1 : 0];
-        (uint128 filledBefore,) = settlement.orderState(tr.hash);
-        uint256 remaining = o.sellAmount - filledBefore;
-        uint128 amt = o.partiallyFillable
+        c.solver = solvers[solverSeed % 5 == 0 ? 1 : 0];
+        c.buyToken = o.buyToken;
+        c.sellAmount = o.sellAmount;
+        (c.filledBefore,) = settlement.orderState(tr.hash);
+        uint256 remaining = o.sellAmount - c.filledBefore;
+        c.amt = o.partiallyFillable
             ? uint128(bound(amount, 1, remaining == 0 ? o.sellAmount : remaining))
             : o.sellAmount;
-        _fundSolver(solver, o);
-        _ensureMakerBalance(o, amt);
+        _fundSolver(c.solver, o);
+        _ensureMakerBalance(o, c.amt);
         bool sendSig = !omitSig || solverSeed % 3 != 0;
 
-        bool mustRefuse = ghostCancelled[tr.hash] || o.epoch != settlement.makerEpoch(o.maker);
-        vm.prank(solver);
-        try settlement.fill(o, sendSig ? tr.sig : bytes(""), amt) {
-            if (mustRefuse) _flag("filled a cancelled or stale-epoch order");
-            (uint128 filledAfter,) = settlement.orderState(tr.hash);
-            if (filledAfter != filledBefore + amt) _flag("filledSell did not grow by sellFill");
-            okFills++;
+        c.mustRefuse = ghostCancelled[tr.hash] || o.epoch != settlement.makerEpoch(o.maker);
+        c.cur = currentKey[o.maker] + 1;
+        c.authorised = ghostApprovedUnder[tr.hash] == c.cur || (sendSig && tr.signedKey == c.cur);
+        c.decayedNow = settlement.decayedBuyAmount(o, block.timestamp);
+        c.paidBefore = EbbTestToken(o.buyToken).balanceOf(c.solver);
+        vm.prank(c.solver);
+        try settlement.fill(o, sendSig ? tr.sig : bytes(""), c.amt) {
+            _afterFill(c);
         } catch (bytes memory err) {
             refusedFills++;
             refusals[bytes4(err)]++;
-            if (bytes4(err) == IEbbSettlement.OrderCancelled.selector && !ghostCancelled[tr.hash]) {
+            if (bytes4(err) == IEbbSettlement.OrderCancelled.selector && !ghostCancelled[c.hash]) {
                 _flag("order refused as cancelled although its own maker never cancelled it");
             }
         }
+    }
+
+    function _afterFill(FillCheck memory c) internal {
+        if (c.mustRefuse) _flag("filled a cancelled or stale-epoch order");
+        if (!c.authorised) _flag("filled without a signature or cache entry under the CURRENT key");
+        (uint128 filledAfter,) = settlement.orderState(c.hash);
+        if (filledAfter != c.filledBefore + c.amt) _flag("filledSell did not grow by sellFill");
+        uint256 paid = c.paidBefore - EbbTestToken(c.buyToken).balanceOf(c.solver);
+        if (paid * c.sellAmount < c.decayedNow * c.amt) _flag("filled below the signed price curve");
+        ghostApprovedUnder[c.hash] = c.cur;
+        okFills++;
+        priceChecks++;
     }
 
     function fillBatch(uint256 seedA, uint256 seedB, uint128 amountA, uint128 amountB) external {
@@ -203,9 +242,18 @@ contract EbbHandler is Test {
         bool mustRefuse = ghostCancelled[a.hash] || ghostCancelled[b.hash]
             || a.order.epoch != settlement.makerEpoch(a.order.maker)
             || b.order.epoch != settlement.makerEpoch(b.order.maker);
+        uint256 curA = currentKey[a.order.maker] + 1;
+        uint256 curB = currentKey[b.order.maker] + 1;
+        bool authorised = (ghostApprovedUnder[a.hash] == curA || a.signedKey == curA)
+            && (ghostApprovedUnder[b.hash] == curB || b.signedKey == curB);
         vm.prank(solvers[0]);
         try settlement.fillBatch(fs) {
             if (mustRefuse) _flag("batch filled a cancelled or stale-epoch order");
+            if (!authorised) {
+                _flag("batch filled without a valid signature or cache entry under the current key");
+            }
+            ghostApprovedUnder[a.hash] = curA;
+            ghostApprovedUnder[b.hash] = curB;
             okBatches++;
         } catch {}
     }
@@ -276,13 +324,17 @@ contract EbbHandler is Test {
         if (next == 2 && currentKey[other] == 2) return;
         currentKey[maker] = next;
         keyStatus.rotate(maker, pks[next]);
-        // Old orders of this maker must be re-signed with the new key to fill: refresh their sigs so the
-        // fuzzer can still exercise fills (cached approvals under the old key must NOT carry over).
-        for (uint256 i; i < orders.length; ++i) {
-            if (orders[i].order.maker == maker) {
-                orders[i].sig = _sign(maker, settlement.orderMessage(orders[i].order));
-            }
-        }
+        // Deliberately NO re-signing here (IR1 test-quality 2): stale signatures and cached approvals stay in
+        // play, so a cache that wrongly survived a rotation would be caught by the `authorised` ghost check.
+    }
+
+    /// @notice The maker re-signs one of its orders with its CURRENT key (what a wallet does after rotating).
+    function resign(uint256 orderSeed) external {
+        if (orders.length == 0) return;
+        calls[this.resign.selector]++;
+        Tracked storage tr = orders[orderSeed % orders.length];
+        tr.sig = _sign(tr.order.maker, settlement.orderMessage(tr.order));
+        tr.signedKey = currentKey[tr.order.maker] + 1;
     }
 
     function warp(uint32 dt) external {
