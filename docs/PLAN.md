@@ -1,10 +1,10 @@
-# Plan — Lattice (working name), post-quantum Dutch-auction intents
+# Plan — Ebb, post-quantum Dutch-auction intents
 
-Status: **DRAFT, awaiting Leo's approval** · written 2026-11-28 ~23:00 UTC · facts and sources in [RESEARCH.md](RESEARCH.md)
+Status: **APPROVED by Leo 2026-11-28 (name: Ebb, local-only demo)** · written 2026-11-28 ~23:00 UTC · facts and sources in [RESEARCH.md](RESEARCH.md)
 
 ## 1. What we're building (judge paragraph)
 
-> **Lattice is a post-quantum intents exchange for QoreChain.** Makers deposit tokens into a settlement contract and sign Dutch-auction trade intents with **ML-DSA-87**, straight from the QoreX wallet. The price starts generous and decays toward the maker's floor. Competing solvers fill each order the moment it becomes profitable, paying gas from their own contract-scoped EVM windows, so makers never open a window to trade. Every way a token can leave the contract (a fill within the signed price curve, a withdrawal, a cancel) requires an ML-DSA signature checked on chain by `pqcVerify` against the key `pqcKeyStatus` reports *right now*. An attacker holding a maker's stolen ECDSA key can't withdraw, cancel, forge, replay or reprice anything, and a stolen solver key can only fill at prices makers already signed. Rotating your PQC key on chain is a one-transaction emergency cancel-all.
+> **Ebb is a post-quantum intents exchange for QoreChain.** Makers deposit tokens into a settlement contract and sign Dutch-auction trade intents with **ML-DSA-87**, straight from the QoreX wallet. The price starts generous and decays toward the maker's floor. Competing solvers fill each order the moment it becomes profitable, paying gas from their own contract-scoped EVM windows, so makers never open a window to trade. Every way a token can leave the contract (a fill within the signed price curve, a withdrawal, a cancel) requires an ML-DSA signature checked on chain by `pqcVerify` against the key `pqcKeyStatus` reports *right now*. An attacker holding a maker's stolen ECDSA key can't withdraw, cancel, forge, replay or reprice anything, and a stolen solver key can only fill at prices makers already signed. Rotating your PQC key on chain is a one-transaction emergency cancel-all.
 
 **How we differ from Plinth** (the in-category intents exchange; we read only its public README and never its code):
 1. **Price discovery.** Dutch-auction decay with an optional exclusive-filler window, not fixed limit prices. Solvers compete on *when* they fill, and the maker gets the best price the market will bear.
@@ -33,7 +33,7 @@ flowchart LR
 
 ### 2.1 Contracts (Foundry, solc 0.8.28, MIT, no external deps besides forge-std)
 
-- `LatticeSettlement.sol`: the core. Holds internal balances. Has no owner, no admin and no upgradability; the only constructor arguments are the Cosmos chain-id string (`"qorechain-diana"`).
+- `EbbSettlement.sol`: the core. Holds internal balances. Has no owner, no admin and no upgradability; the only constructor arguments are the Cosmos chain-id string (`"qorechain-diana"`).
 - `PqcLib.sol`: wrappers for the precompiles. They make explicit ABI calls through `staticcall`, check that `success` is true and that the returndata is at least the minimum length, decode, and require `registered && algId == 1 && possessionProven && pubkey.length == 2592`. Anything else reverts with a named error, which **fails closed on mainnet's empty `0x`**.
 - `SignedMessage.sol`: builds the exact bytes the wallet signed (see 2.2), using a small hex encoder we write ourselves.
 - `MockERC20.sol` (qUSD, qETH, with an open `mint` faucet capped per call) and `MiniAMM.sol` (a constant-product x·y=k pool as the solver's reference price and the source of the "market"). Written from scratch.
@@ -94,10 +94,10 @@ Following qoresign `message-signing-v1`, the bytes that ML-DSA signs are:
 ```
 "qorechain-msg-v1|qorechain-diana|" || DATA
 DATA (ASCII, human-readable in the QoreX prompt):
-  "Lattice order v1\nchain:9800\nsettlement:0x<40 lowercase hex>\norder:0x<64 hex orderHash>"
-  "Lattice cancel v1\nchain:9800\nsettlement:0x…\nmaker:0x…\norders:0x<keccak(hashes)>"
-  "Lattice epoch v1\nchain:9800\nsettlement:0x…\nmaker:0x…\nepoch:<dec>"
-  "Lattice withdraw v1\nchain:9800\nsettlement:0x…\nmaker:0x…\ntoken:0x…\namount:<dec>\nto:0x…\nnonce:<dec>\ndeadline:<dec>"
+  "Ebb order v1\nchain:9800\nsettlement:0x<40 lowercase hex>\norder:0x<64 hex orderHash>"
+  "Ebb cancel v1\nchain:9800\nsettlement:0x…\nmaker:0x…\norders:0x<keccak(hashes)>"
+  "Ebb epoch v1\nchain:9800\nsettlement:0x…\nmaker:0x…\nepoch:<dec>"
+  "Ebb withdraw v1\nchain:9800\nsettlement:0x…\nmaker:0x…\ntoken:0x…\namount:<dec>\nto:0x…\nnonce:<dec>\ndeadline:<dec>"
 ```
 
 - The contract rebuilds these bytes on chain with `block.chainid` and `address(this)`, so they can't be replayed across chains or deployments.
@@ -108,8 +108,8 @@ DATA (ASCII, human-readable in the QoreX prompt):
 
 ### 2.3 Off-chain components (TypeScript, pnpm workspace)
 
-- `packages/lattice-sdk`: order types, hashing (viem), message builders that mirror Solidity byte for byte (checked by a cross-language fixture test), a decay calculator, signers (QoreX adapter + a `@qoresign`/`@qorechain/pqc` local signer), local verification, and the window manager (`openEvmWindowMsg` with `allowedTargets`, status polling, and classification of the four rejection kinds).
-- `apps/cli`: `lattice deposit | order | cancel | epoch | withdraw | status | window`. Secrets come from `~/.config/lattice/*.env` (chmod 600) only.
+- `packages/ebb-sdk`: order types, hashing (viem), message builders that mirror Solidity byte for byte (checked by a cross-language fixture test), a decay calculator, signers (QoreX adapter + a `@qoresign`/`@qorechain/pqc` local signer), local verification, and the window manager (`openEvmWindowMsg` with `allowedTargets`, status polling, and classification of the four rejection kinds).
+- `apps/cli`: `ebb deposit | order | cancel | epoch | withdraw | status | window`. Secrets come from `~/.config/ebb/*.env` (chmod 600) only.
 - `apps/relay`: a small Fastify service with SQLite.
   - `POST /orders` verifies the ML-DSA signature off chain against the maker's on-chain `pqcKeyStatus` key before accepting.
   - `GET /orders` and `/events` (SSE: orders, fills, cancels, windows, solver log) serve solvers and the UI.
@@ -172,7 +172,7 @@ Now: Sat 28 Nov, about 23:00 UTC. Feature freeze: **Tue 1 Dec 18:00**. Submissio
 |---|---|---|---|---|
 | W0 | me | approval | Sun 00:00–02:00 | Monorepo skeleton, CI, message-spec fixtures. R8 spike finishes once funded |
 | W1 Contracts | agent (worktree) | W0 spec | Sun → Sun 16:00 first complete draft; Mon hardening | Settlement, libs, mocks, AMM, full test suite |
-| W2 SDK + CLI | agent (worktree) | W0 spec | Sun → Mon 12:00 | `lattice-sdk`, CLI, window manager, fixture generator |
+| W2 SDK + CLI | agent (worktree) | W0 spec | Sun → Mon 12:00 | `ebb-sdk`, CLI, window manager, fixture generator |
 | Stage-1 audit | Leo pastes, I triage | W1 draft | **Sun ~17:00 (free daily audit)** | `docs/audit/stage1-*.pdf` + findings table |
 | W3 Solver + relay | agent | W2 core | Mon 00:00 → Tue 12:00 | Relay, solver, scoped-window loop |
 | W4 Frontend | agent | W2 types; relay API stub | Sun 12:00 → Tue 18:00 | Web app + Attack console |
