@@ -197,6 +197,18 @@ export class Actor {
       const est = await pc.estimateGas({ account: this.address, ...(req.to ? { to: req.to } : {}), data: req.data, value: req.value ?? 0n } as never);
       gas = (est * 125n) / 100n + 20_000n;
     }
+    const rec = await this.broadcast(label, { ...req, gas }, simError);
+    if (rec.status === "reverted" && expect === "success")
+      throw new Error(`${label} reverted on chain (${rec.error ?? "?"}): ${rec.hash}`);
+    if (rec.status === "success" && expect === "revert")
+      throw new Error(`${label}: expected a revert but it SUCCEEDED on chain: ${rec.hash}`);
+    return rec;
+  }
+
+  /** Broadcast with an explicit gas limit regardless of the simulation; never throws on a revert. */
+  async broadcast(label: string, req: SendRequest & { gas: bigint }, simError?: string): Promise<TxRecord> {
+    const pc = publicClient();
+    const gas = req.gas;
     const nonce = await pc.getTransactionCount({ address: this.address, blockTag: "pending" });
     const hash = await this.wallet.sendTransaction({
       account: this.wallet.account,
@@ -238,9 +250,6 @@ export class Actor {
         reason = decodeRevert(revertData(e)) ?? reason;
       }
       if (reason) rec.error = reason;
-      if (expect === "success") throw new Error(`${label} reverted on chain (${reason ?? "?"}): ${hash}`);
-    } else if (expect === "revert") {
-      throw new Error(`${label}: expected a revert but it SUCCEEDED on chain: ${hash}`);
     }
     log(`  ${rec.status === "success" ? "ok " : "REV"} ${label}: ${hash} gas ${rec.gasUsed}${rec.error ? ` ${rec.error}` : ""}`);
     return rec;
