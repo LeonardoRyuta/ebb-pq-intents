@@ -9,7 +9,7 @@
  *
  * Every step is logged with its tx hash to deployments/e2e-<timestamp>.json (and e2e-latest.json).
  */
-import { type Address, decayedBuyAmount, type Hex, newOrder, type Order, signCancel, signEpoch, signOrder, signWithdraw } from "@ebb/sdk";
+import { decayedBuyAmount, encodeOrder, newOrder, signCancel, signEpoch, signOrder, signWithdraw } from "@ebb/sdk";
 import { loadAccount } from "@ebb/sdk/node";
 import { join } from "node:path";
 import {
@@ -185,7 +185,7 @@ async function main(): Promise<void> {
       relay: [d.settlement],
     },
     orders: Object.fromEntries(
-      ([["A", sA], ["B", sB], ["C", sC], ["D", sD]] as const).map(([k, s]) => [k, { orderHash: s!.orderHash, order: orderJson(s!.order) }]),
+      ([["A", sA], ["B", sB], ["C", sC], ["D", sD]] as const).map(([k, s]) => [k, { orderHash: s!.orderHash, orderEncoded: encodeOrder(s!.order), sellAmount: s!.order.sellAmount.toString(), partiallyFillable: s!.order.partiallyFillable }]),
     ),
     steps,
     gas,
@@ -205,11 +205,6 @@ async function main(): Promise<void> {
   log(`\nwrote deployments/e2e-${tag}.json`);
 }
 
-function orderJson(o: Order): Record<string, string | number | boolean> {
-  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : (v as string | number | boolean)]));
-}
-
-export type { Address, Hex };
 
 main().catch((e) => {
   console.error(e instanceof Error ? e.stack ?? e.message : e);
