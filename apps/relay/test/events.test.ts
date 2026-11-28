@@ -1,0 +1,212 @@
+import type { Address, Hex } from "@ebb/sdk";
+import { hashOrder } from "@ebb/sdk";
+import { afterEach, describe, expect, it } from "vitest";
+import type { SettlementLog } from "../src/chain.js";
+import { CURSOR_KEY, Indexer } from "../src/indexer.js";
+import { frame, SseHub } from "../src/sse.js";
+import { MAKER, makeOrder, NOW, QETH, QUSD, SOLVER_TOKEN, setup, signedBody } from "./helpers.js";
+
+type Ctx = Awaited<ReturnType<typeof setup>>;
+let ctx: Ctx | undefined;
+afterEach(async () => {
+  await ctx?.app.close();
+  ctx?.store.close();
+  ctx = undefined;
+});
+
+const FILLER: Address = "0x4000000000000000000000000000000000000004";
+const tx = (n: number): Hex => `0x${n.toString(16).padStart(64, "0")}`;
+
+/** Read SSE frames from a live stream until `count` named events have arrived. */
+async function readEvents(url: string, count: number, trigger: () => Promise<void>) {
+  const ctl = new AbortController();
+  const res = await fetch(url, { signal: ctl.signal });
+  expect(res.headers.get("content-type")).toContain("text/event-stream");
+  const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+  const dec = new TextDecoder();
+  const events: { event: string; data: unknown; id: number }[] = [];
+  let buf = "";
+  let triggered = false;
+  while (events.length < count) {
+    if (!triggered) {
+      triggered = true;
+      void trigger();
+    }
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i = buf.indexOf("\n\n");
+    while (i >= 0) {
+      const chunk = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      const lines = chunk.split("\n");
+      const ev = lines.find((l) => l.startsWith("event: "))?.slice(7);
+      const data = lines.find((l) => l.startsWith("data: "))?.slice(6);
+      const id = lines.find((l) => l.startsWith("id: "))?.slice(4);
+      if (ev && data) events.push({ event: ev, data: JSON.parse(data), id: Number(id) });
+      i = buf.indexOf("\n\n");
+    }
+  }
+  ctl.abort();
+  return events;
+}
+
+describe("SSE /events", () => {
+  it("broadcasts a new order and a solver log line to live subscribers", async () => {
+    ctx = await setup();
+    const c = ctx;
+    await c.app.listen({ port: 0, host: "127.0.0.1" });
+    const addr = c.app.server.address() as { port: number };
+    const base = `http://127.0.0.1:${addr.port}`;
+    const body = await signedBody();
+    const events = await readEvents(`${base}/events`, 2, async () => {
+      await new Promise((r) => setTimeout(r, 50));
+      await fetch(`${base}/orders`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      await fetch(`${base}/solver/log`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${SOLVER_TOKEN}` },
+        body: JSON.stringify({ ts: 1, solver: "solver1", kind: "quote", details: { profitBps: 42 } }),
+      });
+    });
+    expect(events[0]).toMatchObject({ event: "order", data: { type: "new", status: "open" } });
+    expect(events[1]).toMatchObject({
+      event: "solver",
+      data: { source: "solver", solver: "solver1", kind: "quote", details: { profitBps: 42 } },
+    });
+  });
+
+  it("replays missed events after Last-Event-ID and frames them correctly", () => {
+    const hub = new SseHub({ heartbeatMs: 0 });
+    hub.broadcast("fill", { a: 1n });
+    hub.broadcast("cancel", { b: 2 });
+    const got: string[] = [];
+    hub.add({ write: (c) => got.push(c) > 0, end: () => undefined }, 1);
+    expect(got).toEqual(["retry: 3000\n\n", frame({ id: 2, event: "cancel", data: '{"b":2}' })]);
+    hub.broadcast("epoch", { c: 3 });
+    expect(got[2]).toBe('id: 3\nevent: epoch\ndata: {"c":3}\n\n');
+    hub.close();
+  });
+});
+
+describe("POST /solver/log", () => {
+  it("requires the shared bearer token and a valid body", async () => {
+    ctx = await setup();
+    const send = (auth: string | undefined, payload: object) =>
+      ctx?.app.inject({
+        method: "POST",
+        url: "/solver/log",
+        headers: auth ? { authorization: auth } : {},
+        payload,
+      });
+    const ok = { ts: 1, solver: "solver1", kind: "fill", orderHash: tx(1), details: {} };
+    expect((await send(undefined, ok))?.statusCode).toBe(401);
+    expect((await send("Bearer wrong-token-wrong-token", ok))?.statusCode).toBe(401);
+    expect((await send(`Bearer ${SOLVER_TOKEN}`, ok))?.statusCode).toBe(202);
+    expect((await send(`Bearer ${SOLVER_TOKEN}`, { ...ok, kind: "nope" }))?.statusCode).toBe(400);
+    expect((await send(`Bearer ${SOLVER_TOKEN}`, { ...ok, solver: "x y" }))?.statusCode).toBe(400);
+  });
+});
+
+describe("indexer", () => {
+  it("applies fills, cancels and epoch bumps once, persists the cursor and expires by time", async () => {
+    ctx = await setup();
+    const { chain, store, hub } = ctx;
+    const partial = makeOrder();
+    const full = makeOrder({ partiallyFillable: false });
+    const old = makeOrder();
+    for (const o of [partial, full, old]) {
+      const res = await ctx.app.inject({ method: "POST", url: "/orders", payload: await signedBody(o) });
+      expect(res.statusCode).toBe(201);
+    }
+    const h = { partial: hashOrder(partial), full: hashOrder(full), old: hashOrder(old) };
+    const fill = (n: number, orderHash: Hex, sellFill: bigint): SettlementLog => ({
+      kind: "Filled",
+      orderHash,
+      maker: MAKER,
+      filler: FILLER,
+      sellToken: QETH,
+      buyToken: QUSD,
+      sellFill,
+      buyAmount: 1n,
+      recipient: MAKER,
+      blockNumber: 101n,
+      txHash: tx(n),
+      logIndex: 0,
+    });
+    chain.head = 110n;
+    chain.logs = [
+      fill(1, h.partial, 4n * 10n ** 17n),
+      fill(2, h.full, 10n ** 18n),
+      { kind: "Cancelled", maker: MAKER, orderHash: h.old, blockNumber: 105n, txHash: tx(3), logIndex: 0 },
+    ];
+    const seen: string[] = [];
+    const unsub = hub.add({ write: (c) => seen.push(c) > 0, end: () => undefined });
+    let t = NOW;
+    const indexer = new Indexer({ chain, store, hub, now: () => t, startBlock: 100n, chunkSize: 4n });
+    await indexer.tick();
+    expect(store.getMeta(CURSOR_KEY)).toBe("110");
+    expect(chain.calls.logs).toEqual([
+      [100n, 103n],
+      [104n, 107n],
+      [108n, 110n],
+    ]);
+    expect(store.getOrder(h.partial)).toMatchObject({ status: "open", filledSell: "400000000000000000" });
+    expect(store.getOrder(h.full)?.status).toBe("filled");
+    expect(store.getOrder(h.old)?.status).toBe("cancelled");
+    expect(seen.join("")).toContain("event: fill");
+    expect(seen.join("")).toContain("event: cancel");
+
+    // replaying the same logs (e.g. after a crash before the cursor write) changes nothing
+    for (const l of chain.logs) indexer.apply(l);
+    expect(store.getOrder(h.partial)?.filledSell).toBe("400000000000000000");
+
+    // second partial fill completes it
+    chain.head = 112n;
+    chain.logs.push({ ...fill(4, h.partial, 6n * 10n ** 17n), blockNumber: 111n });
+    await indexer.tick();
+    expect(store.getOrder(h.partial)).toMatchObject({ status: "filled", filledSell: "1000000000000000000" });
+
+    // an epoch bump cancels older-epoch orders; time expiry
+    const fresh = makeOrder();
+    await ctx.app.inject({ method: "POST", url: "/orders", payload: await signedBody(fresh) });
+    chain.head = 113n;
+    chain.logs.push({
+      kind: "EpochBumped",
+      maker: MAKER,
+      epoch: 1,
+      blockNumber: 113n,
+      txHash: tx(5),
+      logIndex: 0,
+    });
+    await indexer.tick();
+    expect(store.getOrder(hashOrder(fresh))?.status).toBe("cancelled");
+    expect(seen.join("")).toContain("event: epoch");
+
+    const later = makeOrder();
+    await ctx.app.inject({ method: "POST", url: "/orders", payload: await signedBody(later) });
+    // makerEpoch is still 0 in the fake chain; the order is open until its deadline
+    t = later.deadline + 1;
+    await indexer.tick();
+    expect(store.getOrder(hashOrder(later))?.status).toBe("expired");
+    unsub();
+  });
+
+  it("resumes from the persisted cursor on restart", async () => {
+    ctx = await setup();
+    ctx.store.setMeta(CURSOR_KEY, "50");
+    ctx.chain.head = 52n;
+    const indexer = new Indexer({
+      chain: ctx.chain,
+      store: ctx.store,
+      hub: ctx.hub,
+      now: () => NOW,
+      startBlock: 1n,
+    });
+    await indexer.tick();
+    expect(ctx.chain.calls.logs).toEqual([[51n, 52n]]);
+  });
+});
