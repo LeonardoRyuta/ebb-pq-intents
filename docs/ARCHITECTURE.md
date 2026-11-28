@@ -93,6 +93,9 @@ sequenceDiagram
   else cache hit (a later partial fill)
     S->>S: skip verify (sig may be empty)
   end
+  opt recipient != maker
+    S->>K: pqcKeyStatus(recipient) must be proven (IR-1 M-1, every fill)
+  end
   S->>S: effects: filledSell += sellFill, debit maker, credit recipient, emit Filled
   S->>V: transferFrom(solver → settlement, owed): balance-delta checked
   S->>V: transfer(sellFill of sellToken → solver)
@@ -186,7 +189,7 @@ The relay uses the same `WindowedSender`, with `allowedTargets = [settlement]`, 
 
 | Variable | Type | Meaning |
 |---|---|---|
-| `balanceOf[owner][token]` | `uint256` | Internal balance. Credited by `deposit` (measured delta) and by fills (to `recipient` or the maker). Debited by fills and `withdraw` |
+| `balanceOf[owner][token]` | `uint256` | Internal balance. Credited by `deposit` (measured delta) and by fills (to `recipient` or the maker). Every credited owner must hold a proven PQC key at credit time, and the settlement itself can never be an owner. Debited by fills and `withdraw` |
 | `orderState[orderHash]` | `{uint128 filledSell; bytes32 approvedKeyHash}` | Cumulative fill, plus the key hash the order was verified under (the verify-once cache) |
 | `isCancelled[maker][orderHash]` | `bool` | Per-maker cancellation, so one maker can't touch another's order |
 | `makerEpoch[maker]` | `uint32` | Orders must carry the current epoch. `bumpEpoch` only increases it |

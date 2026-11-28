@@ -5,7 +5,7 @@ This follows the format of the QoreChain workshop vault's `audit/README.md`: aud
 | Stage | Input | Tool and setting | Report | Score / risk |
 |---|---|---|---|---|
 | **Stage 1** (first complete draft) | `contracts/src/EbbSettlement.sol` + libs, flattened at commit **`6d41e84`** → [`docs/audit/stage1-EbbSettlement.flat.sol`](audit/stage1-EbbSettlement.flat.sol) | dashboard.qorechain.io → AI Audit → **"Ethereum (EVM/Solidity)"** | TODO(Leo): `docs/audit/stage1-qcai.pdf`, public link TODO | TODO / TODO |
-| **Internal review #1** (W7, independent AI reviewer, did not write the code) | `main` after the stage-1 draft (cross-maker cancel fix and gas caps included) | Manual line-by-line read, `forge test` in both modes, 7 PoC tests | [`docs/audit/internal-review-1.md`](audit/internal-review-1.md) | 0 Critical, 0 High, 1 Medium, 3 Low, 9 Info |
+| **Internal review #1** (W7, independent AI reviewer, did not write the code) | `main` after the stage-1 draft (cross-maker cancel fix and gas caps included) | Manual line-by-line read, `forge test` in both modes, 7 PoC tests | [`docs/audit/internal-review-1.md`](audit/internal-review-1.md) | 0 Critical, 0 High, 1 Medium, 3 Low, 9 Info. All fixed or documented in `45c4b5b` |
 | **Stage 2** (final) | Final `EbbSettlement` + libs, flattened at commit TODO → `docs/audit/stage2-EbbSettlement.flat.sol` | Same setting | TODO(Leo): `docs/audit/stage2-qcai.pdf`, public link TODO | TODO / TODO |
 
 To reproduce the audit input:
@@ -26,22 +26,27 @@ The **Source** column says where each finding came from: QCAI stage 1, the inter
 | B-2 | Builder self-review (W1), after R8 | Low (our rating) | A reverting precompile burns all forwarded gas (R8 saw ~4.9M) | Gas caps: `pqcKeyStatus` 100,000; `pqcVerify` `75,000 + 8 × input length`. Out-of-gas surfaces as `PqcUnavailable` (`72bd26c`) | `test_gasCap_verifyBurnerIsBounded`, `test_gasCap_keyStatusBurnerIsBounded`, `test_gasCap_starvedCallRevertsNeverSilentlyFalse` |
 | Q1-1 | QCAI stage 1 | TODO | TODO(Leo): paste the stage-1 findings here, one row each | TODO | TODO |
 | Q1-… | QCAI stage 1 | TODO | TODO | TODO | TODO |
-| M-1 | Internal review | Medium | Credits to an address with no PQC key (`deposit(onBehalfOf)`, or a fill's `recipient`) go to whoever registers that account's first PQC key | Require `PqcLib.provenKey` for `onBehalfOf`, and for `recipient` when it differs from the maker (SPEC §8). TODO(commit) | TODO: unregistered `recipient` reverts `PqcKeyNotProven(recipient)`; unregistered `onBehalfOf` reverts; contract recipient reverts |
-| L-1 | Internal review | Low | `deposit` does not fail closed when the precompiles are inactive | Fixed by M-1 (`deposit` reads the `onBehalfOf` key). TODO(commit) | TODO: `deposit` with empty precompiles reverts `PqcUnavailable` |
-| L-2 | Internal review | Low | Rotating back to an old key revives its orders and cached approvals; "rotation = cancel-all" was overstated | Docs and SPEC §8 corrected: `bumpEpoch` is the durable cancel-all. Misleading tests renamed and an A→B→A revival test added. TODO(commit) | TODO: A→B→A with no fill under B pins the chosen behaviour |
-| L-3 | Internal review | Low | Funds credited to `address(this)` are locked forever | Revert when `onBehalfOf == address(this)` or `recipient == address(this)` (SPEC §8). TODO(commit) | TODO: deposit or fill crediting the settlement reverts |
-| I-1 | Internal review | Info | `fillBatch` is all-or-nothing, so a maker can grief a solver's batch | Accepted (SPEC design). The solver estimates first and splits failing batches (`apps/solver`) | Solver unit tests ("splitting a reverting batch") |
+| M-1 | Internal review | Medium | Credits to an address with no PQC key (`deposit(onBehalfOf)`, or a fill's `recipient`) go to whoever registers that account's first PQC key | `deposit` requires `PqcLib.provenKey(onBehalfOf)` before pulling tokens. `fill` requires the recipient's proven key whenever `recipient != maker`, on every fill including cache hits. Reuses `PqcKeyNotProven(account)` (`45c4b5b`) | 9 tests in `InternalReview1.t.sol`: `test_IR1_M1_fillToUnregisteredRecipientReverts`, `…ContractRecipientReverts`, `…UnprovenRecipientReverts`, `…RegisteredRecipientWorks`, `test_IR1_M1_explicitRecipientEqualToMakerNeedsNoExtraCheck`, `test_IR1_M1_depositOnBehalfOfUnregisteredReverts`, `…ContractReverts`, `test_IR1_M1_firstRegistrantCannotClaimAnything`, `test_IR1_M1_recipientKeyCheckedEveryFill_evenOnCacheHit` |
+| L-1 | Internal review | Low | `deposit` does not fail closed when the precompiles are inactive | Fixed by the M-1 change (`45c4b5b`) | `test_IR1_L1_depositFailsClosedOnInactivePrecompiles` |
+| L-2 | Internal review | Low | Rotating back to an old key revives its orders and cached approvals; "rotation = cancel-all" was overstated | Docs only: rotation **suspends** orders; `bumpEpoch` is the durable cancel-all (SPEC §8, contracts README, `_approve` NatSpec). Misleading test names corrected (`45c4b5b`) | `test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt`, `test_keyRotation_suspendsOrdersWhileNewKeyIsRegistered`, `test_fill_rotateABA_afterReapprovalUnderB_needsFreshVerifyUnderA` |
+| L-3 | Internal review | Low | Funds credited to `address(this)` are locked forever | `onBehalfOf == settlement` or `recipient == settlement` reverts `ZeroAddress` (`45c4b5b`) | `test_IR1_L3_depositOnBehalfOfSettlementReverts`, `test_IR1_L3_fillWithSettlementRecipientReverts` |
+| I-1 | Internal review | Info | `fillBatch` is all-or-nothing, so a maker can grief a solver's batch | Accepted (SPEC design). NatSpec tells solvers to simulate first (`45c4b5b`). The solver estimates first and splits failing batches (`apps/solver`) | `test_IR1_I1_fillBatchSameOrderTwiceSecondOnCache`; solver unit tests ("splitting a reverting batch") |
 | I-2 | Internal review | Info | Dust-splitting a fill can't underpay (sum of ceilings ≥ ceiling of sum) | No change | `testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve`, `testFuzz_buyOwed_ceilsInMakersFavour` |
 | I-3 | Internal review | Info | Rebasing and reflection tokens break exact backing | Unsupported, documented (contracts README, THREAT_MODEL §3.11) | `invariant_balancesBackedExactly` (standard tokens) |
-| I-4 | Internal review | Info | Read-only reentrancy on views during a fill | Documented (THREAT_MODEL §4) | — |
-| I-5 | Internal review | Info | `deposit` writes state after the external call, contrary to a "CEI" comment | Comment corrected. TODO(commit) | `test_reentrancy_viaDepositAndWithdraw_blocked` |
-| I-6 | Internal review | Info | `Cancelled` / `OrderApproved` emission semantics for indexers | Relay indexer keys cancels on `(maker, hash)` and checks `order.maker` | Relay tests ("per-maker cancel") |
-| I-7 | Internal review | Info | No escape hatch if the maker's key stops qualifying | By design (no admin), documented | `test_key_cachedOrderStopsWhenKeyUnproven` |
+| I-4 | Internal review | Info | Read-only reentrancy on views during a fill | Documented (contracts README trust section, THREAT_MODEL §4) | — |
+| I-5 | Internal review | Info | `deposit` writes state after the external call, contrary to a "CEI" comment | Comment corrected (`45c4b5b`) | `test_reentrancy_viaDepositAndWithdraw_blocked` |
+| I-6 | Internal review | Info | `Cancelled` / `OrderApproved` emission semantics for indexers | Documented in the contracts README. The relay indexer keys cancels on `(maker, hash)` and checks `order.maker` | Relay tests ("per-maker cancel") |
+| I-7 | Internal review | Info | No escape hatch if the maker's key stops qualifying | By design (no admin), documented in the contracts README trust section | `test_key_cachedOrderStopsWhenKeyUnproven` |
 | I-8 | Internal review | Info | Shared `qorechain-msg-v1` namespace allows phishing for "Ebb …" texts | Plain-text format; the UI and QoreX show the full message. Documented | `test_messageKindsAreDomainSeparated` |
 | I-9 | Internal review | Info | Demo `MiniAMM` spot price is manipulable; LP adds are donations | Demo only; solver-side risk. TWAP is future work | — |
 | Q2-1 | QCAI stage 2 | TODO | TODO(Leo): paste the stage-2 findings, and mark each as fixed / accepted / false positive with a reason | TODO | TODO |
 
-**Test-quality items from IR-1** (not vulnerabilities): add a metered precompile mock at the real 25,000 + 8/byte cost, add rotation-without-re-sign and price ghosts to the invariant handler, and rename the misleading rotation tests. Status: TODO(fix commit).
+**Test-quality items from IR-1** (not vulnerabilities), all addressed in `45c4b5b`:
+- (a) The precompile stand-ins now charge the real gas, and the maximum-size withdrawal is proven to fit under the cap: `test_IR1_TQa_maxSizeWithdrawFitsUnderRealGasCap`.
+- (b) The invariant handler no longer re-signs on rotation and adds a price invariant. It was mutation-tested: `invariant_noForbiddenAcceptance` fails if the cache ignores the key hash.
+- (c) The partial-fill fuzz was reworked to explore real multi-fill sequences: `testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve`.
+
+After the fixes there are 239 tests, all passing in both the fixture and the real-ML-DSA ffi modes.
 
 ## "Quantum readiness: Not scored", and why
 

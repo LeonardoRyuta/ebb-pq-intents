@@ -16,7 +16,7 @@ Built for **Build Before Q-Day: The QoreChain Developer Fest**, *Post-Quantum dA
 - **Ebb.** Makers deposit into `EbbSettlement` and sign Dutch-auction orders with ML-DSA-87. The contract checks every signature with the `pqcVerify` precompile, against the key that `pqcKeyStatus` reports *at call time*.
 - **Every exit is post-quantum.** Tokens leave the contract only through a fill inside the signed price curve, or through an ML-DSA-signed withdrawal. Cancels and epoch bumps are ML-DSA-signed too. `msg.sender` is never an authority.
 - **Makers never open a window to trade.** Solvers pay the gas from their own **contract-scoped EVM windows**. The relay submits signed cancels and withdrawals from its own window, which is scoped to the settlement contract alone.
-- **Proof.** 224 Foundry tests in the default mode, 0 failing (`forge test --summary`, commit `1bfbcef`), including a Q-Day attacker suite. A second mode re-runs the unit suites with **real ML-DSA-87** signing and verification through `vm.ffi`. Cross-language vectors pin the TypeScript SDK to the Solidity bytes. The project went through an independent internal security review and a two-stage QCAI audit ([AUDIT.md](docs/AUDIT.md)).
+- **Proof.** 239 Foundry tests, 0 failing, in both modes: the default fixture mode, and an ffi mode that signs and verifies **real ML-DSA-87** through `vm.ffi` (merge `5c54789`). They include a Q-Day attacker suite and invariants. Cross-language vectors pin the TypeScript SDK to the Solidity bytes. The project went through an independent internal security review and a two-stage QCAI audit ([AUDIT.md](docs/AUDIT.md)).
 
 | | |
 |---|---|
@@ -266,12 +266,12 @@ cast code <settlement> --rpc-url https://evm-testnet.qore.host   # compare with 
 | `pqcKeyStatus` (whole-tx `eth_call` estimate through a probe) | 30,146 | R8 |
 | `ecrecover` inside a contract (for comparison) | 3,349 | R8 |
 | `MsgOpenEVMWindow` (native, hybrid-signed) | ~186–189k gas ≈ 19–25k uqor at the minimum gas price | R8 |
-| `EbbSettlement.fill`, first fill of an order (verify + approve) | 250,873 exec* | `contracts/test/Gas.t.sol` |
-| `EbbSettlement.fill`, cache hit (empty `sig`) | 125,820 exec* | `contracts/test/Gas.t.sol` |
-| `EbbSettlement.withdraw` | 163,500 exec* | `contracts/test/Gas.t.sol` |
+| `EbbSettlement.fill`, first fill of an order (verify + approve) | 261,623 exec* | `contracts/test/Gas.t.sol` |
+| `EbbSettlement.fill`, cache hit (empty `sig`) | 136,570 exec* | `contracts/test/Gas.t.sol` |
+| `EbbSettlement.withdraw` | 174,005 exec* | `contracts/test/Gas.t.sol` |
 | Testnet receipts: first fill / cache-hit fill / `fillBatch` / cancel / withdraw / deposit | TODO(E2E) | `deployments/9800.json` |
 
-\* Contract execution gas, measured in one test transaction (cold slots included), with near-free precompile stand-ins. On chain, add `pqcVerify` (91,425 when a signature is checked), `pqcKeyStatus`, the 21k intrinsic cost and calldata. The EIP-7623 floor prices a 4.6 KB signature at roughly 185k gas, which is why the verify-once cache matters for partial fills.
+\* Contract execution gas, measured in one test transaction (cold slots included). The `pqcKeyStatus` stand-in charges its real ~10k, and the `pqcVerify` stand-in is near-free. On chain, add `pqcVerify` (91,425 when a signature is checked), the 21k intrinsic cost and calldata. Add ~10k more for a fill to a third-party recipient, whose key is read too. The EIP-7623 floor prices a 4.6 KB signature at roughly 185k gas, which is why the verify-once cache matters for partial fills.
 
 ---
 
@@ -279,18 +279,18 @@ cast code <settlement> --rpc-url https://evm-testnet.qore.host   # compare with 
 
 **Limitations (stated plainly):**
 - **Funds in the EOA aren't protected.** Ebb protects the internal balance. Tokens still sitting in the maker's wallet are exposed to anyone holding that wallet's ECDSA key plus a window, as on any EVM account. Keep trading funds deposited.
-- **Credits to accounts without a PQC key (IR-1 M-1).** On QoreChain, the first registration of a PQC key wins. If an internal balance were credited to an account that has never registered a key, a thief holding that account's ECDSA key could register first and withdraw. The fix requires a proven key for every credited address: `deposit`'s `onBehalfOf`, and a fill's `recipient` when it isn't the maker. It is specified in [SPEC §8](docs/SPEC.md). **Status: TODO(fix commit).** See [AUDIT.md](docs/AUDIT.md).
+- **Every credited address needs a PQC key.** On QoreChain the first PQC key registration wins, so Ebb refuses to credit an account without one (IR-1 M-1, fixed in `45c4b5b`). `deposit(onBehalfOf)` and any fill to a third-party `recipient` revert `PqcKeyNotProven` unless that account already has a registered, proven key. You can't send proceeds to a fresh cold wallet or a contract. `deposit` also fails closed where the precompiles are inactive.
 - **Relay liveness.** The relay can censor or delay orders and relayed actions. It can't forge or alter them. Anyone can run a relay, and makers can submit through the CLI.
 - **The demo AMM and tokens.** qUSD, qETH and `MiniAMM` are worthless test contracts with an open, capped `mint`. Anyone can move the AMM's spot price. That can cost a solver money, never a maker (fills stay on the signed curve).
-- **Key rotation semantics (IR-1 L-2).** Rotating your PQC key hides every approval cached under the old key and every order signed with it. Rotating **back** to an old key revives them. The durable cancel-all is `bumpEpoch`, and the UI and CLI should pair a rotation with an epoch bump.
+- **Key rotation *suspends*, it doesn't cancel (IR-1 L-2).** Rotating your PQC key suspends every approval cached under the old key and every order signed with it, for as long as the old key isn't the registered key. Rotating **back** revives them (`test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt`). **The durable cancel-all is `bumpEpoch`**, so always pair a rotation with an epoch bump.
 - **Solver timing.** Solvers choose when to fill, so they can wait for the worst price the maker signed. The bound is the maker's own floor.
-- **Mainnet.** The PQC precompiles are inactive on mainnet today. Ebb fails closed there (`PqcUnavailable`). It is testnet-only until they activate.
+- **Mainnet.** The PQC precompiles are inactive on mainnet today. Every Ebb path fails closed there with `PqcUnavailable`, deposits included. It is testnet-only until they activate.
 - **The QoreX signing format** is implemented to the documented spec, but no live `signArbitrary` signature has been captured yet: `TODO(qorex-probe)`. The CLI and local signer produce verified-on-chain bytes (R8).
 
 **Future work:**
 - **Trading-key delegation (v2).** The maker would sign one ML-DSA statement in QoreX delegating a scoped, expiring session key, so the UI can sign many orders without a wallet prompt each time (R4 option b).
 - A best-effort `fillBatch` that skips failing entries (IR-1 I-1). A TWAP or sanity band for the solver's reference price (I-9).
-- Binding the key hash into the epoch, so that a rotation is a durable cancel-all on chain (L-2 option).
+- Binding the key hash into the epoch, so that a rotation would also be a durable cancel-all on chain (an L-2 option we didn't take).
 - Several independent relays, and CoW-style direct matching between opposing orders.
 
 ---

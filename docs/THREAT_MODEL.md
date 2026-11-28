@@ -2,7 +2,7 @@
 
 Scope: `contracts/src/**` (the settlement and its libraries) plus the off-chain relay, solver and web app wherever they affect safety. Network: QoreChain testnet `qorechain-diana` (EVM chain id 9800).
 
-Test names below refer to `contracts/test/**`, as of commit `1bfbcef` (224 tests passing in fixture mode). Rows marked **TODO(fix)** depend on the IR-1 fixes, which are in progress.
+Test names below refer to `contracts/test/**` after the IR-1 fixes (merge `5c54789`: 239 tests, all passing in both the fixture mode and the real-ML-DSA ffi mode).
 
 ## 0. The key design insight
 
@@ -69,7 +69,16 @@ This attacker has recovered the maker's secp256k1 key with a quantum computer, a
 - `test_attack_replayFilledOrder`, `test_attack_replayOnSecondDeployment`, `test_attack_replayOnOtherChain`
 - `test_attack_makerEOAOnlyAddsFunds`
 
-**Caveat, the first-registrant problem (IR-1 M-1).** All of the above assumes the account that holds an internal balance already has a registered, proven PQC key. On QoreChain the *first* PQC registration for an account wins. So if Ebb credited an account that never registered (a fresh cold wallet as `recipient`, or as `deposit(onBehalfOf)`), whoever holds that account's ECDSA key could register first and then sign withdrawals. The fix makes every credited address hold a proven key at credit time: `deposit` checks `onBehalfOf`, and `fill` checks `recipient` when it differs from the maker. Crediting `address(this)` reverts. This is specified in SPEC §8. **Status: TODO(fix commit, tests).**
+**The first-registrant problem (IR-1 M-1, fixed in `45c4b5b`).** All of the above needs the account that holds an internal balance to already have a registered, proven PQC key. On QoreChain the *first* PQC registration for an account wins. If Ebb credited an account that never registered (a fresh cold wallet as `recipient` or as `deposit(onBehalfOf)`), whoever holds that account's ECDSA key could register first and then sign withdrawals. So every credited address must hold a proven key **at credit time**:
+- `deposit` calls `PqcLib.provenKey(onBehalfOf)` before pulling any tokens.
+- `_settle` calls `PqcLib.provenKey(recipient)` whenever `recipient != maker`, on every fill, cache hits included.
+- Crediting `address(this)` reverts `ZeroAddress` (L-3).
+
+Tests (`InternalReview1.t.sol`):
+- Recipients: `test_IR1_M1_fillToUnregisteredRecipientReverts`, `test_IR1_M1_fillToContractRecipientReverts`, `test_IR1_M1_fillToUnprovenRecipientReverts`, `test_IR1_M1_recipientKeyCheckedEveryFill_evenOnCacheHit`
+- Deposits: `test_IR1_M1_depositOnBehalfOfUnregisteredReverts`, `test_IR1_M1_depositOnBehalfOfContractReverts`
+- The attack itself: `test_IR1_M1_firstRegistrantCannotClaimAnything`
+- The settlement as owner or recipient: `test_IR1_L3_depositOnBehalfOfSettlementReverts`, `test_IR1_L3_fillWithSettlementRecipientReverts`
 
 ### 3.2 Stolen solver ECDSA key
 
@@ -183,25 +192,26 @@ The stage-1 audit draft (`6d41e84`) keyed cancellation by order hash only, which
 - Gas caps: `test_gasCap_verifyBurnerIsBounded`, `test_gasCap_keyStatusBurnerIsBounded`, `test_gasCap_starvedCallRevertsNeverSilentlyFalse`
 - Key-status flags: `test_key_unregistered`, `test_key_registeredButNotProven`, `test_key_provenButNotRegistered`, `test_key_wrongAlgorithm`, `test_key_wrongLength`
 
-**Gap (IR-1 L-1):** `deposit` doesn't touch the precompiles, so on a chain where they are inactive it accepts funds that can't leave. The M-1 fix (a proven `onBehalfOf`) makes `deposit` fail closed too. **Status: TODO(fix commit, test).**
+**`deposit` fails closed too (IR-1 L-1, fixed in `45c4b5b`).** It reads the `onBehalfOf` key before pulling tokens, so where the precompiles are inactive it reverts `PqcUnavailable` instead of accepting funds that could never leave. Test: `InternalReview1.t.sol: test_IR1_L1_depositFailsClosedOnInactivePrecompiles`.
 
 ### 3.9 Key rotation
 
 | Can | Cannot |
 |---|---|
-| (Maker) rotate the PQC key natively. Every approval cached under the old key, and every order signed with it, stops filling. The cache is bound to `keccak256(pubkey)` | (Anyone) ride a cached approval after the key changed. A fill with an empty `sig` then reverts `BadSignatureLength` |
+| (Maker) rotate the PQC key natively. Every approval cached under the old key, and every order signed with it, is **suspended** while the new key is registered. The cache is bound to `keccak256(pubkey)` | (Anyone) ride a cached approval after the key changed. A fill with an empty `sig` then reverts `BadSignatureLength` |
 | (Maker) **rotate back** to an old key. Approvals cached under it, and its still-valid signatures, **come back** (IR-1 L-2) | — |
 | (Maker) let a key become unproven or migrate it to another algorithm. Withdraw, cancel and epoch then revert until the key is repaired natively (IR-1 I-7). There is no admin escape hatch, by design | — |
 
-**The durable cancel-all is `bumpEpoch`, not rotation.** The UI and CLI should pair any rotation with an epoch bump. `test_keyRotation_isEmergencyCancelAll` checks the rotate-away case only, and `test_fill_keyRotationBack_reusesOldApproval_onlyIfHashMatches` covers A→B→A *after* a re-approval under B. Neither covers the revival case. IR-1 asked for those tests to be renamed and extended. **Status: TODO(fix commit).**
+**Rotation suspends orders, it doesn't cancel them. The durable cancel-all is `bumpEpoch`.** Wallets, the UI and the CLI should pair any rotation with an epoch bump. After IR-1, the misleading test names were changed (`test_keyRotation_suspendsOrdersWhileNewKeyIsRegistered`, `test_fill_keyRotation_suspendsCachedApproval`, `test_fill_rotateABA_afterReapprovalUnderB_needsFreshVerifyUnderA`). The revival case is pinned by `test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt`.
 
 **Enforced by:** `EbbSettlement._approve`; `PqcLib.provenKey` runs on every fill, even on a cache hit.
 
 **Tests:**
-- `EbbSettlement.t.sol`: `test_fill_keyRotation_invalidatesCache`, `test_bumpEpoch_killsAllOpenOrders_newEpochOrdersWork`
+- `EbbSettlement.t.sol`: `test_fill_keyRotation_suspendsCachedApproval`, `test_fill_rotateABA_afterReapprovalUnderB_needsFreshVerifyUnderA`, `test_bumpEpoch_killsAllOpenOrders_newEpochOrdersWork`
+- `InternalReview1.t.sol`: `test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt`
 - `Pqc.t.sol`: `test_cacheHit_stillNeedsLiveKeyStatus`, `test_key_cachedOrderStopsWhenKeyUnproven`
 - `RealSignatures.t.sol`: `test_realSig_fill_thenRotation_thenReSign`
-- `QDayAttack.t.sol`: `test_keyRotation_isEmergencyCancelAll`
+- `QDayAttack.t.sol`: `test_keyRotation_suspendsOrdersWhileNewKeyIsRegistered`
 
 ### 3.10 The verify-once cache
 
@@ -247,8 +257,8 @@ The stage-1 audit draft (`6d41e84`) keyed cancellation by order hash only, which
 ## 4. Residual risks
 
 1. **Funds in the maker's EOA** are not protected by Ebb. A stolen ECDSA key plus an open window can move them. Keep trading funds deposited.
-2. **First-registrant credits (IR-1 M-1)** until the fix lands: credit only addresses with a registered, proven PQC key. TODO(fix).
-3. **Rotation isn't a durable cancel-all (IR-1 L-2).** Use `bumpEpoch`.
+2. **Proceeds can only go to PQC-registered accounts** (the M-1 fix). Fresh cold wallets and contracts can't be recipients or `onBehalfOf`. If a recipient's key later stops qualifying, its balance is frozen until the key is repaired natively (I-7).
+3. **Rotation suspends orders but isn't a durable cancel-all (IR-1 L-2).** Rotating back revives them. Use `bumpEpoch`.
 4. **Relay liveness and censorship.** Mitigations: alternative relays, and the CLI.
 5. **Solver timing.** Makers get the market-clearing point of their own curve, which is not necessarily the best possible fill.
 6. **The precompiles are the root of trust.** So is the native PQC module's guarantee that a stolen ECDSA key can't register or rotate a key for an account that already has one (verified on testnet for open and rotate, R8 §4).
@@ -263,15 +273,15 @@ Independent internal review #1 (W7, [`docs/audit/internal-review-1.md`](audit/in
 
 | ID | Severity | Finding | Status |
 |---|---|---|---|
-| M-1 | Medium | Credits to an account with no PQC key go to its first registrant | Fix specified (SPEC §8): proven key required for `onBehalfOf` and for a non-maker `recipient`. **TODO(commit, tests)** |
-| L-1 | Low | `deposit` doesn't fail closed with inactive precompiles | Fixed by the M-1 change. **TODO(commit, test)** |
-| L-2 | Low | Rotating back to an old key revives orders and cached approvals | Semantics corrected in SPEC §8 and the docs (`bumpEpoch` is the cancel-all). Tests to be renamed and extended. **TODO(commit)** |
-| L-3 | Low | Funds credited to `address(this)` are locked | Revert on `onBehalfOf == settlement` or `recipient == settlement` (SPEC §8). **TODO(commit, test)** |
-| I-1 | Info | `fillBatch` all-or-nothing lets a maker grief solvers | Accepted by design. The solver splits failing batches. Best-effort batch is future work |
+| M-1 | Medium | Credits to an account with no PQC key go to its first registrant | **Fixed** (`45c4b5b`): a proven key is required for `onBehalfOf` and for a non-maker `recipient` on every fill. 9 `test_IR1_M1_*` tests |
+| L-1 | Low | `deposit` doesn't fail closed with inactive precompiles | **Fixed** by the M-1 change. `test_IR1_L1_depositFailsClosedOnInactivePrecompiles` |
+| L-2 | Low | Rotating back to an old key revives orders and cached approvals | **Documented**: rotation suspends; `bumpEpoch` is the durable cancel-all. Tests renamed; `test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt` |
+| L-3 | Low | Funds credited to `address(this)` are locked | **Fixed**: reverts `ZeroAddress`. `test_IR1_L3_*` |
+| I-1 | Info | `fillBatch` all-or-nothing lets a maker grief solvers | Accepted by design. NatSpec tells solvers to simulate first, and the solver splits failing batches. `test_IR1_I1_fillBatchSameOrderTwiceSecondOnCache`. Best-effort batch is future work |
 | I-2 | Info | Dust-splitting can't underpay (quantified) | No action |
 | I-3 | Info | Rebasing and reflection tokens | Unsupported, documented |
 | I-4 | Info | Read-only reentrancy on views | Documented (§4) |
-| I-5 | Info | `deposit` writes state after its external call, contrary to a "CEI" comment | Comment fix. **TODO(commit)** |
+| I-5 | Info | `deposit` writes state after its external call, contrary to a "CEI" comment | **Fixed**: comment corrected (`45c4b5b`) |
 | I-6 | Info | Indexer notes for `Cancelled` and `OrderApproved` | The relay indexer keys cancels on `(maker, hash)` and checks `order.maker` (`apps/relay/README.md`) |
 | I-7 | Info | No escape hatch if the maker's key stops qualifying | By design, documented (§3.9) |
 | I-8 | Info | Shared message namespace, so phishing is possible | Documented (§4). The UI shows the full message |

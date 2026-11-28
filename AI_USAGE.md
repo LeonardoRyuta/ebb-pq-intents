@@ -85,7 +85,7 @@ Ebb is an AI-native build. This file records honestly how AI was used: the workf
 - **The AI made mistakes that the process caught:**
   - The SPEC-as-written allowed cross-maker cancel griefing. W1 caught it and fixed it before stage 2.
   - "Key rotation is an emergency cancel-all" was overstated. W7 caught it (L-2).
-  - Credits to accounts without a PQC key (M-1) went unnoticed until W7.
+  - Credits to accounts without a PQC key (M-1) went unnoticed until W7. It is now fixed and tested.
   
   These were kept as honest findings in AUDIT.md rather than hidden.
 - **Commit history doesn't show the AI's role.** Leo disabled the AI attribution trailers (`Co-Authored-By`) on commits and PRs on purpose (`.claude/settings.json`, logged in `docs/DECISIONS.md`). **This file is where AI use is documented instead.**

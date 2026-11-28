@@ -48,7 +48,7 @@ The voice-over runs about 150 words per minute. Lines marked **[VO]** are spoken
 
 | Time | Picture | Audio |
 |---|---|---|
-| 2:30 | Terminal: `forge test --summary` → the table, total **224 passed, 0 failed** (TODO: update the count after the IR-1 fixes) | [VO] "Two hundred and twenty-four Foundry tests, including a Q-Day attacker suite and invariants." |
+| 2:30 | Terminal: `forge test --summary` → the table, total **239 passed, 0 failed** (re-check the final count before recording) | [VO] "Two hundred and thirty-nine Foundry tests, including a Q-Day attacker suite and invariants." |
 | 2:37 | Terminal: `EBB_FFI=true FOUNDRY_PROFILE=ffi forge test --mc "RealSignatures\|CrossLang\|QDay"` passing | [VO] "And they run against real ML-DSA-87 signatures, not mocks, pinned byte for byte to the TypeScript SDK." |
 | 2:43 | `docs/AUDIT.md` findings table; the stage-1 and stage-2 QCAI PDFs; `internal-review-1.md` | [VO] "Two-stage QoreChain AI audit, plus an independent security review. Every finding fixed or explained." |
 
