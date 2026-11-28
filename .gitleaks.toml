@@ -1,0 +1,15 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "qorechain-recovery-code"
+description = "QoreChain PQC recovery code"
+regex = '''QRC1-[A-Z0-9-]{8,}'''
+
+[[rules]]
+id = "hex-private-key-assignment"
+description = "Hex private key assigned to a key-ish variable"
+regex = '''(?i)(priv(ate)?_?key|secret|mnemonic|pk)\s*[:=]\s*["']?(0x)?[0-9a-f]{64}\b'''
+
+[allowlist]
+paths = ['''test/fixtures/.*\.json''', '''docs/research/.*''']
