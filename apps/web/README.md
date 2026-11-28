@@ -4,47 +4,73 @@ The maker UI and Attack console for Ebb, post-quantum Dutch-auction intents on Q
 
 ```bash
 pnpm install
-pnpm --filter web dev          # http://localhost:5173, mock data by default
-pnpm --filter web typecheck
-pnpm --filter web lint
-pnpm --filter web build
+pnpm --filter relay start      # optional: the real relay on :8787 (see apps/relay/README.md)
+pnpm --filter web dev          # http://localhost:5173
+pnpm --filter web typecheck && pnpm --filter web lint && pnpm --filter web test && pnpm --filter web build
 ```
 
-## Modes
+## Data source
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `VITE_EBB_MOCK` | `1` | `1` runs a self-contained in-memory mock (orders decay with the real SPEC §1 math, a solver fills when the simulated AMM crosses, windows drain and renew, attacks are refused). `0` uses the relay and the chain. |
+| `VITE_EBB_MOCK` | unset | Unset: use the relay if `GET /config` answers with a settlement address, otherwise the mock. `1` forces the mock, `0` forces the relay. |
 | `VITE_RELAY_URL` | `/relay` | Relay base URL. The dev server proxies `/relay/*` to `http://localhost:8787/*`. |
 | `VITE_WC_PROJECT_ID` | empty | Only needed if WalletConnect wallets are added later. |
 
-Mock-only URL switches: `?key=missing` or `?key=unproven` shows the PQC key warning badge.
+Whenever the mock is in use, the header shows an amber **mock data** pill at every screen width, and the Attack console says
+its results are simulated (their hashes are shown as "(sim)" and are never linked). Mock-only URL switches: `?key=missing`
+or `?key=unproven` show the PQC key warning badge.
 
-## Screens
+Addresses come from the relay's `GET /config`, falling back to `deployments/9800.json`. That file and
+`deployments/attack-latest.json` are read at build/dev-server start by the `virtual:ebb-deployments` plugin in
+`vite.config.ts`; either may be missing.
 
-- **Trade**: create an order and preview its decay curve as a tide. The message QoreX will sign (SPEC §2 DATA) is shown before signing.
-- **Order book**: live prices ticking down, a tide bar per order, your own orders highlighted with single and batch cancel (one ML-DSA signature), a fills feed, the solver's window and log.
-- **Vault**: balances, test-token mint, approve and deposit, signed withdrawal, emergency cancel-all (epoch bump), and the key-rotation explainer.
-- **Attack console**: the Q-Day drill. Nine attacks with a stolen ECDSA key, each refused with its revert, then an honest fill.
-- **How it works**: the flow and why post-quantum intents.
+## Signing
+
+ECDSA transactions (approve, deposit, test-token mint) go through the connected wallet with wagmi. QoreX opens a per-tx EVM
+window scoped to the called contract and asks for a second tap.
+
+Every ML-DSA-87 signature (order, cancel, epoch, withdraw) comes from the signer chosen in the header:
+
+- **QoreX** (`QorexPqcSigner`, `window.qorex.native.signArbitrary`, QoreX 0.4.0+). The key never leaves the wallet. The SDK's
+  parsing of the QoreX answer is provisional until the format probe is done, so the app verifies each order signature
+  against the on-chain key before posting it and says so clearly if it doesn't match.
+- **Demo signer (local test key)**, for recording the demo. It loads a throwaway testnet key from a JSON file:
+  `{ "address": "0x…", "secretKey": "0x<4896-byte ML-DSA-87 secret key>", "cosmosChainId": "qorechain-diana" }`.
+  It is refused off testnet (9800 / qorechain-diana) and refused unless a probe signature verifies against the key
+  `pqcKeyStatus` reports for that address. It lives in memory only and is wiped on "Forget" and when the page closes.
+  It is file-only (no paste box). Never load a key that guards real funds.
+
+## Attack console
+
+In relay mode the console replays `deployments/attack-latest.json`, written by `scripts/attack.ts` against the
+deployment. It sends nothing itself. Each card shows how the result was produced, "tx (mined, reverted)" or
+"eth_call (simulated)", and real tx hashes link to `https://dashboard.qorechain.io/explorer/tx/<hash>`. If an attack in
+the file was not refused, the card and the summary say so. Without the file, the console falls back to the mock drill and
+labels it as simulated.
 
 ## Architecture
 
-All data access goes through one interface, `src/data/EbbClient.ts`:
+All data access goes through `src/data/EbbClient.ts`:
 
-- `src/data/types.ts` mirrors `docs/SPEC.md` (Order, OrderJSON, OrderRow, FillEvent, SolverLogEvent, WindowEvent, Balances).
-- `src/data/mockClient.ts` is the mock. `src/data/relayClient.ts` is the real client (relay HTTP/SSE, viem reads, wagmi wallet client for ECDSA txs, QoreX `window.qorex.native.signArbitrary` for ML-DSA-87).
-- `src/data/store.ts` keeps one live view of the book from `listOrders` and `subscribe`.
-- `src/lib/decay.ts` implements SPEC §1 decay and `buyOwed` with bigint. `src/lib/messages.ts` builds the order hash and the SPEC §2 DATA strings.
+- `src/data/types.ts`: `Order`/`OrderJSON` from `@ebb/sdk`, plus the UI-side shapes of relay rows and events.
+- `src/data/mockClient.ts`: the in-memory mock. Prices decay with the SDK's `decayedBuyAmount`/`buyOwed`.
+- `src/data/relayClient.ts`: the relay's HTTP/SSE API (`/orders`, `/fills`, `/events`, `/relay/*`, `/config`), SDK chain
+  reads (`EbbSettlementClient`, `readKeyStatus`, token helpers) and the SDK signing helpers.
+- `src/data/signer.ts`: the active ML-DSA signer (QoreX or demo).
+- `src/data/client.ts`: picks the data source; `src/data/store.ts` keeps one live view of the book.
+- `src/lib/ebb.ts`: display helpers on top of the SDK (millisecond decay interpolation, DATA as text).
 
-Places where `@ebb/sdk` should replace local code are marked `// INTEGRATE(@ebb/sdk)`.
+The app imports only the browser-safe `@ebb/sdk` entry (aliased to the package source); `@ebb/sdk/node`,
+`@qorechain/sdk` and cosmjs are not in the bundle.
 
 ## Credits
 
 Built with [Vite](https://vite.dev) (MIT), [React](https://react.dev) (MIT), [wagmi](https://wagmi.sh) (MIT), [viem](https://viem.sh) (MIT),
 [RainbowKit](https://rainbowkit.com) (MIT), [`@qorechain/qorex-rainbowkit`](https://www.npmjs.com/package/@qorechain/qorex-rainbowkit) and
 `@qorechain/qorex-types` (Apache-2.0, QoreChain Association), [TanStack Query](https://tanstack.com/query) (MIT),
-[Motion](https://motion.dev) (MIT), [Tailwind CSS](https://tailwindcss.com) (MIT) and [Lucide](https://lucide.dev) icons (ISC).
+[Motion](https://motion.dev) (MIT), [Tailwind CSS](https://tailwindcss.com) (MIT), [Lucide](https://lucide.dev) icons (ISC),
+[Vitest](https://vitest.dev) (MIT) and, through `@ebb/sdk`, [noble-post-quantum](https://github.com/paulmillr/noble-post-quantum) (MIT).
 
 Fonts: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (SIL OFL 1.1) and
 [IBM Plex Mono](https://github.com/IBM/plex) (SIL OFL 1.1), bundled through [Fontsource](https://fontsource.org) (MIT).
