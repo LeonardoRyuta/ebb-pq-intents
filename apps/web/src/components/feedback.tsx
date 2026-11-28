@@ -3,7 +3,7 @@ import { CircleAlert, CircleCheck, ShieldCheck, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ConfirmSign } from "../data/EbbClient";
 import { useEbb } from "../data/store";
-import { signedPrefix } from "../lib/messages";
+import { signedPrefix } from "../lib/ebb";
 import { pulseFrom } from "../lib/pulse";
 import { MessageBlock, TxLink } from "./ui";
 

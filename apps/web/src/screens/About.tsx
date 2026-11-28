@@ -50,7 +50,7 @@ const WHY: { title: string; body: ReactNode }[] = [
     body: (
       <>
         The first fill verifies the 4,627-byte signature and caches <code className="hash text-foam">keccak256(pubkey)</code>. Later partial fills skip the
-        ~90k-gas verify. Rotate your key and the cache stops matching, so rotation is a free cancel-all.
+        ~90k-gas verify. Rotating your key makes the cache stop matching; raising your epoch is the permanent cancel-all.
       </>
     ),
   },
@@ -106,7 +106,7 @@ export function AboutScreen() {
               <span className="font-semibold text-foam">Cancel</span> any set of orders with one signature, relayed by anyone.
             </p>
             <p>
-              <span className="font-semibold text-foam">Cancel all</span> by raising your epoch, or by rotating your key in QoreX.
+              <span className="font-semibold text-foam">Cancel all</span> by raising your epoch with one signature.
             </p>
             <p>
               <span className="font-semibold text-foam">Withdraw</span> with a signed message the relay submits for you.

@@ -13,9 +13,9 @@ import { ebb } from "../data/client";
 import { useMaker } from "../data/hooks";
 import { useEbb } from "../data/store";
 import type { EbbConfig, FillEvent, Hex, OrderRow, SolverLogEvent, WindowEvent } from "../data/types";
-import { decayedBuyAmountAtMs } from "../lib/decay";
+import { decayedBuyAmountAtMs } from "../lib/ebb";
 import { fmtAmount, fmtClock, shortHex } from "../lib/format";
-import { ZERO_ADDRESS } from "../lib/messages";
+import { ZERO_ADDRESS } from "../lib/ebb";
 import { orderView, symOf } from "../lib/tokens";
 import { useNow } from "../lib/useNow";
 
@@ -229,7 +229,7 @@ function MarketStrip() {
       </div>
       <Stat k="Open orders" v={String(open)} sub="all signed with ML-DSA-87" />
       <Stat k="Fills, last 5 min" v={String(recent.length)} sub={`${new Set(recent.map((f) => f.solverName)).size || 0} solvers competing`} />
-      <Stat k="Avg. above floor" v={`+${avgImprove.toFixed(2)}%`} sub="what the ebb earned makers" tone="ok" />
+      <Stat k="Avg. above floor" v={recent.length ? `+${avgImprove.toFixed(2)}%` : "–"} sub="what the ebb earned makers" tone="ok" />
     </div>
   );
 }
@@ -527,10 +527,18 @@ function OrderCard({
 
 function WindowCard() {
   const w = useEbb((s) => s.window);
+  const ready = useEbb((s) => s.status === "ready");
   if (!w)
     return (
-      <section className="panel p-5">
-        <Skeleton className="h-24" />
+      <section className="panel" aria-labelledby="win-h">
+        <PanelHead title={<span id="win-h">Solver window</span>} sub="The contract-scoped EVM window solvers pay gas from" />
+        {ready ? (
+          <p className="px-5 py-4 text-[13px] text-mist">No window activity yet. It appears when a solver opens or renews its window.</p>
+        ) : (
+          <div className="p-5">
+            <Skeleton className="h-16" />
+          </div>
+        )}
       </section>
     );
   return <WindowView w={w} />;
@@ -562,7 +570,7 @@ function WindowView({ w }: { w: WindowEvent }) {
         title={<span id="win-h">Solver window</span>}
         sub={
           <>
-            {w.solver} · scoped to <span className="hash">Settlement</span> only
+            {w.solver} · {w.allowedTargets.length ? `scoped to ${w.allowedTargets.length} contract${w.allowedTargets.length === 1 ? "" : "s"}` : "contract-scoped"}
           </>
         }
         aside={
@@ -573,16 +581,23 @@ function WindowView({ w }: { w: WindowEvent }) {
         }
       />
       <div className="space-y-3 px-5 py-4">
-        <Meter label="Blocks left" value={w.blocksRemaining} total={w.blocksTotal} fmt={(n) => n.toLocaleString("en-US")} />
-        <Meter label="Txs left" value={w.txsRemaining} total={w.txsTotal} fmt={(n) => String(n)} />
-        <Meter
-          label="Gas budget (QOR)"
-          value={Number(formatUnits(w.budgetRemaining, 18))}
-          total={Number(formatUnits(w.budgetTotal, 18))}
-          fmt={(n) => n.toFixed(2)}
-        />
+        {w.blocksRemaining !== null && w.blocksTotal !== null && (
+          <Meter label="Blocks left" value={w.blocksRemaining} total={w.blocksTotal} fmt={(n) => n.toLocaleString("en-US")} />
+        )}
+        {w.txsRemaining !== null && w.txsTotal !== null && (
+          <Meter label="Txs left" value={w.txsRemaining} total={w.txsTotal} fmt={(n) => String(n)} />
+        )}
+        {w.budgetRemaining !== null && w.budgetTotal !== null && (
+          <Meter
+            label="Gas budget (QOR)"
+            value={Number(formatUnits(w.budgetRemaining, 18))}
+            total={Number(formatUnits(w.budgetTotal, 18))}
+            fmt={(n) => n.toFixed(2)}
+          />
+        )}
+        {w.message && <p className="hash rounded-md bg-shoal/70 px-3 py-2 text-[12px] text-mist">{w.message}</p>}
         <p className="text-[12.5px] text-mist">
-          Renewed <span className="num text-foam">{w.renewals}×</span>. Makers never open a window: solvers pay gas from theirs, which can only call the settlement.
+          Renewed <span className="num text-foam">{w.renewals}×</span>. Makers never open a window: solvers pay gas from their own, which can only call the contracts it lists.
         </p>
       </div>
     </section>

@@ -1,52 +1,13 @@
 /**
- * Data types shared by every EbbClient implementation. They mirror docs/SPEC.md.
- * INTEGRATE(@ebb/sdk): once the SDK lands, re-export `Order`/`OrderJSON` from it instead.
+ * Data types shared by every EbbClient implementation. `Order`/`OrderJSON` come from `@ebb/sdk`; the rest
+ * mirror docs/SPEC.md §5 and apps/relay (the UI-side shapes after parsing).
  */
 
-export type Address = `0x${string}`;
-export type Hex = `0x${string}`;
+import type { Address, Hex, Order, OrderJSON } from "@ebb/sdk";
+
+export type { Address, Hex, Order, OrderJSON };
 
 export type TokenSymbol = "qUSD" | "qETH";
-
-/** SPEC §1 `Order`, in memory (uint128/uint256 as bigint, uint40/uint32 as number). */
-export interface Order {
-  maker: Address;
-  sellToken: Address;
-  buyToken: Address;
-  /** address(0) => maker */
-  recipient: Address;
-  sellAmount: bigint;
-  startBuyAmount: bigint;
-  endBuyAmount: bigint;
-  startTime: number;
-  endTime: number;
-  deadline: number;
-  /** address(0) => anyone */
-  exclusiveFiller: Address;
-  exclusivityEnd: number;
-  epoch: number;
-  partiallyFillable: boolean;
-  salt: bigint;
-}
-
-/** SPEC §5 `OrderJSON`: uint128/uint256 as decimal strings, uint40/uint32 as numbers, lowercase addresses. */
-export interface OrderJSON {
-  maker: Address;
-  sellToken: Address;
-  buyToken: Address;
-  recipient: Address;
-  sellAmount: string;
-  startBuyAmount: string;
-  endBuyAmount: string;
-  startTime: number;
-  endTime: number;
-  deadline: number;
-  exclusiveFiller: Address;
-  exclusivityEnd: number;
-  epoch: number;
-  partiallyFillable: boolean;
-  salt: string;
-}
 
 export type OrderStatus = "open" | "partial" | "filled" | "cancelled" | "expired";
 
@@ -99,18 +60,22 @@ export type WindowStatus = "open" | "renewing" | "closed";
 
 /** The solver's contract-scoped EVM window (PLAN §2.3). */
 export interface WindowEvent {
+  /** Who owns the window: a solver name, or "relay" */
   solver: string;
   status: WindowStatus;
   allowedTargets: Address[];
-  blocksRemaining: number;
-  blocksTotal: number;
-  txsRemaining: number;
-  txsTotal: number;
+  /** Meters are null when the source didn't report them (real relay window events are free-form). */
+  blocksRemaining: number | null;
+  blocksTotal: number | null;
+  txsRemaining: number | null;
+  txsTotal: number | null;
   /** QOR, 18 decimals */
-  budgetRemaining: bigint;
-  budgetTotal: bigint;
+  budgetRemaining: bigint | null;
+  budgetTotal: bigint | null;
   renewals: number;
-  currentBlock: number;
+  currentBlock: number | null;
+  /** Last human-readable window message, if any */
+  message?: string;
 }
 
 export interface TokenBalances {
@@ -237,7 +202,8 @@ export interface PqcKeyStatus {
   keyHash?: Hex;
 }
 
-export type AttackScenarioId =
+/** Ids used by the mock drill. Recorded runs (deployments/attack-latest.json) may use their own ids. */
+export type MockAttackId =
   | "withdraw"
   | "forge"
   | "replayFilled"
@@ -249,20 +215,55 @@ export type AttackScenarioId =
   | "solverBelowCurve"
   | "honestFill";
 
+export interface AttackScenarioInfo {
+  id: string;
+  title: string;
+  /** What the attacker tries */
+  attempt: string;
+  /** Why the contract refuses (or why the honest fill settles) */
+  why: string;
+  /** Expected revert */
+  expect?: string;
+  /** The closing honest fill, not an attack */
+  honest?: boolean;
+}
+
+export interface AttackPlan {
+  /** "mock" = simulated in the browser; "recorded" = replay of a real run against the deployment */
+  source: "mock" | "recorded";
+  network: string;
+  settlement: Address | null;
+  attacker: Address | null;
+  victim: Address | null;
+  scenarios: AttackScenarioInfo[];
+}
+
 export interface AttackResult {
-  scenario: AttackScenarioId;
-  /** refused for the nine attacks; succeeded for the honest fill */
+  scenario: string;
+  /** refused for the attacks; succeeded for the honest fill */
   outcome: "refused" | "succeeded";
   /** Named revert, e.g. "BadPqcSignature()" */
   error?: string;
-  /** "tx" = mined and reverted; "simulation" = eth_call */
+  /** "tx" = mined (and reverted, for attacks); "simulation" = eth_call */
   kind: "tx" | "simulation";
-  hash: Hex;
-  /** Terminal lines the run printed (attacker's view) */
+  /** Tx hash; null for a recorded eth_call that has none */
+  hash: Hex | null;
+  /** True only when `hash` is a real on-chain tx that opens in the explorer */
+  onChain: boolean;
+  /** Terminal lines (attacker's view) */
   trace: string[];
   gasUsed?: number;
   /** Tokens that left the settlement (always 0 for attacks) */
   tokensMoved: bigint;
+}
+
+/** Which ML-DSA-87 signer signs maker actions. */
+export type SignerKind = "qorex" | "demo" | "mock";
+
+export interface SignerInfo {
+  kind: SignerKind;
+  address: Address;
+  label: string;
 }
 
 export type DepositStep = "approve" | "deposit";

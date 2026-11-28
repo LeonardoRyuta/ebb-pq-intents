@@ -1,16 +1,17 @@
 /**
  * A rich in-memory stand-in for the relay, the chain and the solver. Prices decay with the real
- * SPEC §1 math (src/lib/decay.ts); a simulated solver fills when the MiniAMM reference price crosses
+ * SPEC §1 math (`@ebb/sdk` decayedBuyAmount/buyOwed); a simulated solver fills when the MiniAMM reference price crosses
  * the curve; windows drain and renew; attacks are refused with the reverts the contract raises.
  * Nothing here touches a network.
  */
 import { keccak256, toHex } from "viem";
-import { ATTACK_SCENARIOS } from "./attacks";
+import { MOCK_SCENARIOS } from "./attacks";
 import { UserRejected, type ConfirmSign, type EbbClient, type ListOrdersQuery } from "./EbbClient";
 import type {
   Address,
   AttackResult,
-  AttackScenarioId,
+  AttackPlan,
+  MockAttackId,
   Balances,
   EbbConfig,
   EbbEvent,
@@ -26,20 +27,9 @@ import type {
   TokenSymbol,
   WindowEvent,
 } from "./types";
-import { buyOwed, decayedBuyAmount } from "../lib/decay";
+import { buyOwed, decayedBuyAmount, hashOrder, newSalt } from "@ebb/sdk";
 import { fmtAmount, shortHex } from "../lib/format";
-import {
-  ZERO_ADDRESS,
-  cancelData,
-  epochData,
-  hashOrder,
-  lc,
-  orderData,
-  randomHash,
-  randomSalt,
-  signedPrefix,
-  withdrawData,
-} from "../lib/messages";
+import { ZERO_ADDRESS, cancelText, epochText, lc, orderText, randomHash, signedPrefix, withdrawText } from "../lib/ebb";
 
 /** The demo maker used when no wallet is connected in mock mode. */
 export const DEMO_MAKER: Address = "0x5eb1a0c0de0f7e3d2a9c4b8e6f1d0a7b3c5e9f21";
@@ -108,6 +98,17 @@ function fakeMlDsaSig(): Hex {
 
 // ---------------------------------------------------------------- state
 
+/** The mock always knows its window meters. */
+type MockWindow = Omit<WindowEvent, "blocksRemaining" | "blocksTotal" | "txsRemaining" | "txsTotal" | "budgetRemaining" | "budgetTotal" | "currentBlock"> & {
+  blocksRemaining: number;
+  blocksTotal: number;
+  txsRemaining: number;
+  txsTotal: number;
+  budgetRemaining: bigint;
+  budgetTotal: bigint;
+  currentBlock: number;
+};
+
 interface Wallet {
   wallet: Record<TokenSymbol, bigint>;
   internal: Record<TokenSymbol, bigint>;
@@ -124,7 +125,7 @@ class MockChain {
   orders = new Map<Hex, OrderRow>();
   wallets = new Map<Address, Wallet>();
   listeners = new Set<(e: EbbEvent) => void>();
-  window: WindowEvent = {
+  window: MockWindow = {
     solver: "solver-a",
     status: "open",
     allowedTargets: [SETTLEMENT],
@@ -211,7 +212,7 @@ class MockChain {
       exclusivityEnd: exclusive ? start + Math.round(decay * 0.25) : 0,
       epoch: this.walletOf(maker).epoch,
       partiallyFillable: partial,
-      salt: randomSalt(),
+      salt: newSalt(),
     };
   }
 
@@ -237,10 +238,9 @@ class MockChain {
       const o = this.makeOrder(pick(makers.slice(1)), { ageS: Math.round(rand(150, 290)) });
       const row = this.addOrderSilent(o);
       const fillAt = o.startTime + Math.round((o.endTime - o.startTime) * rand(0.35, 0.8));
-      const decayed = decayedBuyAmount(o, fillAt);
       row.filledSell = o.sellAmount;
       row.status = "filled";
-      this.recentFills.push(this.fillEvent(row, o.sellAmount, buyOwed(o.sellAmount, decayed, o.sellAmount), pick(SOLVERS), fillAt, false));
+      this.recentFills.push(this.fillEvent(row, o.sellAmount, buyOwed(o, o.sellAmount, fillAt), pick(SOLVERS), fillAt, false));
     }
     const c = this.addOrderSilent(this.makeOrder(makers[2]!, { ageS: 160 }));
     c.status = "cancelled";
@@ -289,7 +289,7 @@ class MockChain {
       sellFill,
       buyAmount,
       recipient: o.recipient === ZERO_ADDRESS ? o.maker : o.recipient,
-      floorBuyAmount: buyOwed(sellFill, o.endBuyAmount, o.sellAmount),
+      floorBuyAmount: buyOwed(o, sellFill, o.endTime),
       txHash: randomHash(),
       blockNumber: this.block - Math.max(0, Math.round((nowS() - ts) / (BLOCK_MS / 1000))),
       timestamp: ts,
@@ -406,7 +406,7 @@ class MockChain {
         // Partial fills when liquidity is thin: fill about half of big orders first.
         let sellFill = remaining;
         if (o.partiallyFillable && r.filledSell === 0n && Math.random() < 0.6) sellFill = (remaining * BigInt(Math.round(rand(35, 65)))) / 100n;
-        const owed = buyOwed(sellFill, decayed, o.sellAmount);
+        const owed = buyOwed(o, sellFill, t);
         const cached = r.filledSell > 0n;
         r.filledSell += sellFill;
         r.status = r.filledSell >= o.sellAmount ? "filled" : "partial";
@@ -467,7 +467,7 @@ async function confirmOrThrow(confirm: ConfirmSign | undefined, data: string, ti
 export function createMockClient(): EbbClient {
   const chain = new MockChain();
 
-  const attackTrace = (id: AttackScenarioId, victimOrder: OrderRow | undefined): string[] => {
+  const attackTrace = (id: MockAttackId, victimOrder: OrderRow | undefined): string[] => {
     const m = shortHex(DEMO_MAKER, 6, 4);
     const oh = victimOrder ? shortHex(victimOrder.orderHash, 10, 4) : "0x…";
     switch (id) {
@@ -609,10 +609,10 @@ export function createMockClient(): EbbClient {
         exclusivityEnd: d.exclusiveFiller ? start + (d.exclusivitySeconds ?? 0) : 0,
         epoch: chain.walletOf(maker).epoch,
         partiallyFillable: d.partiallyFillable,
-        salt: randomSalt(),
+        salt: newSalt(),
       };
       const orderHash = hashOrder(order);
-      return { order, orderHash, data: orderData(CTX, orderHash), prefix: signedPrefix(CONFIG.cosmosChainId) };
+      return { order, orderHash, data: orderText(CTX, orderHash), prefix: signedPrefix(CONFIG.cosmosChainId) };
     },
 
     async signAndPostOrder(_maker, p) {
@@ -648,7 +648,7 @@ export function createMockClient(): EbbClient {
     },
 
     async cancel(maker, orderHashes, confirm) {
-      const data = cancelData(CTX, maker, orderHashes);
+      const data = cancelText(CTX, maker, orderHashes);
       await confirmOrThrow(confirm, data, `Cancel ${orderHashes.length} order${orderHashes.length === 1 ? "" : "s"}`);
       await sleep(1000);
       const txHash = randomHash();
@@ -667,7 +667,7 @@ export function createMockClient(): EbbClient {
     async bumpEpoch(maker, confirm) {
       const w = chain.walletOf(maker);
       const next = w.epoch + 1;
-      const data = epochData(CTX, maker, next);
+      const data = epochText(CTX, maker, next);
       await confirmOrThrow(confirm, data, "Cancel all orders");
       await sleep(1000);
       w.epoch = next;
@@ -687,7 +687,7 @@ export function createMockClient(): EbbClient {
       const w = chain.walletOf(maker);
       if (w.internal[token] < amount) throw new Error(`Vault holds only ${fmtAmount(w.internal[token], DEC[token], 2)} ${token}`);
       const deadline = BigInt(nowS() + 900);
-      const data = withdrawData(CTX, { maker, token: ADDR[token], amount, to, nonce: w.withdrawNonce, deadline });
+      const data = withdrawText(CTX, { maker, token: ADDR[token], amount, to, nonce: w.withdrawNonce, deadline });
       await confirmOrThrow(confirm, data, `Withdraw ${token}`);
       await sleep(1100);
       w.internal[token] -= amount;
@@ -699,9 +699,15 @@ export function createMockClient(): EbbClient {
       return { data, txHash };
     },
 
-    async runAttack(id) {
-      const scenario = ATTACK_SCENARIOS.find((s) => s.id === id);
-      if (!scenario) throw new Error(`Unknown scenario ${id}`);
+    async attackPlan(): Promise<AttackPlan> {
+      return { source: "mock", network: "mock (in-browser simulation)", settlement: SETTLEMENT, attacker: ATTACKER, victim: DEMO_MAKER, scenarios: MOCK_SCENARIOS };
+    },
+
+    async runAttack(scenarioId) {
+      const scenario = MOCK_SCENARIOS.find((s) => s.id === scenarioId);
+      if (!scenario) throw new Error(`Unknown scenario ${scenarioId}`);
+      const id = scenario.id;
+
       const victim =
         [...chain.orders.values()].find((r) => r.status === (id === "replayFilled" ? "filled" : "open")) ??
         [...chain.orders.values()][0];
@@ -714,14 +720,15 @@ export function createMockClient(): EbbClient {
         error: scenario.expect,
         kind: id === "honestFill" || sentAsTx ? "tx" : "simulation",
         hash: randomHash(),
+        onChain: false,
         trace,
         gasUsed: id === "honestFill" ? 197_412 : sentAsTx ? Math.round(rand(29_000, 41_000)) : Math.round(rand(96_000, 128_000)),
         tokensMoved: 0n,
       };
       if (id === "honestFill") {
-        chain.log("fill", `honest fill settled on the curve · pqcVerify ok`, "solver-a", result.hash);
+        chain.log("fill", `honest fill settled on the curve · pqcVerify ok`, "solver-a", result.hash ?? undefined);
       } else {
-        chain.log("error", `refused ${scenario.expect} · ${scenario.title.toLowerCase()}`, "attacker", result.hash);
+        chain.log("error", `refused ${scenario.expect} · ${scenario.title.toLowerCase()}`, "attacker", result.hash ?? undefined);
       }
       return result;
     },

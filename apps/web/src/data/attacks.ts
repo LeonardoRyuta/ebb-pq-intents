@@ -1,19 +1,8 @@
-import type { AttackScenarioId } from "./types";
+import type { AttackScenarioInfo, MockAttackId } from "./types";
 
-export interface AttackScenario {
-  id: AttackScenarioId;
-  /** Card title */
-  title: string;
-  /** What the attacker tries, in one line */
-  attempt: string;
-  /** Why the contract refuses (or, for the honest fill, why it succeeds) */
-  why: string;
-  /** Revert the contract is expected to raise */
-  expect?: string;
-}
 
 /** The Q-Day drill: nine attacks with the maker's stolen ECDSA key, then one honest fill. */
-export const ATTACK_SCENARIOS: AttackScenario[] = [
+export const MOCK_SCENARIOS: (AttackScenarioInfo & { id: MockAttackId })[] = [
   {
     id: "withdraw",
     title: "Withdraw the internal balance",
@@ -82,7 +71,8 @@ export const ATTACK_SCENARIOS: AttackScenario[] = [
     title: "Honest fill on the curve",
     attempt: "A solver fills the same order at the decayed price, through its scoped window",
     why: "Signed by the maker's registered ML-DSA-87 key, paid at or above the curve. Settles.",
+    honest: true,
   },
 ];
 
-export const ATTACK_COUNT = ATTACK_SCENARIOS.filter((s) => s.id !== "honestFill").length;
+export const MOCK_ATTACK_COUNT = MOCK_SCENARIOS.filter((s) => !s.honest).length;

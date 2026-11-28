@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { emitPulse } from "../lib/pulse";
-import { ebb } from "./client";
+import { ebb, selectClient } from "./client";
 import type { EbbConfig, EbbEvent, FillEvent, Hex, MarketTick, OrderRow, SolverLogEvent, WindowEvent } from "./types";
 
 export interface EbbState {
@@ -19,6 +19,8 @@ export interface EbbState {
   marketHistory: readonly MarketTick[];
   /** Order hashes that changed in the last event, for row flashes. */
   lastFill?: FillEvent;
+  /** True while a screen shows simulated data in live mode (the Attack console without a recorded run). */
+  simulatedOnScreen?: boolean;
 }
 
 let state: EbbState = { status: "loading", orders: new Map(), fills: [], logs: [], marketHistory: [] };
@@ -65,19 +67,26 @@ function apply(e: EbbEvent) {
 export function startEbb() {
   if (started) return;
   started = true;
-  Promise.all([ebb.getConfig(), ebb.listOrders()])
+  selectClient()
+    .then(() => Promise.all([ebb.getConfig(), ebb.listOrders()]))
     .then(([config, rows]) => {
       const m = new Map(state.orders);
       for (const r of rows) m.set(r.orderHash, r);
       set({ config, orders: m, status: "ready" });
+      // Subscribe after the first list so fills can be matched to known orders.
+      if (!subscribed) {
+        subscribed = true;
+        ebb.subscribe(apply);
+      }
     })
     .catch((err: unknown) => set({ status: "error", error: err instanceof Error ? err.message : String(err) }));
-  if (!subscribed) {
-    subscribed = true;
-    ebb.subscribe(apply);
-  }
 }
 let subscribed = false;
+
+/** Screens call this while they show simulated data in live mode, so the header can say so. */
+export function setSimulatedOnScreen(v: boolean) {
+  if (!!state.simulatedOnScreen !== v) set({ simulatedOnScreen: v });
+}
 
 export function retryEbb() {
   started = false;
