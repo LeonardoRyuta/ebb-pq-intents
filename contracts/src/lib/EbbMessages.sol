@@ -142,13 +142,14 @@ library EbbMessages {
             ++digits;
         }
         out = new bytes(digits);
-        // `digits` is at most 78, so the decrement cannot underflow before `value` reaches zero.
-        unchecked {
-            while (value != 0) {
-                --digits;
-                // forge-lint: disable-next-line(unsafe-typecast)
-                out[digits] = bytes1(uint8(48 + value % 10)); // 48 + (0..9) always fits in a uint8
-                value /= 10;
+        // Write digits right to left with MSTORE8 (no per-byte bounds checks). `digits` is exactly the number
+        // of decimal digits of `value`, so every write lands inside `out`.
+        assembly ("memory-safe") {
+            let p := add(add(out, 0x20), digits)
+            for {} value {} {
+                p := sub(p, 1)
+                mstore8(p, add(48, mod(value, 10)))
+                value := div(value, 10)
             }
         }
     }
@@ -157,12 +158,16 @@ library EbbMessages {
     function _toHex(uint256 value, uint256 byteCount) private pure returns (bytes memory out) {
         uint256 len = 2 + 2 * byteCount;
         out = new bytes(len);
-        out[0] = "0";
-        out[1] = "x";
-        unchecked {
-            for (uint256 i = len - 1; i > 1; --i) {
-                out[i] = HEX_DIGITS[value & 0xf];
-                value >>= 4;
+        bytes16 digits = HEX_DIGITS;
+        // Right to left with MSTORE8; `len` bytes were allocated, and the loop writes positions [2, len).
+        assembly ("memory-safe") {
+            let start := add(out, 0x20)
+            mstore8(start, 0x30) // "0"
+            mstore8(add(start, 1), 0x78) // "x"
+            for { let p := add(start, len) } gt(p, add(start, 2)) {} {
+                p := sub(p, 1)
+                mstore8(p, byte(and(value, 0xf), digits))
+                value := shr(4, value)
             }
         }
     }

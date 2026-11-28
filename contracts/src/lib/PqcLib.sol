@@ -47,9 +47,12 @@ library PqcLib {
     ///      `registered && algorithmId == 1 && possessionProven && pubkey.length == 2592`.
     ///      The returned `bytes` aliases the returndata buffer in memory (no copy).
     function provenKey(address account) internal view returns (bytes memory pubkey) {
+        // The callee is the chain's fixed precompile, not user-supplied code, so its returndata is trusted.
+        // forge-lint: disable-start(return-bomb)
         (bool ok, bytes memory ret) = PQC_KEY_STATUS.staticcall{gas: KEY_STATUS_GAS}(
             abi.encodeWithSelector(KEY_STATUS_SELECTOR, account)
         );
+        // forge-lint: disable-end(return-bomb)
         if (!ok || ret.length < MIN_KEY_STATUS_RETURN) revert IEbbSettlement.PqcUnavailable();
 
         uint256 registered;
@@ -88,8 +91,10 @@ library PqcLib {
         bytes memory input = abi.encodeWithSelector(VERIFY_SELECTOR, pubkey, sig, message);
         // If less gas than the cap is left, the EVM forwards 63/64 of it; an out-of-gas inside the precompile then
         // surfaces as `PqcUnavailable` and the whole transaction reverts (never a silent "false").
+        // forge-lint: disable-start(return-bomb)
         (bool ok, bytes memory ret) =
             PQC_VERIFY.staticcall{gas: VERIFY_GAS_BASE + VERIFY_GAS_PER_BYTE * input.length}(input);
+        // forge-lint: disable-end(return-bomb)
         if (!ok || ret.length != 32) revert IEbbSettlement.PqcUnavailable();
         uint256 result;
         assembly ("memory-safe") {

@@ -10,6 +10,7 @@ import {
     NoReturnToken,
     WeirdReturnToken,
     ShortChangeToken,
+    DrainingToken,
     ReentrantToken
 } from "./mocks/TokenMocks.sol";
 
@@ -86,6 +87,14 @@ contract TokensTest is EbbBase {
         // Exactly what is owed passes.
         t.setShortBy(0);
         _fill(solver, o, sig, 1e18);
+    }
+
+    function test_balanceDecreasingToken_revertsShortfall() public {
+        DrainingToken t = new DrainingToken();
+        t.mint(address(settlement), 10); // the settlement holds some (donated) balance
+        vm.prank(carol);
+        vm.expectRevert(IEbbSettlement.TransferShortfall.selector);
+        settlement.deposit(address(t), 5, carol);
     }
 
     function test_feeOnTransfer_asSellToken_fillerBearsTheFee() public {

@@ -162,6 +162,19 @@ contract ShortChangeToken is BaseMockToken {
     }
 }
 
+/// @notice A hostile token whose `transferFrom` reports success but LOWERS the receiver's balance.
+contract DrainingToken is BaseMockToken {
+    function transfer(address to, uint256 amount) external returns (bool) {
+        _move(msg.sender, to, amount);
+        return true;
+    }
+
+    function transferFrom(address, address to, uint256) external returns (bool) {
+        balanceOf[to] -= 1;
+        return true;
+    }
+}
+
 /// @notice On transfer/transferFrom, calls back into `target` with `payload` once, records the revert data
 ///         (expected: the `Reentrancy()` selector) and then completes the transfer normally.
 contract ReentrantToken is BaseMockToken {
