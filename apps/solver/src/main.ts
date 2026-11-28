@@ -12,6 +12,7 @@ import { loadAccount, WindowManager } from "@ebb/sdk/node";
 import pino from "pino";
 import { privateKeyToAccount } from "viem/accounts";
 import { HelpRequested, parseConfig, USAGE } from "./config.js";
+import { HEARTBEAT_INTERVAL_MS, windowHeartbeatDetails } from "./heartbeat.js";
 import { ViemMarket } from "./market.js";
 import { RelayClient, type SolverLogEntry } from "./relay.js";
 import { WindowedSender } from "./sender.js";
@@ -75,21 +76,30 @@ async function main(): Promise<void> {
     (t): t is `0x${string}` => t !== undefined,
   );
 
+  const maxFee = cfg.window.maxFeeGwei * GWEI;
+  // Built in dry-run too, but then only its read-only status() is used (heartbeats).
+  const wm = WindowManager.forAccount(account.unified, {
+    publicClient,
+    network,
+    defaults: {
+      blocks: cfg.window.blocks,
+      maxTxs: cfg.window.maxTxs,
+      maxValueUqor: budgetFor(cfg.window.avgGasPerTx, maxFee) * BigInt(cfg.window.maxTxs),
+      allowedTargets: targets,
+    },
+    log: (event, data) =>
+      sink({ ts: Date.now(), solver: cfg.account, kind: "window", details: { event, ...data } }),
+  });
+  const heartbeat = async () => {
+    try {
+      const w = await wm.status();
+      sink({ ts: Date.now(), solver: cfg.account, kind: "window", details: windowHeartbeatDetails(w) });
+    } catch (e) {
+      log.warn({ err: (e as Error).message }, "window status unavailable");
+    }
+  };
   let sender: WindowedSender | undefined;
   if (!cfg.dryRun) {
-    const maxFee = cfg.window.maxFeeGwei * GWEI;
-    const wm = WindowManager.forAccount(account.unified, {
-      publicClient,
-      network,
-      defaults: {
-        blocks: cfg.window.blocks,
-        maxTxs: cfg.window.maxTxs,
-        maxValueUqor: budgetFor(cfg.window.avgGasPerTx, maxFee) * BigInt(cfg.window.maxTxs),
-        allowedTargets: targets,
-      },
-      log: (event, data) =>
-        sink({ ts: Date.now(), solver: cfg.account, kind: "window", details: { event, ...data } }),
-    });
     const wallet = createEbbWalletClient(privateKeyToAccount(account.evmPrivateKey), { network });
     sender = new WindowedSender({
       window: wm,
@@ -114,12 +124,15 @@ async function main(): Promise<void> {
   });
 
   const stop = new AbortController();
+  void heartbeat();
+  const heartbeatTimer = setInterval(() => void heartbeat(), HEARTBEAT_INTERVAL_MS);
   let stopping = false;
   const shutdown = async (signal: string) => {
     if (stopping) return;
     stopping = true;
     log.info({ signal }, "stopping: finishing in-flight txs");
     stop.abort();
+    clearInterval(heartbeatTimer);
     await solver.drain();
     log.info("stopped");
     process.exit(0);
