@@ -11,3 +11,4 @@
 | 2026-11-28 | Differentiate from Plinth on Dutch-auction decay, wallet-native signing, partial-fill caching, cheap cancel, attack console | Plinth is an in-category intents exchange; originality is 15% of the score |
 | 2026-11-28 | Plan approved; name **Ebb** (LatticePay clash); local-only demo; repo renamed to ebb-pq-intents | Leo |
 | 2026-11-28 | docs/SPEC.md is the single source of truth for struct, hash, message bytes, relay API | Lets W1/W2/W4 build in parallel without drift |
+| 2026-11-29 | SPEC: relay /relay/* bodies, hashOrder view, cancel requires non-empty array, vectors at synthetic 0xebb0…0001 | W2 report |
