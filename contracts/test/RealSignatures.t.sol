@@ -112,7 +112,7 @@ contract RealSignaturesTest is Test {
         IEbbSettlement.Order memory o = Fixtures.order();
         vm.prank(solver);
         s.fill(o, _b(".orderSignature0"), 0.5e18);
-        (uint128 filled,, bytes32 keyHash) = s.orderState(s.hashOrder(o));
+        (uint128 filled, bytes32 keyHash) = s.orderState(s.hashOrder(o));
         assertEq(filled, 0.5e18);
         assertEq(keyHash, keccak256(_pk(0)));
 
@@ -123,7 +123,7 @@ contract RealSignaturesTest is Test {
 
         vm.prank(solver);
         s.fill(o, _b(".orderSignature2"), 0.25e18);
-        (filled,, keyHash) = s.orderState(s.hashOrder(o));
+        (filled, keyHash) = s.orderState(s.hashOrder(o));
         assertEq(filled, 0.75e18);
         assertEq(keyHash, keccak256(_pk(2)));
     }

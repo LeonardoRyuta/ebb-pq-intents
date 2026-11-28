@@ -195,10 +195,10 @@ abstract contract EbbBase is Test {
     }
 
     function _filled(IEbbSettlement.Order memory o) internal view returns (uint128 filledSell) {
-        (filledSell,,) = settlement.orderState(settlement.hashOrder(o));
+        (filledSell,) = settlement.orderState(settlement.hashOrder(o));
     }
 
     function _approvedKeyHash(IEbbSettlement.Order memory o) internal view returns (bytes32 keyHash) {
-        (,, keyHash) = settlement.orderState(settlement.hashOrder(o));
+        (, keyHash) = settlement.orderState(settlement.hashOrder(o));
     }
 }

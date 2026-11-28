@@ -152,7 +152,8 @@ interface IEbbSettlement {
     /// @param fills The fills, executed in order. Must be non-empty.
     function fillBatch(FillParams[] calldata fills) external;
 
-    /// @notice Cancels `orderHashes` with one ML-DSA-signed CANCEL message. Idempotent; anyone may relay.
+    /// @notice Cancels `orderHashes` of `maker` with one ML-DSA-signed CANCEL message. Idempotent; anyone may
+    ///         relay. Only orders whose `order.maker == maker` are affected (`isCancelled[maker][hash]`).
     /// @param maker The signer.
     /// @param orderHashes The orders to cancel. Must be non-empty.
     /// @param sig The maker's signature over `cancelMessage(maker, orderHashes)`.
@@ -197,12 +198,12 @@ interface IEbbSettlement {
 
     /// @notice Per-order state.
     /// @return filledSell Cumulative `sellToken` filled so far.
-    /// @return cancelled Whether a CANCEL message covered this hash.
     /// @return approvedKeyHash `keccak256(pubkey)` the signature was verified under, or zero.
-    function orderState(bytes32 orderHash)
-        external
-        view
-        returns (uint128 filledSell, bool cancelled, bytes32 approvedKeyHash);
+    function orderState(bytes32 orderHash) external view returns (uint128 filledSell, bytes32 approvedKeyHash);
+
+    /// @notice Whether `maker` cancelled `orderHash` with a signed CANCEL. Cancellation is scoped to the signer:
+    ///         a CANCEL by one maker naming another maker's order hash has no effect on that order.
+    function isCancelled(address maker, bytes32 orderHash) external view returns (bool);
 
     /// @notice The maker's current epoch; orders must carry exactly this value.
     function makerEpoch(address maker) external view returns (uint32);

@@ -3,7 +3,7 @@ pragma solidity 0.8.28;
 
 import {EbbBase} from "./utils/EbbBase.sol";
 import {IEbbSettlement} from "../src/interfaces/IEbbSettlement.sol";
-import {EmptyPrecompile, RawPrecompile, FixturePqcVerify} from "./mocks/PqcMocks.sol";
+import {EmptyPrecompile, RawPrecompile, FixturePqcVerify, GasBurnerPrecompile} from "./mocks/PqcMocks.sol";
 
 /// @notice Precompile strictness (SPEC §3): every malformed, missing or negative answer fails closed.
 contract PqcTest is EbbBase {
@@ -319,5 +319,47 @@ contract PqcTest is EbbBase {
         v.accept(publicKeys[0], "m", new bytes(4627));
         assertTrue(v.pqcVerify(publicKeys[0], new bytes(4627), "m"));
         assertFalse(v.pqcVerify(publicKeys[1], new bytes(4627), "m"));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Gas caps (R8: a reverting precompile burns all forwarded gas)
+    // ---------------------------------------------------------------------------------------------
+
+    function test_gasCap_verifyBurnerIsBounded() public {
+        vm.etch(PQC_VERIFY, address(new GasBurnerPrecompile()).code);
+        IEbbSettlement.Order memory o = _order();
+        bytes memory sig = new bytes(4627);
+        uint256 before = gasleft();
+        vm.prank(solver);
+        try settlement.fill{gas: 10_000_000}(o, sig, 1e18) {
+            fail();
+        } catch (bytes memory err) {
+            assertEq(bytes4(err), IEbbSettlement.PqcUnavailable.selector);
+        }
+        // Cap: 75,000 + 8 * ~7.6 KB of input ~= 136k burned, plus the fill's own work.
+        assertLt(before - gasleft(), 400_000, "the burn is capped, not 10M");
+    }
+
+    function test_gasCap_keyStatusBurnerIsBounded() public {
+        vm.etch(PQC_KEY_STATUS, address(new GasBurnerPrecompile()).code);
+        uint256 before = gasleft();
+        try settlement.bumpEpoch{gas: 10_000_000}(alice, 1, new bytes(4627)) {
+            fail();
+        } catch (bytes memory err) {
+            assertEq(bytes4(err), IEbbSettlement.PqcUnavailable.selector);
+        }
+        assertLt(before - gasleft(), 200_000, "key-status burn capped at 100k");
+    }
+
+    function test_gasCap_starvedCallRevertsNeverSilentlyFalse() public {
+        // Too little gas left for the capped call: the out-of-gas inside the precompile must surface as
+        // PqcUnavailable (the whole tx reverts), never as an accepted or a rejected signature.
+        IEbbSettlement.Order memory o = _order();
+        bytes memory sig = _signOrder(ALICE_KEY, o);
+        vm.etch(PQC_VERIFY, address(new GasBurnerPrecompile()).code);
+        vm.prank(solver);
+        vm.expectRevert(IEbbSettlement.PqcUnavailable.selector);
+        settlement.fill{gas: 150_000}(o, sig, 1e18);
+        assertEq(_filled(o), 0);
     }
 }

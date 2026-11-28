@@ -56,9 +56,10 @@ contract EbbInvariantTest is Test {
         uint256 n = handler.orderCount();
         for (uint256 i; i < n; ++i) {
             (IEbbSettlement.Order memory o, bytes32 h) = handler.orderAt(i);
-            (uint128 filled, bool cancelled,) = settlement.orderState(h);
+            (uint128 filled,) = settlement.orderState(h);
+            bool cancelled = settlement.isCancelled(o.maker, h);
             assertLe(filled, o.sellAmount, "filledSell > sellAmount");
-            if (handler.ghostCancelled(h)) assertTrue(cancelled, "ghost-cancelled order not cancelled");
+            assertEq(cancelled, handler.ghostCancelled(h), "cancellation must be exactly the maker's own");
         }
     }
 
@@ -85,6 +86,7 @@ contract EbbInvariantTest is Test {
         console2.log("successful fills", handler.okFills());
         console2.log("refused fills", handler.refusedFills());
         console2.log("successful batches", handler.okBatches());
+        console2.log("cross-maker cancels (no-ops)", handler.crossCancels());
         console2.log("  refused: overfill", handler.refusals(IEbbSettlement.Overfill.selector));
         console2.log("  refused: cancelled", handler.refusals(IEbbSettlement.OrderCancelled.selector));
         console2.log("  refused: stale epoch", handler.refusals(IEbbSettlement.StaleEpoch.selector));

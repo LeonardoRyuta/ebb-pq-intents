@@ -140,7 +140,8 @@ contract EbbSettlementTest is EbbBase {
         assertEq(qUsd.balanceOf(solver), solverUsdBefore - 31_000e6);
         assertEq(settlement.balanceOf(alice, address(qEth)), 90e18);
         assertEq(settlement.balanceOf(alice, address(qUsd)), 31_000e6);
-        (uint128 filledSell, bool cancelled, bytes32 approved) = settlement.orderState(h);
+        (uint128 filledSell, bytes32 approved) = settlement.orderState(h);
+        bool cancelled = settlement.isCancelled(alice, h);
         assertEq(filledSell, 10e18);
         assertFalse(cancelled);
         assertEq(approved, keyHash);
@@ -556,8 +557,8 @@ contract EbbSettlementTest is EbbBase {
         emit IEbbSettlement.Cancelled(alice, hs[1]);
         vm.prank(carol); // anyone may relay
         settlement.cancel(alice, hs, sig);
-        (, bool c1,) = settlement.orderState(hs[0]);
-        (, bool c2,) = settlement.orderState(hs[1]);
+        bool c1 = settlement.isCancelled(alice, hs[0]);
+        bool c2 = settlement.isCancelled(alice, hs[1]);
         assertTrue(c1 && c2);
     }
 
@@ -567,7 +568,7 @@ contract EbbSettlementTest is EbbBase {
         bytes memory sig = _signCancel(ALICE_KEY, alice, hs);
         settlement.cancel(alice, hs, sig);
         settlement.cancel(alice, hs, sig); // replay: still cancelled, nothing else changes
-        (, bool c,) = settlement.orderState(hs[0]);
+        bool c = settlement.isCancelled(alice, hs[0]);
         assertTrue(c);
     }
 
@@ -578,6 +579,38 @@ contract EbbSettlementTest is EbbBase {
         settlement.cancel(alice, hs, _signCancel(ALICE_KEY, alice, hs));
         _expectFillRevert(o, "", 1e18, IEbbSettlement.OrderCancelled.selector);
         assertEq(_filled(o), 3e18);
+    }
+
+    function test_cancel_crossMaker_hasNoEffect() public {
+        // Bob (a registered maker with his own valid key) signs a CANCEL naming ALICE's order hash.
+        IEbbSettlement.Order memory o = _order();
+        bytes memory sig = _signOrder(ALICE_KEY, o);
+        bytes32[] memory hs = _hashes(settlement.hashOrder(o));
+        bytes memory bobSig = _signCancel(BOB_KEY, bob, hs);
+        vm.expectEmit(address(settlement));
+        emit IEbbSettlement.Cancelled(bob, hs[0]);
+        settlement.cancel(bob, hs, bobSig);
+        assertTrue(settlement.isCancelled(bob, hs[0]), "recorded under bob only");
+        assertFalse(settlement.isCancelled(alice, hs[0]));
+        _fill(solver, o, sig, 10e18); // alice's order is untouched
+        assertEq(_filled(o), 10e18);
+    }
+
+    function test_cancel_ownCancelStillWorksAfterCrossMakerAttempt() public {
+        IEbbSettlement.Order memory o = _order();
+        bytes memory sig = _signOrder(ALICE_KEY, o);
+        bytes32[] memory hs = _hashes(settlement.hashOrder(o));
+        settlement.cancel(bob, hs, _signCancel(BOB_KEY, bob, hs));
+        settlement.cancel(alice, hs, _signCancel(ALICE_KEY, alice, hs));
+        assertTrue(settlement.isCancelled(alice, hs[0]));
+        _expectFillRevert(o, sig, 1e18, IEbbSettlement.OrderCancelled.selector);
+    }
+
+    function test_cancel_aliceSigCannotBeRelabelledAsBob() public {
+        bytes32[] memory hs = _hashes(keccak256("x"));
+        bytes memory sig = _signCancel(ALICE_KEY, alice, hs);
+        vm.expectRevert(IEbbSettlement.BadPqcSignature.selector);
+        settlement.cancel(bob, hs, sig);
     }
 
     function test_cancel_revertsEmpty() public {

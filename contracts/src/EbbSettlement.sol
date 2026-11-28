@@ -16,10 +16,10 @@ import {TransientReentrancyGuard} from "./lib/TransientReentrancyGuard.sol";
 /// @dev No owner, no admin, no upgradability, no ETH handling. Every state-changing entrypoint shares one
 ///      transient-storage reentrancy lock and follows checks-effects-interactions.
 contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
-    /// @dev Per-order state, two slots: {filledSell, cancelled} and {approvedKeyHash}.
+    /// @dev Per-order state, two slots: {filledSell} and {approvedKeyHash}. Cancellation is kept per maker in
+    ///      `isCancelled`, so that one maker's CANCEL can never touch another maker's order.
     struct OrderState {
         uint128 filledSell;
-        bool cancelled;
         bytes32 approvedKeyHash;
     }
 
@@ -42,6 +42,8 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
     mapping(address maker => uint32) public override makerEpoch;
     /// @inheritdoc IEbbSettlement
     mapping(address maker => uint256) public override withdrawNonce;
+    /// @inheritdoc IEbbSettlement
+    mapping(address maker => mapping(bytes32 orderHash => bool)) public override isCancelled;
 
     /// @param cosmosChainId_ The Cosmos chain id bound into every signed message (`"qorechain-diana"` on
     ///        testnet). 1 to 32 bytes of printable ASCII (0x21..0x7e) other than `|`.
@@ -111,7 +113,7 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
         OrderState storage st = orderState[orderHash];
 
         // 1. Cheap checks first, so a raced or stale fill never pays for a signature verification.
-        _checkFillable(order, st, sellFill);
+        _checkFillable(order, orderHash, st, sellFill);
         // 2-3. The maker's key as the chain reports it right now; verify once per (order, key).
         _approve(order.maker, orderHash, st, sig);
         // 4-6.
@@ -160,11 +162,14 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
     }
 
     /// @dev SPEC §4 step 1: validity, deadline, epoch, cancellation, exclusivity, amounts, partial-fill rule.
-    function _checkFillable(Order calldata order, OrderState storage st, uint128 sellFill) private view {
+    function _checkFillable(Order calldata order, bytes32 orderHash, OrderState storage st, uint128 sellFill)
+        private
+        view
+    {
         if (!OrderLib.isValid(order)) revert InvalidOrder();
         if (block.timestamp > order.deadline) revert OrderExpired();
         if (order.epoch != makerEpoch[order.maker]) revert StaleEpoch();
-        if (st.cancelled) revert OrderCancelled();
+        if (isCancelled[order.maker][orderHash]) revert OrderCancelled();
         if (
             order.exclusiveFiller != address(0) && block.timestamp < order.exclusivityEnd
                 && msg.sender != order.exclusiveFiller
@@ -192,7 +197,7 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
         PqcLib.authorize(maker, sig, _cancelMessage(maker, orderHashes));
         for (uint256 i; i < n; ++i) {
             bytes32 orderHash = orderHashes[i];
-            orderState[orderHash].cancelled = true;
+            isCancelled[maker][orderHash] = true;
             emit Cancelled(maker, orderHash);
         }
     }

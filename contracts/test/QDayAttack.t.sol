@@ -78,6 +78,16 @@ contract QDayAttackTest is EbbBase {
         _fill(solver, honest, honestSig, 1e18); // the order is still live
     }
 
+    function test_attack_griefCancelWithOwnRegisteredKey() public {
+        // The attacker registers their own PQC key (bob's account here) and signs a perfectly valid CANCEL
+        // naming alice's order. It is recorded under the attacker only; alice's order stays live.
+        bytes32[] memory hs = _hashes(settlement.hashOrder(honest));
+        bytes memory sig = _attackerSign(settlement.cancelMessage(bob, hs));
+        settlement.cancel(bob, hs, sig);
+        assertFalse(settlement.isCancelled(alice, hs[0]));
+        _fill(solver, honest, honestSig, 10e18);
+    }
+
     function test_attack_bumpEpoch_asMakerEOA() public {
         bytes memory forged = _attackerSign(settlement.epochMessage(alice, 1));
         vm.prank(alice);

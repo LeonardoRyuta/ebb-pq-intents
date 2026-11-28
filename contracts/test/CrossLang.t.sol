@@ -121,8 +121,7 @@ contract CrossLangTest is Test {
             }
             s.cancel(maker, hashes, sig);
             for (uint256 h; h < hashes.length; ++h) {
-                (, bool cancelled,) = s.orderState(hashes[h]);
-                assertTrue(cancelled);
+                assertTrue(s.isCancelled(maker, hashes[h]));
             }
         }
     }

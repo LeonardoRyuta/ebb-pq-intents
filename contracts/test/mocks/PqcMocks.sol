@@ -6,19 +6,22 @@ import {Vm} from "forge-std/Vm.sol";
 /// @notice Stand-in for the `pqcKeyStatus` precompile, etched at 0x...0a02.
 /// @dev `vm.etch` copies runtime code only, so all state is written AFTER etching, through the setters below
 ///      (calls to the etched address mutate its own storage).
+///      The pubkey is kept as the code of a small data contract (written once, read with EXTCODECOPY), so a
+///      lookup costs a few thousand gas like the real precompile (~10k), and fits under PqcLib's gas cap.
+///      A storage-backed 2592-byte key would cost ~170k gas of cold SLOADs per read.
 contract MockPqcKeyStatus {
     struct KeyRecord {
         bool registered;
         uint8 algorithmId;
         bool possessionProven;
-        bytes pubkey;
+        address pubkeyData; // code = 0x00 || pubkey (zero means empty pubkey)
     }
 
     mapping(address account => KeyRecord) internal _keys;
 
     /// @notice Registers a proven ML-DSA-87 (algorithm 1) key for `account`.
     function setKey(address account, bytes calldata pubkey) external {
-        _keys[account] = KeyRecord(true, 1, true, pubkey);
+        _keys[account] = KeyRecord(true, 1, true, _store(pubkey));
     }
 
     /// @notice Sets every field independently (for negative tests).
@@ -29,12 +32,12 @@ contract MockPqcKeyStatus {
         bytes calldata pubkey,
         bool proven
     ) external {
-        _keys[account] = KeyRecord(registered, algorithmId, proven, pubkey);
+        _keys[account] = KeyRecord(registered, algorithmId, proven, _store(pubkey));
     }
 
     /// @notice Rotates `account`'s key, as the native PQC module would.
     function rotate(address account, bytes calldata newPubkey) external {
-        _keys[account].pubkey = newPubkey;
+        _keys[account].pubkeyData = _store(newPubkey);
     }
 
     function clear(address account) external {
@@ -48,7 +51,27 @@ contract MockPqcKeyStatus {
         returns (bool registered, uint8 algorithmId, bytes memory pubkey, bool possessionProven)
     {
         KeyRecord storage k = _keys[account];
-        return (k.registered, k.algorithmId, k.pubkey, k.possessionProven);
+        address data = k.pubkeyData;
+        if (data != address(0)) {
+            uint256 size = data.code.length - 1;
+            pubkey = new bytes(size);
+            assembly {
+                extcodecopy(data, add(pubkey, 0x20), 1, size)
+            }
+        }
+        return (k.registered, k.algorithmId, pubkey, k.possessionProven);
+    }
+
+    /// @dev Deploys a data contract whose runtime code is `0x00 || data` (the leading STOP makes it inert).
+    function _store(bytes calldata data) internal returns (address pointer) {
+        if (data.length == 0) return address(0);
+        // Init code: copy the runtime (appended after this 10-byte header) to memory and return it.
+        bytes memory runtime = abi.encodePacked(hex"00", data);
+        bytes memory init = abi.encodePacked(hex"61", uint16(runtime.length), hex"80600a3d393df3", runtime);
+        assembly {
+            pointer := create(0, add(init, 0x20), mload(init))
+        }
+        require(pointer != address(0), "mock: store failed");
     }
 }
 
@@ -99,15 +122,35 @@ contract EmptyPrecompile {
 /// @dev Storage slot 0 holds `shouldRevert`; slot 1 holds the raw return bytes.
 contract RawPrecompile {
     bool public shouldRevert;
-    bytes public raw;
+    address public rawData; // code = 0x00 || raw (code-backed, so large returns stay cheap)
+    uint256 public rawLength;
 
     function program(bytes calldata raw_, bool shouldRevert_) external {
-        raw = raw_;
         shouldRevert = shouldRevert_;
+        rawLength = raw_.length;
+        if (raw_.length == 0) {
+            rawData = address(0);
+            return;
+        }
+        bytes memory init =
+            abi.encodePacked(hex"61", uint16(raw_.length + 1), hex"80600a3d393df3", hex"00", raw_);
+        address pointer;
+        assembly {
+            pointer := create(0, add(init, 0x20), mload(init))
+        }
+        require(pointer != address(0), "mock: store failed");
+        rawData = pointer;
     }
 
     fallback() external {
-        bytes memory out = raw;
+        uint256 n = rawLength;
+        bytes memory out = new bytes(n);
+        address data = rawData;
+        if (n != 0) {
+            assembly {
+                extcodecopy(data, add(out, 0x20), 1, n)
+            }
+        }
         if (shouldRevert) {
             assembly {
                 revert(add(out, 0x20), mload(out))
@@ -115,6 +158,16 @@ contract RawPrecompile {
         }
         assembly {
             return(add(out, 0x20), mload(out))
+        }
+    }
+}
+
+/// @notice Burns every unit of gas it is given (models a precompile that reverts on malformed input, which on
+///         QoreChain consumes all forwarded gas).
+contract GasBurnerPrecompile {
+    fallback() external {
+        assembly {
+            for {} 1 {} {}
         }
     }
 }

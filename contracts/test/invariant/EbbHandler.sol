@@ -31,6 +31,7 @@ contract EbbHandler is Test {
 
     Tracked[] internal orders;
     mapping(bytes32 => bool) public ghostCancelled;
+    uint256 public crossCancels; // CANCELs signed by a maker naming the OTHER maker's order (must be no-ops)
     mapping(address => uint256) public ghostWithdrawals;
     mapping(address => mapping(uint256 => uint256)) public ghostNonceUses;
 
@@ -154,7 +155,7 @@ contract EbbHandler is Test {
         IEbbSettlement.Order memory o = tr.order;
         // Usually the exclusive filler (solvers[0]) so exclusivity rarely blocks; sometimes the other one.
         address solver = solvers[solverSeed % 5 == 0 ? 1 : 0];
-        (uint128 filledBefore,,) = settlement.orderState(tr.hash);
+        (uint128 filledBefore,) = settlement.orderState(tr.hash);
         uint256 remaining = o.sellAmount - filledBefore;
         uint128 amt = o.partiallyFillable
             ? uint128(bound(amount, 1, remaining == 0 ? o.sellAmount : remaining))
@@ -167,12 +168,15 @@ contract EbbHandler is Test {
         vm.prank(solver);
         try settlement.fill(o, sendSig ? tr.sig : bytes(""), amt) {
             if (mustRefuse) _flag("filled a cancelled or stale-epoch order");
-            (uint128 filledAfter,,) = settlement.orderState(tr.hash);
+            (uint128 filledAfter,) = settlement.orderState(tr.hash);
             if (filledAfter != filledBefore + amt) _flag("filledSell did not grow by sellFill");
             okFills++;
         } catch (bytes memory err) {
             refusedFills++;
             refusals[bytes4(err)]++;
+            if (bytes4(err) == IEbbSettlement.OrderCancelled.selector && !ghostCancelled[tr.hash]) {
+                _flag("order refused as cancelled although its own maker never cancelled it");
+            }
         }
     }
 
@@ -216,6 +220,19 @@ contract EbbHandler is Test {
         bytes memory sig = _sign(maker, settlement.cancelMessage(maker, hs));
         settlement.cancel(maker, hs, sig);
         ghostCancelled[tr.hash] = true;
+    }
+
+    /// @notice The OTHER maker signs a valid CANCEL naming this order's hash: it must have no effect on it.
+    function crossCancel(uint256 orderSeed) external {
+        if (orders.length == 0) return;
+        calls[this.crossCancel.selector]++;
+        Tracked storage tr = orders[orderSeed % orders.length];
+        address griefer = tr.order.maker == makers[0] ? makers[1] : makers[0];
+        bytes32[] memory hs = new bytes32[](1);
+        hs[0] = tr.hash;
+        bytes memory sig = _sign(griefer, settlement.cancelMessage(griefer, hs));
+        settlement.cancel(griefer, hs, sig);
+        crossCancels++;
     }
 
     function bumpEpoch(uint256 makerSeed, uint8 by) external {

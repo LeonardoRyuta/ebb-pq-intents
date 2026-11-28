@@ -26,6 +26,16 @@ library PqcLib {
     /// @notice ML-DSA-87 signature size (FIPS 204).
     uint256 internal constant SIGNATURE_LENGTH = 4627;
 
+    /// @notice Gas forwarded to `pqcKeyStatus`. Measured on testnet at roughly 10k for a registered account; the
+    ///         cap bounds the damage if the call ever misbehaves (a precompile revert burns all forwarded gas).
+    uint256 internal constant KEY_STATUS_GAS = 100_000;
+    /// @notice Base of the gas forwarded to `pqcVerify`: `VERIFY_GAS_BASE + 8 * calldata.length`. The precompile
+    ///         charges 25,000 + 8 per input byte (91,425 measured for a real 2592/4627/183-byte call), so this
+    ///         leaves a 50k margin while capping a malformed call (which would burn ALL forwarded gas, ~4.9M
+    ///         observed) to ~135k.
+    uint256 internal constant VERIFY_GAS_BASE = 75_000;
+    uint256 internal constant VERIFY_GAS_PER_BYTE = 8;
+
     /// @dev Four head words (registered, algorithmId, pubkey offset, possessionProven) plus the pubkey length word.
     uint256 private constant MIN_KEY_STATUS_RETURN = 160;
     /// @dev Size of the static head of the 4-output return; the pubkey tail must start at or after it.
@@ -37,8 +47,9 @@ library PqcLib {
     ///      `registered && algorithmId == 1 && possessionProven && pubkey.length == 2592`.
     ///      The returned `bytes` aliases the returndata buffer in memory (no copy).
     function provenKey(address account) internal view returns (bytes memory pubkey) {
-        (bool ok, bytes memory ret) =
-            PQC_KEY_STATUS.staticcall(abi.encodeWithSelector(KEY_STATUS_SELECTOR, account));
+        (bool ok, bytes memory ret) = PQC_KEY_STATUS.staticcall{gas: KEY_STATUS_GAS}(
+            abi.encodeWithSelector(KEY_STATUS_SELECTOR, account)
+        );
         if (!ok || ret.length < MIN_KEY_STATUS_RETURN) revert IEbbSettlement.PqcUnavailable();
 
         uint256 registered;
@@ -71,11 +82,14 @@ library PqcLib {
 
     /// @notice Reverts unless `sig` is a valid ML-DSA-87 signature by `pubkey` over `message`.
     /// @dev `BadSignatureLength` before any call; `PqcUnavailable` if the call fails or does not return exactly
-    ///      one canonical bool word; `BadPqcSignature` on `false`.
+    ///      one canonical bool word; `BadPqcSignature` on `false`. Gas-capped, see `VERIFY_GAS_BASE`.
     function verify(bytes memory pubkey, bytes calldata sig, bytes memory message) internal view {
         if (sig.length != SIGNATURE_LENGTH) revert IEbbSettlement.BadSignatureLength();
+        bytes memory input = abi.encodeWithSelector(VERIFY_SELECTOR, pubkey, sig, message);
+        // If less gas than the cap is left, the EVM forwards 63/64 of it; an out-of-gas inside the precompile then
+        // surfaces as `PqcUnavailable` and the whole transaction reverts (never a silent "false").
         (bool ok, bytes memory ret) =
-            PQC_VERIFY.staticcall(abi.encodeWithSelector(VERIFY_SELECTOR, pubkey, sig, message));
+            PQC_VERIFY.staticcall{gas: VERIFY_GAS_BASE + VERIFY_GAS_PER_BYTE * input.length}(input);
         if (!ok || ret.length != 32) revert IEbbSettlement.PqcUnavailable();
         uint256 result;
         assembly ("memory-safe") {
