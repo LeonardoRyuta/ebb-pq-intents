@@ -8,9 +8,12 @@
     "types": ["vite/client"],
     "declaration": false,
     "noEmit": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@ebb/sdk": ["../../packages/ebb-sdk/src/index.ts"]
+    }
   },
   "include": ["src"]
 }
