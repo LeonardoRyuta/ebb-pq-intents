@@ -19,12 +19,12 @@ import {
   MINI_AMM_ABI,
   normalizeOrder,
 } from "@ebb/sdk";
+import type { SendResult, WindowedSender } from "@ebb/sdk/node";
 import { encodeFunctionData, maxUint256 } from "viem";
 import { type BatchLimits, type Candidate, DEFAULT_BATCH_LIMITS, planBatches } from "./batch.js";
 import type { Market } from "./market.js";
 import { assessProfit, gasCostInQusd, minusBps, planFill, type SkipReason } from "./pricing.js";
 import type { BookOrder, SolverLogEntry, SolverLogKind } from "./relay.js";
-import type { SendResult, WindowedSender } from "./sender.js";
 
 export interface SolverConfig {
   /** Label in logs (the account name, e.g. `solver1`). */

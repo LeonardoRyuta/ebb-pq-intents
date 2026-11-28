@@ -10,7 +10,7 @@ import {
   type EbbNetwork,
   QORE_TESTNET,
 } from "@ebb/sdk";
-import { loadAccount, WindowManager } from "@ebb/sdk/node";
+import { loadAccount, ViemTxChain, WindowedSender, WindowManager } from "@ebb/sdk/node";
 import { privateKeyToAccount } from "viem/accounts";
 import { type ActionSubmitter, SettlementActions } from "./actions.js";
 import { buildApp } from "./app.js";
@@ -18,10 +18,8 @@ import { ViemRelayChain } from "./chain.js";
 import { loadConfig } from "./config.js";
 import { Indexer } from "./indexer.js";
 import { KeyCache } from "./keys.js";
-import { WindowedSender } from "./sender.js";
 import { SseHub } from "./sse.js";
 import { RelayStore } from "./store.js";
-import { ViemTxChain } from "./txchain.js";
 import { Validator } from "./validate.js";
 
 const GWEI = 1_000_000_000n;

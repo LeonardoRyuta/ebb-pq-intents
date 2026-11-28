@@ -6,9 +6,9 @@
  * settlement contract, within the window's tx/value budget.
  */
 import { type Address, EBB_SETTLEMENT_ABI } from "@ebb/sdk";
+import type { SendResult, WindowedSender } from "@ebb/sdk/node";
 import { encodeFunctionData, type Hash, type Hex } from "viem";
 import { RelayError } from "./errors.js";
-import type { SendResult, WindowedSender } from "./sender.js";
 import type { CancelRequest, EpochRequest, WithdrawRequest } from "./validate.js";
 
 export interface ActionSubmitter {

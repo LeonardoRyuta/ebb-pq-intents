@@ -8,15 +8,13 @@ import {
   type EbbNetwork,
   QORE_TESTNET,
 } from "@ebb/sdk";
-import { loadAccount, WindowManager } from "@ebb/sdk/node";
+import { loadAccount, ViemTxChain, WindowedSender, WindowManager } from "@ebb/sdk/node";
 import pino from "pino";
 import { privateKeyToAccount } from "viem/accounts";
 import { HelpRequested, parseConfig, USAGE } from "./config.js";
 import { ViemMarket } from "./market.js";
 import { RelayClient, type SolverLogEntry } from "./relay.js";
-import { WindowedSender } from "./sender.js";
 import { defaultConfig, Solver } from "./solver.js";
-import { ViemTxChain } from "./txchain.js";
 
 const GWEI = 1_000_000_000n;
 const bigintSafe = (v: unknown): unknown =>
