@@ -141,6 +141,8 @@ describe("indexer", () => {
     chain.logs = [
       fill(1, h.partial, 4n * 10n ** 17n),
       fill(2, h.full, 10n ** 18n),
+      // a stranger "cancelling" our hash under their own address must not touch the order
+      { kind: "Cancelled", maker: FILLER, orderHash: h.old, blockNumber: 104n, txHash: tx(6), logIndex: 0 },
       { kind: "Cancelled", maker: MAKER, orderHash: h.old, blockNumber: 105n, txHash: tx(3), logIndex: 0 },
     ];
     const seen: string[] = [];
@@ -193,6 +195,31 @@ describe("indexer", () => {
     await indexer.tick();
     expect(store.getOrder(hashOrder(later))?.status).toBe("expired");
     unsub();
+  });
+
+  it("ignores a Cancelled log from anyone but the order's maker (per-maker cancellation)", async () => {
+    ctx = await setup();
+    const o = makeOrder();
+    await ctx.app.inject({ method: "POST", url: "/orders", payload: await signedBody(o) });
+    const indexer = new Indexer({ chain: ctx.chain, store: ctx.store, hub: ctx.hub, now: () => NOW });
+    indexer.apply({
+      kind: "Cancelled",
+      maker: FILLER,
+      orderHash: hashOrder(o),
+      blockNumber: 1n,
+      txHash: tx(9),
+      logIndex: 0,
+    });
+    expect(ctx.store.getOrder(hashOrder(o))?.status).toBe("open");
+    indexer.apply({
+      kind: "Cancelled",
+      maker: MAKER,
+      orderHash: hashOrder(o),
+      blockNumber: 2n,
+      txHash: tx(10),
+      logIndex: 0,
+    });
+    expect(ctx.store.getOrder(hashOrder(o))?.status).toBe("cancelled");
   });
 
   it("resumes from the persisted cursor on restart", async () => {

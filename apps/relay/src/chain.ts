@@ -43,6 +43,8 @@ export interface RelayChain {
   readonly keyStatus: KeyStatusProvider;
   makerEpoch(maker: Address): Promise<number>;
   orderState(orderHash: Hex): Promise<OrderState>;
+  /** Cancellation is per maker: `isCancelled(maker, orderHash)`. */
+  isCancelled(maker: Address, orderHash: Hex): Promise<boolean>;
   withdrawNonce(maker: Address): Promise<bigint>;
   balanceOf(owner: Address, token: Address): Promise<bigint>;
   latestBlock(): Promise<bigint>;
@@ -70,6 +72,10 @@ export class ViemRelayChain implements RelayChain {
 
   orderState(orderHash: Hex): Promise<OrderState> {
     return this.#settlement.orderState(orderHash);
+  }
+
+  isCancelled(maker: Address, orderHash: Hex): Promise<boolean> {
+    return this.#settlement.isCancelled(maker, orderHash);
   }
 
   withdrawNonce(maker: Address): Promise<bigint> {

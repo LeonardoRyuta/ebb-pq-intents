@@ -57,6 +57,7 @@ export class FakeChain implements RelayChain {
   epochs = new Map<Address, number>();
   states = new Map<Hex, OrderState>();
   nonces = new Map<Address, bigint>();
+  cancelled = new Set<string>();
   balances = new Map<string, bigint>();
   logs: SettlementLog[] = [];
   head = 100n;
@@ -76,9 +77,10 @@ export class FakeChain implements RelayChain {
     return this.epochs.get(maker) ?? 0;
   }
   async orderState(hash: Hex): Promise<OrderState> {
-    return (
-      this.states.get(hash) ?? { filledSell: 0n, cancelled: false, approvedKeyHash: `0x${"00".repeat(32)}` }
-    );
+    return this.states.get(hash) ?? { filledSell: 0n, approvedKeyHash: `0x${"00".repeat(32)}` };
+  }
+  async isCancelled(maker: Address, hash: Hex): Promise<boolean> {
+    return this.cancelled.has(`${maker}:${hash}`);
   }
   async withdrawNonce(maker: Address): Promise<bigint> {
     return this.nonces.get(maker) ?? 0n;

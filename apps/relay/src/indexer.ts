@@ -155,7 +155,7 @@ export class Indexer {
     if (!store.markLogSeen(id)) return;
     switch (log.kind) {
       case "Cancelled": {
-        const rec = store.markCancelled(log.orderHash, now);
+        const rec = store.markCancelled(log.maker, log.orderHash, now);
         hub.broadcast("cancel", { ...base, maker: log.maker, orderHash: log.orderHash });
         if (rec) hub.broadcast("order", { type: "status", ...rec });
         return;

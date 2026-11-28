@@ -138,11 +138,7 @@ describe("POST /orders validation", () => {
   it("rejects orders already cancelled or filled on chain", async () => {
     ctx = await setup();
     const o1 = makeOrder();
-    ctx.chain.states.set(hashOrder(o1), {
-      filledSell: 0n,
-      cancelled: true,
-      approvedKeyHash: keccak256("0x"),
-    });
+    ctx.chain.cancelled.add(`${MAKER}:${hashOrder(o1)}`);
     expect(await post(ctx, await signedBody(o1))).toMatchObject({
       status: 400,
       body: { code: "OrderCancelled" },
@@ -150,7 +146,6 @@ describe("POST /orders validation", () => {
     const o2 = makeOrder({ partiallyFillable: false });
     ctx.chain.states.set(hashOrder(o2), {
       filledSell: 1n,
-      cancelled: false,
       approvedKeyHash: keccak256("0x"),
     });
     expect(await post(ctx, await signedBody(o2))).toMatchObject({

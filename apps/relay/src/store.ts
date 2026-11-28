@@ -199,10 +199,13 @@ export class RelayStore {
     return this.getOrder(hash);
   }
 
-  /** Mark an open order cancelled. Returns the record if its status changed. */
-  markCancelled(hash: Hex, now: number): OrderRecord | undefined {
+  /** Mark an order cancelled by its own maker. Returns the record if its status changed. */
+  markCancelled(maker: Address, hash: Hex, now: number): OrderRecord | undefined {
     const cur = this.getOrder(hash);
     if (!cur || cur.status === "cancelled" || cur.status === "filled") return undefined;
+    // Cancellation is keyed per maker on chain: anyone can "cancel" any hash under THEIR OWN address, which
+    // does not affect another maker's order. Only the order's maker counts.
+    if (cur.order.maker.toLowerCase() !== maker.toLowerCase()) return undefined;
     return this.#setStatus(hash, "cancelled", now);
   }
 

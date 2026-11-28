@@ -190,8 +190,11 @@ export class Validator {
       throw badRequest(`epoch ${order.epoch} is ahead of the maker's on-chain epoch ${epoch}`, "FutureEpoch");
     }
 
-    const state = await chainRead("orderState", () => this.#d.chain.orderState(orderHash));
-    if (state.cancelled) throw badRequest("order is cancelled on chain", "OrderCancelled");
+    const [state, cancelled] = await Promise.all([
+      chainRead("orderState", () => this.#d.chain.orderState(orderHash)),
+      chainRead("isCancelled", () => this.#d.chain.isCancelled(order.maker, orderHash)),
+    ]);
+    if (cancelled) throw badRequest("order is cancelled on chain", "OrderCancelled");
     if (state.filledSell >= order.sellAmount || (!order.partiallyFillable && state.filledSell > 0n)) {
       throw badRequest("order is already filled on chain", "OrderFilled");
     }
