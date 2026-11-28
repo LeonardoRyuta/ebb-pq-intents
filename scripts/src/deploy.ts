@@ -14,7 +14,7 @@
  * Re-runnable: every run is a fresh deployment, and every consumer reads deployments/9800.json.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { type Address, budgetFor, EBB_TEST_TOKEN_ABI, MINI_AMM_ABI } from "@ebb/sdk";
 import { loadAccount } from "@ebb/sdk/node";
@@ -280,6 +280,8 @@ function runForge(privateKey: Hex, _txs: DeploymentFile["txs"]): boolean {
     },
     timeout: 900_000,
   });
+  // forge keeps "sensitive values" (RPC/env) next to the broadcast log; it is gitignored, but delete it anyway.
+  rmSync(join(CONTRACTS_DIR, "cache", "Deploy.s.sol", String(NETWORK.chainId)), { recursive: true, force: true });
   // Never echo the args; scrub the key from any output just in case.
   const scrub = (s: string) => s.split(privateKey).join("<redacted>").split(privateKey.slice(2)).join("<redacted>");
   const outText = scrub(`${r.stdout ?? ""}\n${r.stderr ?? ""}`);
