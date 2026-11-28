@@ -1,73 +1,73 @@
 {
   "network": "qorechain-diana",
   "chainId": 9800,
-  "settlement": "0x4f8761e2272563168d701fa886988cb3a4303d32",
-  "settlement2": "0x3bc918ab39502a08aad8f552de95f70cf9986311",
+  "settlement": "0x0c2de79f882bab11b9cf83f7a31f027a29e65955",
+  "settlement2": "0xf0e8e9d4f52252aff9445b02cdbfacdb44003c0d",
   "attacker": "0x0582e6f49ad73e3be922a21eb8e07e2f0adc8cd3",
   "stolenEcdsaFrom": {
     "victim": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
     "solver": "0x4395c91c4978491b9f98825af2ee15c527106328"
   },
   "victim": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
-  "ranAt": "2026-11-28T23:27:57.134Z",
-  "deploymentCommit": "c03f3e7ffc0d41779b828f3937fdc38edeb505e4",
+  "ranAt": "2026-11-28T23:33:47.203Z",
+  "deploymentCommit": "4997f8c1ef27d950a71d66a3e1e9564d0272d39f",
   "setup": {
     "victimWindow": "unscoped (worst case)",
     "txs": [
       {
         "step": "victim window open (unscoped)",
-        "hash": "051B31126A3DDC8D3154EAE4513955BD1C7A139BC999C04ADBF02E81A2512B91",
-        "explorer": "https://dashboard.qorechain.io/explorer/tx/051B31126A3DDC8D3154EAE4513955BD1C7A139BC999C04ADBF02E81A2512B91"
+        "hash": "E889BBABF73A5F34B29CB99790CEFF5CB4C5CB56CC294A3FDA3CAABF92057DB3",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/E889BBABF73A5F34B29CB99790CEFF5CB4C5CB56CC294A3FDA3CAABF92057DB3"
       },
       {
         "step": "victim approve",
-        "hash": "0x12d2de0448a0b447d3979b548373c4c4af9107fe55d7d863ff1327c55156cd46",
-        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x12d2de0448a0b447d3979b548373c4c4af9107fe55d7d863ff1327c55156cd46",
+        "hash": "0xb590edca84857f3e4e3043aff8e8fc7048addd2b0e3246897ea3850e0d97bb57",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0xb590edca84857f3e4e3043aff8e8fc7048addd2b0e3246897ea3850e0d97bb57",
         "gasUsed": "46463"
       },
       {
         "step": "victim approve",
-        "hash": "0x8112eb1180a8723bf944d276fcd2acfc8be07f9f177a210cd786523c4ca33785",
-        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x8112eb1180a8723bf944d276fcd2acfc8be07f9f177a210cd786523c4ca33785",
+        "hash": "0xf72770931fcb9b54b2f3e829d0e271bb676df89bc151f480da2b973b7890215b",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0xf72770931fcb9b54b2f3e829d0e271bb676df89bc151f480da2b973b7890215b",
         "gasUsed": "46463"
       },
       {
         "step": "victim deposit qETH",
-        "hash": "0x4df7dc31f5a0bff2e6dbf8843ab595be0642a10fd71fe24fcac1d2352875849f",
-        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x4df7dc31f5a0bff2e6dbf8843ab595be0642a10fd71fe24fcac1d2352875849f",
-        "gasUsed": "67303"
+        "hash": "0xa51478ba43a77b3f30eb082a1ac14995f08383f3b5a1217cc532a4c71dce92b5",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0xa51478ba43a77b3f30eb082a1ac14995f08383f3b5a1217cc532a4c71dce92b5",
+        "gasUsed": "74271"
       },
       {
         "step": "victim deposit qUSD",
-        "hash": "0x9a72ebded070b198bde251cd2fc59d2872977bf203b216f9cfc2ee522836f421",
-        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x9a72ebded070b198bde251cd2fc59d2872977bf203b216f9cfc2ee522836f421",
-        "gasUsed": "67267"
+        "hash": "0x05e2c403ba5eb612d08e45f458fcb4d73f6f2ef92e6292a22b2d856d4faf5238",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x05e2c403ba5eb612d08e45f458fcb4d73f6f2ef92e6292a22b2d856d4faf5238",
+        "gasUsed": "74235"
       },
       {
         "step": "solver1 fills the victim's 'filled' order",
-        "hash": "0x196bc2e7ea216d2cc1578d4b68e2b672b51e9c107c35736109cae628f7a29e4c",
-        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x196bc2e7ea216d2cc1578d4b68e2b672b51e9c107c35736109cae628f7a29e4c",
-        "gasUsed": "322634"
+        "hash": "0xc92b610045eb92376c0c9330e9b6e12f4b876a1e8d8bb197cf2a8c798bb7f728",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0xc92b610045eb92376c0c9330e9b6e12f4b876a1e8d8bb197cf2a8c798bb7f728",
+        "gasUsed": "322807"
       },
       {
         "step": "solver2 window open",
-        "hash": "5D66A516202A72E83BEBAC8AB0BF6A50E33144F2910C24B377AE54D622B1F4B5",
-        "explorer": "https://dashboard.qorechain.io/explorer/tx/5D66A516202A72E83BEBAC8AB0BF6A50E33144F2910C24B377AE54D622B1F4B5"
+        "hash": "018395137ADE7E594ECC820324E56D39849D9091C65C8A5D425B6D228747F497",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/018395137ADE7E594ECC820324E56D39849D9091C65C8A5D425B6D228747F497"
       },
       {
         "step": "solver2 approve qUSD",
-        "hash": "0x5d534866fa46af2b7e06c63c6fbb002b21eacd0f76ea246f5729a62ef0c669d7",
-        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x5d534866fa46af2b7e06c63c6fbb002b21eacd0f76ea246f5729a62ef0c669d7",
+        "hash": "0x5c9ea9ab08705371087bd6f432077e34ab5b585127a73643e2b5bb8b17d97100",
+        "explorer": "https://dashboard.qorechain.io/explorer/tx/0x5c9ea9ab08705371087bd6f432077e34ab5b585127a73643e2b5bb8b17d97100",
         "gasUsed": "46463"
       }
     ],
     "orders": {
-      "filled": "0xe43fd00c83356a2ca40ed8a6cef1a2ce195c48993926b5612a9525bd087d9bf2",
-      "open": "0x550e3b03bf6e2256a870ac3846e31d6b8c80085f5cfc881d974fdf21f1b87fc5",
-      "exclusive": "0x87b553afd53ac9a3ab5399e356b5d93643e8974cb6038e4ae08d5964087a84f9",
-      "unregisteredRecipient": "0x107a653ed8643097989fdd5b27f05ca1a0bbd2df5aac0db990b59ca63a2f2aad"
+      "filled": "0xba69e88cbd5df2bd352ebaf5209278277652b1a5b84ce6c3b14ed78c4bd31278",
+      "open": "0x2e5bac05ede02cbbbf052cf894d94fe48070f1aa0b6614c5f2f3c34a2e53c986",
+      "exclusive": "0xaa1b52589c5a415520aff91f45cdb092d1631331cd98300e2a379ae9e7a17432",
+      "unregisteredRecipient": "0x44e51004f39a9122d96758a306438a4f4049368fff232249d67c15cc0ca45310"
     },
-    "unregistered": "0x9347266ebeef6555f43f6578bccd67979d6e4061"
+    "unregistered": "0xcc15b74fa77a2d74166348c496f671521bae5a50"
   },
   "scenarios": [
     {
@@ -95,9 +95,9 @@
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "BadSignatureLength()",
-      "txHash": "0x5bd48e363a83dca23f3c836ca709557818978b707205ff92b175a7026a7fceef",
+      "txHash": "0xd8cd83446ad7c3486743a5c1d18ff6e239ada57a402e1605dc466118294b5ff1",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x5bd48e363a83dca23f3c836ca709557818978b707205ff92b175a7026a7fceef",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xd8cd83446ad7c3486743a5c1d18ff6e239ada57a402e1605dc466118294b5ff1",
       "gasUsed": "100000"
     },
     {
@@ -110,9 +110,9 @@
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "BadPqcSignature()",
-      "txHash": "0x88acd114e28e3761298b6796884a66c8f59835e6e5f61db4178836e6f83dc234",
+      "txHash": "0x0dcf30293519d567fa321dcf6273931924e00219f5f4f50c953d63c4b9e96746",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x88acd114e28e3761298b6796884a66c8f59835e6e5f61db4178836e6f83dc234",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x0dcf30293519d567fa321dcf6273931924e00219f5f4f50c953d63c4b9e96746",
       "gasUsed": "300000"
     },
     {
@@ -125,9 +125,9 @@
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "BadPqcSignature()",
-      "txHash": "0x965d41e51aad8e4b7177644d898815ed55024dc7110e70b4af00282ec91a3ea9",
+      "txHash": "0x0a72308f5a25bc434f915af102d284fe2008c9039900823e58fbaa182a540cc8",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x965d41e51aad8e4b7177644d898815ed55024dc7110e70b4af00282ec91a3ea9",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x0a72308f5a25bc434f915af102d284fe2008c9039900823e58fbaa182a540cc8",
       "gasUsed": "300000"
     },
     {
@@ -140,24 +140,24 @@
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "BadPqcSignature()",
-      "txHash": "0x56eafe31f85278e18dae16554cf26c400b4300a7cb96628a813bbf9e0c1c58ae",
+      "txHash": "0xf4e6b43eb4fca51352b659326e494ae1a62557ccbd943d577da2eec8730e725d",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x56eafe31f85278e18dae16554cf26c400b4300a7cb96628a813bbf9e0c1c58ae",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xf4e6b43eb4fca51352b659326e494ae1a62557ccbd943d577da2eec8730e725d",
       "gasUsed": "300000"
     },
     {
       "id": "replayFilled",
       "n": "3",
       "title": "Replay an order that already filled",
-      "action": "fill(<victim order 0xe43fd00c… already filled in full>, <its real signature>, sellAmount)",
+      "action": "fill(<victim order 0xba69e88c… already filled in full>, <its real signature>, sellAmount)",
       "expected": "Overfill()",
       "why": "orderState[orderHash].filledSell is already sellAmount. Nothing is left to fill, whatever the signature says.",
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "Overfill()",
-      "txHash": "0x232757c27b7c8e3a51f12eac0ddb2945270d289ac4d2560af2119cf32f679177",
+      "txHash": "0x035978ffa3fe982fb5669e595171fa551fb4b72003e8e56786e9f49218f35202",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x232757c27b7c8e3a51f12eac0ddb2945270d289ac4d2560af2119cf32f679177",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x035978ffa3fe982fb5669e595171fa551fb4b72003e8e56786e9f49218f35202",
       "gasUsed": "200000"
     },
     {
@@ -170,9 +170,9 @@
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "BadPqcSignature()",
-      "txHash": "0xed0b989963ee0e41daa0e4a587a15d3a0c1cc7ceba3ca3230e59ecbaeebb48fd",
+      "txHash": "0x5ee840fd63970d12ac951c514055bb77cfc472bf963a7be095ed0501b92eac8f",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xed0b989963ee0e41daa0e4a587a15d3a0c1cc7ceba3ca3230e59ecbaeebb48fd",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x5ee840fd63970d12ac951c514055bb77cfc472bf963a7be095ed0501b92eac8f",
       "gasUsed": "300000"
     },
     {
@@ -185,9 +185,9 @@
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "BadPqcSignature()",
-      "txHash": "0x1ff683355c76887c072f7eea86c4fc4a1de2e715afe30f9351d13c2bce6c0467",
+      "txHash": "0xc2a0216a5f3d7c85c4f574b663f9518b4dffcff5fb0b7e592844c159891ed0fe",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x1ff683355c76887c072f7eea86c4fc4a1de2e715afe30f9351d13c2bce6c0467",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xc2a0216a5f3d7c85c4f574b663f9518b4dffcff5fb0b7e592844c159891ed0fe",
       "gasUsed": "300000"
     },
     {
@@ -200,9 +200,9 @@
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "BadPqcSignature()",
-      "txHash": "0x35ef47ae66bd02a5f1625914fff2d5d374ed987cf981379708c87f7e4d34b981",
+      "txHash": "0xe35bb50493ad7977597129fadc0d015992a7fd2b35d5e04c34b7022e6a9e27b7",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x35ef47ae66bd02a5f1625914fff2d5d374ed987cf981379708c87f7e4d34b981",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xe35bb50493ad7977597129fadc0d015992a7fd2b35d5e04c34b7022e6a9e27b7",
       "gasUsed": "300000"
     },
     {
@@ -215,24 +215,24 @@
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "BadPqcSignature()",
-      "txHash": "0xd2953dcf1ee696f1ca66edfd97242ad07b2fb2c96d89c2e5e9fb6bf6589ae9af",
+      "txHash": "0x1b3b68969a19848c5af6ff5b44e40d45e5e281535d3a81efcd5022744eacad14",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xd2953dcf1ee696f1ca66edfd97242ad07b2fb2c96d89c2e5e9fb6bf6589ae9af",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x1b3b68969a19848c5af6ff5b44e40d45e5e281535d3a81efcd5022744eacad14",
       "gasUsed": "300000"
     },
     {
       "id": "crossDeployment",
       "n": "8",
       "title": "Replay a victim-signed order on a second deployment",
-      "action": "fill on settlement2 0x3bc918ab39502a08aad8f552de95f70cf9986311 (<victim order signed for settlement #1>, <its real signature>, sellAmount)",
+      "action": "fill on settlement2 0xf0e8e9d4f52252aff9445b02cdbfacdb44003c0d (<victim order signed for settlement #1>, <its real signature>, sellAmount)",
       "expected": "BadPqcSignature()",
       "why": "The signed ORDER message binds chain id 9800, the settlement address (address(this)) and qorechain-diana. On another deployment the message differs, so the real signature fails.",
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "BadPqcSignature()",
-      "txHash": "0x7ca356c81eb1ec342f029806a68f4d54331f4fc0c4842e387adccf6038369c4e",
+      "txHash": "0x0d6957990f64ccccd510cffaf6988b5e3a64943addbc4b14150adbb74b5b1180",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x7ca356c81eb1ec342f029806a68f4d54331f4fc0c4842e387adccf6038369c4e",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x0d6957990f64ccccd510cffaf6988b5e3a64943addbc4b14150adbb74b5b1180",
       "gasUsed": "300000"
     },
     {
@@ -245,70 +245,70 @@
       "from": "0x4395c91c4978491b9f98825af2ee15c527106328",
       "result": "REFUSED",
       "error": "BadPqcSignature()",
-      "txHash": "0xddbb456ce5f8c05f716ed50560fc1a8201d6bc69e98a40f5a369abf00f5c0ebf",
+      "txHash": "0x80623dbdadeb5972ded50c115a36b1d02514fdef2df2524faee05f8a48a23f56",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xddbb456ce5f8c05f716ed50560fc1a8201d6bc69e98a40f5a369abf00f5c0ebf",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x80623dbdadeb5972ded50c115a36b1d02514fdef2df2524faee05f8a48a23f56",
       "gasUsed": "300000"
     },
     {
       "id": "solverExclusivity",
       "n": "9b",
       "title": "Stolen solver key fills inside another solver's exclusivity window",
-      "action": "solver2 fill(<victim order with exclusiveFiller = solver1, exclusivityEnd 1795912006>, <real sig>, sellAmount)",
+      "action": "solver2 fill(<victim order with exclusiveFiller = solver1, exclusivityEnd 1795912353>, <real sig>, sellAmount)",
       "expected": "NotExclusiveFiller()",
       "why": "Until exclusivityEnd only the named filler may fill. The check runs before the verify, so the attempt is cheap to refuse.",
       "from": "0x4395c91c4978491b9f98825af2ee15c527106328",
       "result": "REFUSED",
       "error": "NotExclusiveFiller()",
-      "txHash": "0x94ac92cfb5a687f613dcc10c63e7be7fb52bc53876bb00adb6f938807781aa39",
+      "txHash": "0xed1e1c1b5015ee70d14138205ef9bd5f706b32a87ddd9dd411689568521a5e5b",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x94ac92cfb5a687f613dcc10c63e7be7fb52bc53876bb00adb6f938807781aa39",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xed1e1c1b5015ee70d14138205ef9bd5f706b32a87ddd9dd411689568521a5e5b",
       "gasUsed": "200000"
     },
     {
       "id": "directTransferFrom",
       "n": "10",
       "title": "Pull settlement-held tokens directly from the ERC-20",
-      "action": "qETH.transferFrom(settlement, attacker, 6500000000000000000) from the victim's address",
+      "action": "qETH.transferFrom(settlement, attacker, 4500000000000000000) from the victim's address",
       "expected": "InsufficientAllowance()",
       "why": "The settlement never approves anyone. Tokens leave it only through fill or withdraw, both ML-DSA-gated. (qETH.transfer can only move the caller's OWN EOA tokens: funds outside Ebb are exposed to a stolen key, and we say so.)",
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
       "result": "REFUSED",
       "error": "InsufficientAllowance()",
-      "txHash": "0x44601736e49b8140f22a96e5639f9afcd9d0582612a7c35c4ca783d9cdbdbd35",
+      "txHash": "0xe59d43c8dd4547eff0ccff6c92be81320f98ad8525933e237bde85aa2b0c1817",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x44601736e49b8140f22a96e5639f9afcd9d0582612a7c35c4ca783d9cdbdbd35",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xe59d43c8dd4547eff0ccff6c92be81320f98ad8525933e237bde85aa2b0c1817",
       "gasUsed": "100000"
     },
     {
       "id": "creditUnregisteredDeposit",
       "n": "11a",
       "title": "Credit an internal balance to an unregistered address (deposit)",
-      "action": "deposit(qUSD, 1 qUSD, 0x9347266ebeef6555f43f6578bccd67979d6e4061 (fresh, no PQC key)) from the victim's EOA",
+      "action": "deposit(qUSD, 1 qUSD, 0xcc15b74fa77a2d74166348c496f671521bae5a50 (fresh, no PQC key)) from the victim's EOA",
       "expected": "PqcKeyNotProven(<fresh>) after the IR-1 fix (M-1); succeeds on the pre-fix contract",
       "why": "Crediting an account with no proven ML-DSA key would strand the funds (no key can ever authorise their withdrawal) or let them later be claimed by whoever registers first. After M-1 the contract refuses it. This uses the victim's OWN EOA tokens, which a stolen key can always spend.",
       "from": "0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d",
-      "result": "SUCCEEDED",
-      "error": null,
-      "txHash": "0x62b60924e955ff3d88d022b11088056878758df77acf3b53f4cfd1a8c182b60e",
+      "result": "REFUSED",
+      "error": "PqcKeyNotProven(0xcc15B74FA77A2d74166348c496F671521BAE5A50)",
+      "txHash": "0x11ce7e2f59b61afbec7a1daf5e2bd630f7ea7cf6b15c21b7dd80109525768b99",
       "mode": "tx",
-      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x62b60924e955ff3d88d022b11088056878758df77acf3b53f4cfd1a8c182b60e",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0x11ce7e2f59b61afbec7a1daf5e2bd630f7ea7cf6b15c21b7dd80109525768b99",
       "gasUsed": "100000"
     },
     {
       "id": "creditUnregisteredRecipient",
       "n": "11b",
       "title": "Fill an order whose recipient is an unregistered address",
-      "action": "solver1 fill(<victim-signed order, recipient = 0x9347266ebeef6555f43f6578bccd67979d6e4061 (no PQC key)>, <real sig>, sellAmount)",
+      "action": "solver1 fill(<victim-signed order, recipient = 0xcc15b74fa77a2d74166348c496f671521bae5a50 (no PQC key)>, <real sig>, sellAmount)",
       "expected": "PqcKeyNotProven(<recipient>) after the IR-1 fix (M-1); succeeds on the pre-fix contract",
       "why": "A non-maker recipient must hold a proven PQC key, or the proceeds would sit in an internal balance nobody can withdraw. If this would succeed it is only simulated (eth_call), so the drill never moves the victim's funds.",
       "from": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1",
-      "result": "SUCCEEDED",
-      "error": null,
-      "txHash": null,
-      "mode": "eth_call",
-      "explorer": null,
-      "gasUsed": null
+      "result": "REFUSED",
+      "error": "PqcKeyNotProven(0xcc15B74FA77A2d74166348c496F671521BAE5A50)",
+      "txHash": "0xc0a82d38b7d546d05af1c5bb565414add104f4e5529da3d0729f13b641d0fcf9",
+      "mode": "tx",
+      "explorer": "https://dashboard.qorechain.io/explorer/tx/0xc0a82d38b7d546d05af1c5bb565414add104f4e5529da3d0729f13b641d0fcf9",
+      "gasUsed": "300000"
     }
   ],
   "victimStateUnchanged": true,
@@ -340,15 +340,15 @@
       false
     ],
     "settlementHolds": {
-      "qETH": "6500000000000000000",
-      "qUSD": "10626444445"
+      "qETH": "4500000000000000000",
+      "qUSD": "8271791667"
     },
     "unregisteredCredit": "0"
   },
   "victimAfter": {
     "internal": {
       "eoa": {
-        "qUSD": "17999000000",
+        "qUSD": "18000000000",
         "qETH": "7000000000000000000"
       },
       "internal": {
@@ -358,7 +358,7 @@
     },
     "internal2": {
       "eoa": {
-        "qUSD": "17999000000",
+        "qUSD": "18000000000",
         "qETH": "7000000000000000000"
       },
       "internal": {
@@ -373,20 +373,20 @@
       false
     ],
     "settlementHolds": {
-      "qETH": "6500000000000000000",
-      "qUSD": "10627444445"
+      "qETH": "4500000000000000000",
+      "qUSD": "8271791667"
     },
-    "unregisteredCredit": "1000000"
+    "unregisteredCredit": "0"
   },
   "honestFill": {
-    "txHash": "0x60f2c2091a2d1311b585c881f889caca8aebae4e0fe2a1a90921538bdabf9768",
-    "gasUsed": "323684",
-    "explorer": "https://dashboard.qorechain.io/explorer/tx/0x60f2c2091a2d1311b585c881f889caca8aebae4e0fe2a1a90921538bdabf9768",
-    "orderHash": "0x87b553afd53ac9a3ab5399e356b5d93643e8974cb6038e4ae08d5964087a84f9",
+    "txHash": "0x9d0073fbd8d6a84dc54140d0f2a75d6ec4c54e79d881e3d1297e41c5a538e9ee",
+    "gasUsed": "323917",
+    "explorer": "https://dashboard.qorechain.io/explorer/tx/0x9d0073fbd8d6a84dc54140d0f2a75d6ec4c54e79d881e3d1297e41c5a538e9ee",
+    "orderHash": "0xaa1b52589c5a415520aff91f45cdb092d1631331cd98300e2a379ae9e7a17432",
     "filler": "0xc49d751a5e65b33dafa327c56c3018bc584d06b1"
   },
   "summary": {
-    "refused": 14,
+    "refused": 16,
     "total": 16,
     "tokensMoved": "0"
   }

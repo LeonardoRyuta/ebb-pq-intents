@@ -79,6 +79,7 @@ interface BroadcastTx {
 
 async function main(): Promise<void> {
   const useViem = process.argv.includes("--fallback") || process.argv.includes("viem");
+  capturePrevious();
   const deployerAcc = await loadDeployer();
   const deployer = Actor.fromAccount(deployerAcc);
   const pc = publicClient();
@@ -213,11 +214,41 @@ async function main(): Promise<void> {
     commit: gitCommit(),
     txs,
   };
-  writeJson(DEPLOYMENTS_FILE, { ...out, ammReserves: { reserve0: r0.toString(), reserve1: r1.toString() } });
+  writeJson(DEPLOYMENTS_FILE, {
+    ...out,
+    ammReserves: { reserve0: r0.toString(), reserve1: r1.toString() },
+    previous: previousDeployments(),
+  });
   await sleep(2000);
   const bal1 = await bankBalance(deployerAcc.cosmos);
   log(`\nwrote ${DEPLOYMENTS_FILE}\ndeployer spent ${qor(bal0 - bal1)}; balance ${qor(bal1)}`);
 }
+
+/** Captured before forge overwrites the file: earlier deployments, newest first (addresses kept for history). */
+let PREVIOUS: unknown[] = [];
+function capturePrevious(): void {
+  if (!existsSync(DEPLOYMENTS_FILE)) return;
+  try {
+    const old = JSON.parse(readFileSync(DEPLOYMENTS_FILE, "utf8")) as Partial<DeploymentFile> & { previous?: unknown[] };
+    if (!old.settlement) return;
+    PREVIOUS = [
+      {
+        settlement: old.settlement,
+        settlement2: old.settlement2,
+        qUSD: old.qUSD,
+        qETH: old.qETH,
+        amm: old.amm,
+        deployedAt: old.deployedAt,
+        commit: old.commit,
+        note: process.env.EBB_PREVIOUS_NOTE ?? "superseded by a redeploy",
+      },
+      ...(old.previous ?? []),
+    ];
+  } catch {
+    // unreadable: nothing to keep
+  }
+}
+const previousDeployments = (): unknown[] => PREVIOUS;
 
 /** Run forge script with explicit fees; returns false (nothing sent) if forge fails before broadcasting. */
 function runForge(privateKey: Hex, _txs: DeploymentFile["txs"]): boolean {
