@@ -61,7 +61,10 @@ library SafeTransfer {
             let ptr := mload(0x40)
             mstore(ptr, shl(224, 0x70a08231)) // balanceOf(address)
             mstore(add(ptr, 0x04), and(account, 0xffffffffffffffffffffffffffffffffffffffff))
-            ok := and(staticcall(gas(), token, ptr, 0x24, 0, 0x20), gt(returndatasize(), 0x1f))
+            // Two statements on purpose: Yul evaluates arguments right to left, so returndatasize() must be
+            // read only after the call has returned.
+            ok := staticcall(gas(), token, ptr, 0x24, 0, 0x20)
+            ok := and(ok, gt(returndatasize(), 0x1f))
             bal := mload(0)
         }
         if (!ok) revert TransferFailed();

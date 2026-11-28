@@ -22,6 +22,8 @@ fail_on_revert = false
 # Real ML-DSA-87 verification through a Node verifier (vm.ffi). Run: FOUNDRY_PROFILE=ffi forge test
 [profile.ffi]
 ffi = true
+# Also lets script/GenFixtures.s.sol rewrite test/fixtures/mldsa87.json.
+fs_permissions = [{ access = "read-write", path = "./test/fixtures" }, { access = "read-write", path = "../deployments" }]
 
 [profile.ci.fuzz]
 runs = 1024
