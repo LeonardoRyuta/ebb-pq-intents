@@ -14,7 +14,12 @@ import {TransientReentrancyGuard} from "./lib/TransientReentrancyGuard.sol";
 ///         ML-DSA-87. Solvers fill orders inside the signed price curve. A maker's ECDSA key alone can move
 ///         nothing out of the contract.
 /// @dev No owner, no admin, no upgradability, no ETH handling. Every state-changing entrypoint shares one
-///      transient-storage reentrancy lock and follows checks-effects-interactions.
+///      transient-storage reentrancy lock. Fills, cancels, epoch bumps and withdrawals follow
+///      checks-effects-interactions; `deposit` necessarily credits AFTER its token pull (the credited amount is the
+///      measured balance delta), which is safe because the global lock blocks every re-entry (IR1 I-5).
+///      Every address that receives an internal credit (a deposit's `onBehalfOf`, a fill's recipient) must hold a
+///      registered, possession-proven ML-DSA-87 key at credit time, so that nobody can later claim the credit by
+///      registering a first key for an empty account (IR1 M-1).
 contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
     /// @dev Per-order state, two slots: {filledSell} and {approvedKeyHash}. Cancellation is kept per maker in
     ///      `isCancelled`, so that one maker's CANCEL can never touch another maker's order.
@@ -78,8 +83,11 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
 
     /// @inheritdoc IEbbSettlement
     function deposit(address token, uint256 amount, address onBehalfOf) external override nonReentrant {
-        if (onBehalfOf == address(0)) revert ZeroAddress();
+        if (onBehalfOf == address(0) || onBehalfOf == address(this)) revert ZeroAddress();
         if (amount == 0) revert ZeroAmount();
+        // The owner must be able to withdraw: it needs a proven PQC key now (IR1 M-1). This also makes deposit fail
+        // closed with PqcUnavailable where the precompiles are inactive (IR1 L-1).
+        PqcLib.provenKey(onBehalfOf);
         uint256 received = _pull(token, msg.sender, amount);
         if (received == 0) revert ZeroAmount();
         balanceOf[onBehalfOf][token] += received;
@@ -121,7 +129,9 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
     }
 
     /// @dev Steps 2-3. Reads the maker's proven key; if the order is not yet approved under THIS key, verifies
-    ///      `sig` and caches `keccak256(pubkey)`. Key rotation changes the hash and so voids every cached approval.
+    ///      `sig` and caches `keccak256(pubkey)`. Rotation changes the hash and so suspends every cached
+    ///      approval while the new key is registered; rotating BACK to the old key revives them (IR1 L-2), so the
+    ///      durable cancel-all is `bumpEpoch`.
     function _approve(address maker, bytes32 orderHash, OrderState storage st, bytes calldata sig) private {
         bytes memory pubkey = PqcLib.provenKey(maker);
         bytes32 keyHash = keccak256(pubkey);
@@ -139,6 +149,9 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
         private
     {
         address maker = order.maker;
+        address recipient = order.recipient == address(0) ? maker : order.recipient;
+        // A third-party recipient must already hold a proven PQC key (IR1 M-1); the maker's was just read.
+        if (recipient != maker) PqcLib.provenKey(recipient);
         address sellToken = order.sellToken;
         address buyToken = order.buyToken;
         uint256 owed = OrderLib.buyOwed(order, sellFill, block.timestamp);
@@ -151,7 +164,6 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
         unchecked {
             makerBalances[sellToken] = makerSellBalance - sellFill;
         }
-        address recipient = order.recipient == address(0) ? maker : order.recipient;
         balanceOf[recipient][buyToken] += owed;
         // Emitted before any token call; the only earlier calls are precompile STATICCALLs.
         // forge-lint: disable-next-line(reentrancy-events)
@@ -167,6 +179,7 @@ contract EbbSettlement is IEbbSettlement, TransientReentrancyGuard {
         view
     {
         if (!OrderLib.isValid(order)) revert InvalidOrder();
+        if (order.recipient == address(this)) revert ZeroAddress(); // would be locked forever (IR1 L-3)
         if (block.timestamp > order.deadline) revert OrderExpired();
         if (order.epoch != makerEpoch[order.maker]) revert StaleEpoch();
         if (isCancelled[order.maker][orderHash]) revert OrderCancelled();

@@ -3,13 +3,35 @@ pragma solidity 0.8.28;
 
 import {Vm} from "forge-std/Vm.sol";
 
+/// @notice Charges realistic precompile gas so tests prove the PqcLib gas caps are SUFFICIENT, not only bounded.
+/// @dev The real costs (R8): pqcVerify = 25,000 + 8 per input byte (91,425 measured); pqcKeyStatus ~10k.
+///      Running out of gas here reverts, which the settlement surfaces as PqcUnavailable, like the real thing.
+abstract contract GasMeter {
+    uint256 internal constant VERIFY_BASE_GAS = 25_000;
+    uint256 internal constant VERIFY_GAS_PER_BYTE = 8;
+    uint256 internal constant KEY_STATUS_BASE_GAS = 2_500;
+    uint256 internal constant KEY_STATUS_GAS_PER_PUBKEY_BYTE = 3;
+
+    function _burn(uint256 amount) internal view {
+        uint256 left = gasleft();
+        require(left > amount, "mock: out of gas");
+        uint256 target = left - amount;
+        while (gasleft() > target) {}
+    }
+
+    /// @dev Burns the real pqcVerify price for the current calldata.
+    function _chargeVerify() internal view {
+        _burn(VERIFY_BASE_GAS + VERIFY_GAS_PER_BYTE * msg.data.length);
+    }
+}
+
 /// @notice Stand-in for the `pqcKeyStatus` precompile, etched at 0x...0a02.
 /// @dev `vm.etch` copies runtime code only, so all state is written AFTER etching, through the setters below
 ///      (calls to the etched address mutate its own storage).
 ///      The pubkey is kept as the code of a small data contract (written once, read with EXTCODECOPY), so a
-///      lookup costs a few thousand gas like the real precompile (~10k), and fits under PqcLib's gas cap.
+///      lookup is cheap; on top it burns ~2,500 + 3 per pubkey byte (~10k, as measured on testnet).
 ///      A storage-backed 2592-byte key would cost ~170k gas of cold SLOADs per read.
-contract MockPqcKeyStatus {
+contract MockPqcKeyStatus is GasMeter {
     struct KeyRecord {
         bool registered;
         uint8 algorithmId;
@@ -59,6 +81,7 @@ contract MockPqcKeyStatus {
                 extcodecopy(data, add(pubkey, 0x20), 1, size)
             }
         }
+        _burn(KEY_STATUS_BASE_GAS + KEY_STATUS_GAS_PER_PUBKEY_BYTE * pubkey.length);
         return (k.registered, k.algorithmId, pubkey, k.possessionProven);
     }
 
@@ -77,14 +100,15 @@ contract MockPqcKeyStatus {
 
 /// @notice Stand-in for `pqcVerify` (0x...0a01) that performs REAL ML-DSA-87 verification through `vm.ffi`
 ///         (`node ffi/verify.mjs`). Cheatcodes are callable from any contract in the test EVM, including an
-///         etched one reached by STATICCALL; `test/FfiPqcVerify.t.sol` proves it.
-contract FfiPqcVerify {
+///         etched one reached by STATICCALL (`RealSignatures.t.sol` proves it). Charges the real precompile gas.
+contract FfiPqcVerify is GasMeter {
     Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     function pqcVerify(bytes calldata pubkey, bytes calldata signature, bytes calldata message)
         external
         returns (bool)
     {
+        _chargeVerify();
         string[] memory cmd = new string[](5);
         cmd[0] = "node";
         cmd[1] = "ffi/verify.mjs";
@@ -96,8 +120,9 @@ contract FfiPqcVerify {
 }
 
 /// @notice Fast stand-in for `pqcVerify` that returns true only for (pubkey, message, signature) triples that
-///         were registered with `accept`. Used by fuzz/invariant runs and in CI (no ffi).
-contract FixturePqcVerify {
+///         were registered with `accept`. Used by fuzz/invariant runs and in CI (no ffi). Charges the real
+///         precompile gas (25,000 + 8 per input byte).
+contract FixturePqcVerify is GasMeter {
     mapping(bytes32 tripleHash => bool) public accepted;
 
     function accept(bytes calldata pubkey, bytes calldata message, bytes calldata signature) external {
@@ -109,6 +134,7 @@ contract FixturePqcVerify {
         view
         returns (bool)
     {
+        _chargeVerify();
         return accepted[keccak256(abi.encode(pubkey, message, signature))];
     }
 }

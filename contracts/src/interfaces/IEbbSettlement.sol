@@ -20,7 +20,8 @@ interface IEbbSettlement {
         address sellToken;
         /// @dev Token the maker buys (pulled from the filler, credited internally to the recipient).
         address buyToken;
-        /// @dev Credited internally with `buyToken`; `address(0)` means the maker.
+        /// @dev Credited internally with `buyToken`; `address(0)` means the maker. Any other recipient must hold a
+        ///      proven PQC key when the order is filled, and may not be the settlement itself.
         address recipient;
         /// @dev Total amount of `sellToken` on offer; must be > 0.
         uint128 sellAmount;
@@ -88,7 +89,9 @@ interface IEbbSettlement {
 
     /// @notice A PQC precompile call failed or returned malformed data (e.g. the empty `0x` of an inactive one).
     error PqcUnavailable();
-    /// @notice `account` has no registered, possession-proven ML-DSA-87 key of the right size.
+    /// @notice `account` has no registered, possession-proven ML-DSA-87 key of the right size. Raised for the
+    ///         signer of an action, and also for an account about to receive an internal credit (a deposit's
+    ///         `onBehalfOf`, a fill's third-party recipient), which must be able to withdraw later.
     error PqcKeyNotProven(address account);
     /// @notice A signature that must be verified is not exactly 4627 bytes long.
     error BadSignatureLength();
@@ -118,7 +121,8 @@ interface IEbbSettlement {
     error WithdrawExpired();
     /// @notice `newEpoch <= makerEpoch[maker]`.
     error EpochNotIncreasing();
-    /// @notice A required address is zero (or, for a withdrawal target, the settlement itself).
+    /// @notice A required address is zero, or is the settlement itself where that would lock funds (a withdrawal
+    ///         target, a deposit's `onBehalfOf`, an order's recipient).
     error ZeroAddress();
     /// @notice A token call failed, returned false, or the token has no code.
     error TransferFailed();
@@ -135,9 +139,11 @@ interface IEbbSettlement {
 
     /// @notice Pulls `amount` of `token` from `msg.sender` and credits the measured balance increase to
     ///         `onBehalfOf`. Fee-on-transfer tokens are credited only what actually arrived.
+    /// @dev `onBehalfOf` must hold a registered, possession-proven ML-DSA-87 key now (else `PqcKeyNotProven`);
+    ///      where the precompiles are inactive this reverts `PqcUnavailable`, so funds can never get stuck.
     /// @param token The ERC-20 to deposit.
     /// @param amount The amount to `transferFrom` the caller.
-    /// @param onBehalfOf The internal-balance owner to credit.
+    /// @param onBehalfOf The internal-balance owner to credit; not zero, not the settlement.
     function deposit(address token, uint256 amount, address onBehalfOf) external;
 
     /// @notice Fills `sellFill` of `order`. `msg.sender` pays the decayed buy amount in `buyToken` and
@@ -149,6 +155,9 @@ interface IEbbSettlement {
     function fill(Order calldata order, bytes calldata sig, uint128 sellFill) external;
 
     /// @notice Executes several fills atomically: all succeed or the whole call reverts.
+    /// @dev Because it is all-or-nothing, one entry that became unfillable (the maker withdrew, cancelled or
+    ///      bumped the epoch, possibly front-running the batch) reverts the whole batch, and the solver pays the
+    ///      gas. Solvers should simulate against the pending state (`eth_call`) before sending (IR1 I-1).
     /// @param fills The fills, executed in order. Must be non-empty.
     function fillBatch(FillParams[] calldata fills) external;
 

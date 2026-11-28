@@ -310,10 +310,10 @@ contract EbbSettlementTest is EbbBase {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // fill: key rotation invalidates the cache
+    // fill: key rotation suspends cached approvals (while the new key is registered; see IR1 L-2)
     // ---------------------------------------------------------------------------------------------
 
-    function test_fill_keyRotation_invalidatesCache() public {
+    function test_fill_keyRotation_suspendsCachedApproval() public {
         IEbbSettlement.Order memory o = _order();
         bytes memory oldSig = _signOrder(ALICE_KEY, o);
         _fill(solver, o, oldSig, 2e18);
@@ -341,9 +341,10 @@ contract EbbSettlementTest is EbbBase {
         assertEq(_filled(o), 4e18);
     }
 
-    function test_fill_keyRotationBack_reusesOldApproval_onlyIfHashMatches() public {
-        // Rotating A -> B -> A: the order was approved under A, then B, so it is cached under B; going back
-        // to A again requires a re-verification under A.
+    function test_fill_rotateABA_afterReapprovalUnderB_needsFreshVerifyUnderA() public {
+        // A -> B -> A AFTER the order was re-approved under B: the cache holds B's hash, so going back to A needs
+        // a fresh verification under A. (Without a re-approval under B, going back to A revives the A approval;
+        // see test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt.)
         IEbbSettlement.Order memory o = _order();
         _fill(solver, o, _signOrder(ALICE_KEY, o), 1e18);
         keyStatus.rotate(alice, publicKeys[ROTATED_KEY]);
@@ -638,8 +639,9 @@ contract EbbSettlementTest is EbbBase {
     }
 
     function test_cancel_revertsUnregisteredMaker() public {
-        vm.expectRevert(abi.encodeWithSelector(IEbbSettlement.PqcKeyNotProven.selector, carol));
-        settlement.cancel(carol, _hashes(keccak256("a")), new bytes(4627));
+        address nobody = makeAddr("nobody");
+        vm.expectRevert(abi.encodeWithSelector(IEbbSettlement.PqcKeyNotProven.selector, nobody));
+        settlement.cancel(nobody, _hashes(keccak256("a")), new bytes(4627));
     }
 
     // ---------------------------------------------------------------------------------------------
