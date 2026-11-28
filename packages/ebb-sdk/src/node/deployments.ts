@@ -11,6 +11,11 @@ export interface Deployments {
   chainId: number;
   settlement?: Address;
   amm?: Address;
+  /**
+   * Block the contracts were deployed at (`deployBlock`, `deployedBlock`, `startBlock`, or the deploy script's
+   * `block`): where an indexer should start.
+   */
+  deployBlock?: bigint;
   /** Symbol → address, e.g. `{ qUSD: "0x…", qETH: "0x…" }`. */
   tokens: Record<string, Address>;
   /** Where it was read from. */
@@ -63,7 +68,16 @@ export function parseDeployments(json: unknown, chainId: number, path: string): 
   const amm = get("amm", "MiniAMM", "AMM");
   if (settlement) out.settlement = settlement;
   if (amm) out.amm = amm;
+  const deployBlock = blockNumber(j.deployBlock ?? j.deployedBlock ?? j.block ?? j.startBlock);
+  if (deployBlock !== undefined) out.deployBlock = deployBlock;
   return out;
+}
+
+function blockNumber(v: unknown): bigint | undefined {
+  if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) return BigInt(v);
+  if (typeof v === "bigint" && v >= 0n) return v;
+  if (typeof v === "string" && /^(0|[1-9][0-9]*|0x[0-9a-fA-F]+)$/.test(v)) return BigInt(v);
+  return undefined;
 }
 
 /** Load deployments for `chainId`, or `undefined` if the file does not exist. Throws on malformed JSON. */
