@@ -1,0 +1,33 @@
+{
+  "name": "relay",
+  "version": "0.1.0",
+  "description": "Ebb relay: ML-DSA-verified Dutch-auction order book, settlement indexer, SSE feed and LCD proxy",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "biome check src test",
+    "lint:fix": "biome check --write src test",
+    "test": "vitest run",
+    "start": "tsx --disable-warning=ExperimentalWarning src/main.ts",
+    "start:dist": "node --disable-warning=ExperimentalWarning dist/main.js"
+  },
+  "dependencies": {
+    "@ebb/sdk": "workspace:*",
+    "@fastify/cors": "^11.4.3",
+    "fastify": "^5.12.8",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

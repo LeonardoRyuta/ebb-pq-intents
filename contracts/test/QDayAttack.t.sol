@@ -290,9 +290,10 @@ contract QDayAttackTest is EbbBase {
         settlement.fill(o, sig, 1e18);
     }
 
-    function test_keyRotation_isEmergencyCancelAll() public {
-        // Alice suspects her PQC key leaked: rotating it on chain voids every signed-but-unfilled order AND
-        // every cached partial-fill approval, in one native transaction.
+    function test_keyRotation_suspendsOrdersWhileNewKeyIsRegistered() public {
+        // Rotating the PQC key suspends every signed-but-unfilled order AND every cached partial-fill approval
+        // for as long as the old key is not the registered key. It is NOT a durable cancel-all: rotating back
+        // revives them (IR1 L-2). The durable cancel-all is bumpEpoch.
         IEbbSettlement.Order memory cached = _order();
         _fill(solver, cached, _signOrder(ALICE_KEY, cached), 1e18);
         keyStatus.rotate(alice, publicKeys[ROTATED_KEY]);

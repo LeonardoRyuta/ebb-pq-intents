@@ -132,34 +132,49 @@ contract PartialFillFuzzTest is EbbBase {
         return false;
     }
 
+    /// @dev Fuzzed order SHAPE (amounts up to 1e30, prices below and above 1 unit per unit, any duration) and a
+    ///      sequence of fills bounded to the remaining amount, so most sequences are valid multi-fill runs (IR1
+    ///      test-quality 5). One fill in eight deliberately over-asks by one unit and must revert Overfill.
     function testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve(
+        uint128 sellAmount,
+        uint128 startBuy,
+        uint128 endBuy,
+        uint16 duration,
         uint128[6] memory fills,
         uint16[6] memory dts
     ) public {
         IEbbSettlement.Order memory o = _order();
+        o.sellAmount = uint128(bound(sellAmount, 1, 1e30));
+        o.endBuyAmount = uint128(bound(endBuy, 1, 1e30));
+        o.startBuyAmount = uint128(bound(startBuy, o.endBuyAmount, 2e30));
+        o.endTime = uint40(uint256(o.startTime) + bound(duration, 0, 3600));
+        o.deadline = uint40(uint256(o.endTime) + 1 days);
+        _deposit(alice, qEth, o.sellAmount);
+        _fundSolver(solver, 2e30 + 1);
         bytes memory sig = _signOrder(ALICE_KEY, o);
+
         uint256 total;
         uint256 makerUsd;
-        uint256 minOwedSum; // sum of the exact (rational) amounts, scaled by sellAmount
+        uint256 minOwedSum; // sum of decayed(t_i) * fill_i, i.e. the exact amounts scaled by sellAmount
         for (uint256 i; i < fills.length; ++i) {
-            vm.warp(block.timestamp + (dts[i] % 200));
+            vm.warp(block.timestamp + (dts[i] % 900));
             uint256 remaining = o.sellAmount - total;
-            uint128 amt = uint128(bound(fills[i], 1, o.sellAmount));
-            if (block.timestamp > o.deadline) break;
-            uint256 decayedNow = settlement.decayedBuyAmount(o, block.timestamp);
-            if (amt > remaining) {
+            if (remaining == 0) break;
+            if (fills[i] % 8 == 0) {
                 vm.prank(solver);
                 vm.expectRevert(IEbbSettlement.Overfill.selector);
-                settlement.fill(o, i == 0 ? sig : bytes(""), amt);
+                settlement.fill(o, sig, uint128(remaining + 1));
                 continue;
             }
-            _fill(solver, o, i == 0 ? sig : bytes(""), amt);
+            uint128 amt = uint128(bound(fills[i], 1, remaining));
+            uint256 decayedNow = settlement.decayedBuyAmount(o, block.timestamp);
+            _fill(solver, o, sig, amt);
+            sig = ""; // later fills ride the cache
             total += amt;
             minOwedSum += decayedNow * amt;
             uint256 newUsd = settlement.balanceOf(alice, address(qUsd));
             assertGe((newUsd - makerUsd) * o.sellAmount, decayedNow * amt, "each fill pays >= curve");
             makerUsd = newUsd;
-            if (i == 0) sig = "";
         }
         assertEq(_filled(o), total);
         assertLe(total, o.sellAmount);
