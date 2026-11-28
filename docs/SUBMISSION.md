@@ -37,11 +37,11 @@ Orders are Dutch auctions: the amount the maker receives starts generous and dec
 
 QoreChain tech used: pqcVerify (0x…0a01) and pqcKeyStatus (0x…0a02) with strict, gas-capped wrappers that fail closed on mainnet's inactive precompiles; scoped EVM windows (solver: settlement, AMM, tokens; relay: settlement only), opened by hybrid-signed MsgOpenEVMWindow with a pause → drain → reopen → resync renewal loop; QoreX signArbitrary for wallet-native ML-DSA signing; QoreX RainbowKit.
 
-Proof: 239 Foundry tests (unit, fuzz, invariant, a Q-Day attacker suite), all passing both with fixtures and with real ML-DSA-87 signing and verification through vm.ffi; cross-language vectors that pin the TypeScript SDK to the Solidity bytes; an Attack console that runs nine attacks with a stolen ECDSA key against the settlement, all refused; an independent internal security review (no Critical/High; the Medium and Lows fixed with tests); and a two-stage QCAI audit mapped in docs/AUDIT.md.
+Proof: 239 Foundry tests (unit, fuzz, invariant, a Q-Day attacker suite), all passing both with fixtures and with real ML-DSA-87 signing and verification through vm.ffi; cross-language vectors that pin the TypeScript SDK to the Solidity bytes; a live Q-Day drill on testnet in which an attacker holding a maker's stolen ECDSA key (with the maker's window open) tried 16 attacks and every one was refused, with 0 tokens moved, each refusal a real transaction; an independent internal security review (no Critical/High; the Medium and Lows fixed with tests); and a two-stage QCAI audit mapped in docs/AUDIT.md.
 
 Stack: Solidity 0.8.28 + Foundry, TypeScript SDK/CLI (viem, @qorechain/sdk, @noble/post-quantum), a Fastify relay, a solver bot, and a React/wagmi/RainbowKit web app. MIT.
 ```
-TODO: re-check this text against the final README numbers (test count, attack count, audit outcome) before pasting.
+Re-check this text against the final README (test count and QCAI outcome) before pasting.
 
 ### Repository URL
 ```
@@ -63,17 +63,21 @@ TODO(Leo): the demo is local-only by decision (see README "Quickstart → Local 
 
 ### Testnet addresses (`qor1…`, "Testnet addresses" section, then press **Check again**)
 ```
-TODO  EbbSettlement           qor1…   (0x…)
-TODO  qUSD (demo token)       qor1…   (0x…)
-TODO  qETH (demo token)       qor1…   (0x…)
-TODO  MiniAMM (demo)          qor1…   (0x…)
-TODO  Deployer                qor1…
-TODO  Maker (demo)            qor1…
-TODO  Solver 1                qor1…
-TODO  Solver 2                qor1…
-TODO  Relay submitter         qor1…
+qor1psk708ug9w43rww0s0m6x8cz0g57vk246f2qwk   EbbSettlement   (0x0c2de79f882bab11b9cf83f7a31f027a29e65955)
+qor17r5wn484yff2l72ytvpvm0avmdzqq0qd0mm3zq   EbbSettlement #2 (replay target for the drill)   (0xf0e8e9d4f52252aff9445b02cdbfacdb44003c0d)
+qor1ngzchz9ll5j0lqd7z9hyr36pjvmyqp5d88uere   qUSD (EbbTestToken, 6 dec, demo)   (0x9a058b88bffd24ff81be116e41c741933640068d)
+qor1kl7rnfuxegmp5eug3keslqwqgwly7q7lymj5qa   qETH (EbbTestToken, 18 dec, demo)   (0xb7fc39a786ca361a67888db30f81c043be4f03df)
+qor1lm8p67l6sgxjqgtz2zjl4rlmgq8hpu4m94rjgl   MiniAMM (demo, seeded 3,200,000 qUSD / 1,000 qETH)   (0xfece1d7bfa820d20216250a5fa8ffb400f70f2bb)
+qor15ljza5ra4ff0e90px6kuz9xurj6z7up0f5m0k5   Deployer (R8 spike account)   (0xa7e42ed07daa52fc95e136adc114dc1cb42f702f)
+qor18a7z6pssqxhl5cw77pqcf0a85rpps6nr2yrn7y   Maker 1   (0x3f7c2d061001affa61def04184bfa7a0c2186a63)
+qor1jqytpamxul62fndwwwwwlq2g3cnn0q3uzwggfp   Maker 2   (0x9008b0f766e7f4a4cdae739cef81488e2737823c)
+qor1j5pn54nkksx222jmjkks0ulutjzvufpd0wmt47   Victim (attack drill)   (0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d)
+qor1cjwh2xj7vkenmtarylzkcvqch3vy6p43e97pqx   Solver 1   (0xc49d751a5e65b33dafa327c56c3018bc584d06b1)
+qor1gw2uj8zf0py3h8ucsfd09ms4c5n3qcegsdryct   Solver 2   (0x4395c91c4978491b9f98825af2ee15c527106328)
+qor1t4a449pc535q8pmspn4yp7f27nt0qe79c9wj4q   Relay submitter   (0x5d7b5a9438a4680387700cea40f92af4d6f067c5)
+qor1qkpwday66ulrh6fz5g0t3cr79u9derxnj0cykx   Attacker's own account (drill)   (0x0582e6f49ad73e3be922a21eb8e07e2f0adc8cd3)
 ```
-Source: `deployments/9800.json` plus the account list. Only txs from listed addresses count, so list **every account that sent a tx** (deployer, maker, solvers, relay).
+Source: `deployments/9800.json` and `deployments/accounts.json`. Only txs from listed addresses count, so this lists **every account that sent a tx**: deployer, makers, victim, solvers, relay and the drill's attacker. Add the contracts if the form accepts them.
 
 ### Kits / network features (Declared)
 - Kits: `@qorechain/sdk`, `@qorechain/qorex-rainbowkit`. TODO(Leo): pick from the form's list.
@@ -99,10 +103,11 @@ MIT (`LICENSE` at the repo root).
 - [ ] No `TODO` left in README.md, docs/AUDIT.md or docs/SUBMISSION.md (`grep -rn TODO README.md docs/*.md AI_USAGE.md`).
 
 **Chain**
-- [ ] `deployments/9800.json` is committed, and the README deployments table is filled in with qor1 + 0x addresses and explorer links.
-- [ ] The E2E tx hashes (deposit, first fill, cache-hit fill, cancel, withdraw, window open) are linked in the README.
-- [ ] The attack script's refused txs are recorded, with hashes. The Attack console in relay mode shows them.
-- [ ] The testnet gas table rows are filled in from real receipts.
+- [x] `deployments/9800.json` is committed, and the README deployments table is filled in with qor1 + 0x addresses and explorer links.
+- [x] The E2E tx hashes are linked in the README.
+- [x] The attack script's refused txs are recorded, with hashes (16/16).
+- [x] The testnet gas table is filled in from real receipts.
+- [ ] Re-run `pnpm --filter ebb-scripts e2e` and `attack` after any redeploy, and refresh the README tables.
 - [ ] All tx-sending addresses are listed on the project page, and "Check again" shows the network features as Verified.
 
 **Audit**

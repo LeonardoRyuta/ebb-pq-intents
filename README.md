@@ -16,7 +16,8 @@ Built for **Build Before Q-Day: The QoreChain Developer Fest**, *Post-Quantum dA
 - **Ebb.** Makers deposit into `EbbSettlement` and sign Dutch-auction orders with ML-DSA-87. The contract checks every signature with the `pqcVerify` precompile, against the key that `pqcKeyStatus` reports *at call time*.
 - **Every exit is post-quantum.** Tokens leave the contract only through a fill inside the signed price curve, or through an ML-DSA-signed withdrawal. Cancels and epoch bumps are ML-DSA-signed too. `msg.sender` is never an authority.
 - **Makers never open a window to trade.** Solvers pay the gas from their own **contract-scoped EVM windows**. The relay submits signed cancels and withdrawals from its own window, which is scoped to the settlement contract alone.
-- **Proof.** 239 Foundry tests, 0 failing, in both modes: the default fixture mode, and an ffi mode that signs and verifies **real ML-DSA-87** through `vm.ffi` (merge `5c54789`). They include a Q-Day attacker suite and invariants. Cross-language vectors pin the TypeScript SDK to the Solidity bytes. The project went through an independent internal security review and a two-stage QCAI audit ([AUDIT.md](docs/AUDIT.md)).
+- **Proof on testnet.** The live Q-Day drill: **16/16 attacks refused, 0 tokens moved**, each refusal a real tx ([table](#the-q-day-drill-on-testnet-deploymentsattack-latestjson-1616-refused-0-tokens-moved)). A full end-to-end run covers deposit → Dutch fill → cache-hit partial fill → relayed cancel, withdraw and epoch bump.
+- **Proof in tests.** 239 Foundry tests, 0 failing, in both modes: the default fixture mode, and an ffi mode that signs and verifies **real ML-DSA-87** through `vm.ffi` (merge `5c54789`). They include a Q-Day attacker suite and invariants. Cross-language vectors pin the TypeScript SDK to the Solidity bytes. The project went through an independent internal security review and a two-stage QCAI audit ([AUDIT.md](docs/AUDIT.md)).
 
 | | |
 |---|---|
@@ -146,7 +147,7 @@ WITHDRAW  Ebb withdraw v1\nchain:…\nsettlement:…\nmaker:…\ntoken:…\namou
 
 | Account | Needs EVM txs for | `allowed_targets` | Default size | Why |
 |---|---|---|---|---|
-| **Maker** | Only to *add* funds: mint (demo), approve, deposit | Set by QoreX's per-tx approval flow | QoreX-managed | Trading, cancelling and withdrawing are signatures; someone else submits them |
+| **Maker** | Only to *add* funds: mint (demo), approve, deposit | In the web app, set by QoreX's per-tx approval flow. In the E2E script, `[settlement, qETH]` (the `approve` goes to the token) | QoreX-managed / small | Trading, cancelling and withdrawing are signatures; someone else submits them |
 | **Solver** | `fill` / `fillBatch`, AMM rebalancing swaps, token approvals | `[settlement, MiniAMM, qUSD, qETH]` | 3,600 blocks (~87 min), 200 txs, `max_value` 45 QOR | The only contracts it ever calls. A stolen solver key with a live window can fill only at signed prices, and can't open a new window without ML-DSA |
 | **Relay** | Relayed `cancel` / `bumpEpoch` / `withdraw` | `[settlement]` | 3,600 blocks, 100 txs, `max_value` 22.5 QOR | The settlement accepts nothing from the relay without a maker's ML-DSA signature |
 | **Deployer** | Contract creation | none (a scoped window refuses creation) | small, short-lived | Deploy only |
@@ -216,62 +217,133 @@ VITE_EBB_MOCK=0 pnpm --filter web dev                       # connect QoreX (≥
 
 Set `EBB_SOLVER_TOKEN` (≥ 16 chars, the same value for relay and solver) to stream the solver's log into the UI.
 
-### 4. Testnet E2E and attack scripts
+### 4. Testnet E2E and the Q-Day drill
 
-> TODO(W5): fill in once `scripts/e2e.ts` and `scripts/attack.ts` land.
-> The plan ([PLAN §4](docs/PLAN.md)) has two scripts. The E2E script runs deploy → mint → deposit → sign → solver fill → partial fill → cancel → withdraw. The attack script uses the maker's ECDSA key with an open window. Both write every tx hash to the deployments file.
+The `scripts/` workspace package (`ebb-scripts`) drives the whole testnet run. The full write-up is in [docs/E2E.md](docs/E2E.md). Keys stay in `~/.config/ebb/*.env`; only public data goes to `deployments/`.
 
 ```bash
-# TODO(W5): exact commands
+pnpm --filter ebb-scripts accounts   # idempotent: import deployer, generate actors, fund, register PQC keys, verify pqcKeyStatus
+pnpm --filter ebb-scripts deploy     # unscoped deployer window → forge script --broadcast --slow → settlement #2 → close window
+pnpm --filter ebb-scripts e2e        # the honest flow → deployments/e2e-<ts>.json and e2e-latest.json
+pnpm --filter ebb-scripts attack     # the Q-Day drill → deployments/attack-<ts>.json and attack-latest.json
+pnpm --filter ebb-scripts status     # balances and windows of every actor
 ```
+
+(Don't run `pnpm setup`; that is pnpm's own command.)
 
 ---
 
 ## Testnet deployments
 
-`qorechain-diana`, EVM chain id 9800. The source of truth is [`deployments/9800.json`](deployments/), which `contracts/script/Deploy.s.sol` writes. No EVM explorer verifies contracts (R7), so see the reproducibility check below.
+`qorechain-diana`, EVM chain id 9800. Deployed on 2026-11-28 from commit `4997f8c` (the IR-1-fixed contracts) with `forge script script/Deploy.s.sol --broadcast --slow`. The source of truth is [`deployments/9800.json`](deployments/9800.json), with actors in [`deployments/accounts.json`](deployments/accounts.json). The pre-IR-1 deployment is kept under `previous` in `9800.json`.
 
-| Contract / account | `0x` address | `qor1` address | Explorer |
+| Contract | `0x` address | `qor1` address | Deploy tx |
 |---|---|---|---|
-| `EbbSettlement` | TODO | TODO | TODO |
-| qUSD (`EbbTestToken`, 6 dec, demo) | TODO | TODO | TODO |
-| qETH (`EbbTestToken`, 18 dec, demo) | TODO | TODO | TODO |
-| `MiniAMM` (demo) | TODO | TODO | TODO |
-| Deployer | TODO | TODO | TODO |
-| Maker (demo) | TODO | TODO | TODO |
-| Solver 1 | TODO | TODO | TODO |
-| Solver 2 | TODO | TODO | TODO |
-| Relay submitter | TODO | TODO | TODO |
+| `EbbSettlement` | `0x0c2de79f882bab11b9cf83f7a31f027a29e65955` | `qor1psk708ug9w43rww0s0m6x8cz0g57vk246f2qwk` | [`0x04394f7f…9e03`](https://dashboard.qorechain.io/explorer/tx/0x04394f7f66c3f1e4f91dfaef1395c849a5e94b4ecafc73886d5157039bd19e03) |
+| `EbbSettlement` #2 (replay target for the drill) | `0xf0e8e9d4f52252aff9445b02cdbfacdb44003c0d` | `qor17r5wn484yff2l72ytvpvm0avmdzqq0qd0mm3zq` | [`0x579edaa9…70a4`](https://dashboard.qorechain.io/explorer/tx/0x579edaa935e9b20034b7b104f9d33e3efc63d8976eab38abcd7431769b4770a4) |
+| qUSD (`EbbTestToken`, 6 dec, demo) | `0x9a058b88bffd24ff81be116e41c741933640068d` | `qor1ngzchz9ll5j0lqd7z9hyr36pjvmyqp5d88uere` | [`0xc0f57353…053a`](https://dashboard.qorechain.io/explorer/tx/0xc0f57353a45b42c3a3932af89ec87a34f57ee4835832edf4a036b7d10a80053a) |
+| qETH (`EbbTestToken`, 18 dec, demo) | `0xb7fc39a786ca361a67888db30f81c043be4f03df` | `qor1kl7rnfuxegmp5eug3keslqwqgwly7q7lymj5qa` | [`0x0b46793e…303c`](https://dashboard.qorechain.io/explorer/tx/0x0b46793e5c3a19eaeee56b91f9bebb972720c3f1e727ac20dbb1f43ef1e8303c) |
+| `MiniAMM` (demo, seeded 3,200,000 qUSD / 1,000 qETH) | `0xfece1d7bfa820d20216250a5fa8ffb400f70f2bb` | `qor1lm8p67l6sgxjqgtz2zjl4rlmgq8hpu4m94rjgl` | [`0x0210aa25…630a`](https://dashboard.qorechain.io/explorer/tx/0x0210aa2547f91d1e1262fe804074229522264e05b7e0d14108cc3be759b5630a) |
 
-Explorer links: EVM txs are at `https://dashboard.qorechain.io/explorer/tx/0x<hash>` (switch the header to **Testnet**). That page shows "Authorised by a PQC window" and links to the ML-DSA-signed window tx. Addresses are at `https://explore.qore.network/address/<qor1|0x>` (Testnet toggle).
+Deployer window: open [`C24BA30B5D…7788`](https://dashboard.qorechain.io/explorer/tx/C24BA30B5D30CCC6EE193AFD152665B6261F127D140B144E0446ED37820D7788) (native, hybrid-signed, unscoped because scoped windows refuse contract creation) → close [`8F49BD802C…AECF`](https://dashboard.qorechain.io/explorer/tx/8F49BD802C91CC655E9996483D68753CCE8C64B00EA8D62593B80E7CBB49AECF).
 
-Example transactions: first fill TODO · cache-hit fill TODO · cancel TODO · withdraw TODO · solver window open (native, hybrid) TODO.
+| Actor | `0x` address | `qor1` address | PQC key registration tx |
+|---|---|---|---|
+| Deployer (R8 spike account) | `0xa7e42ed07daa52fc95e136adc114dc1cb42f702f` | [`qor15ljza5ra4ff0e90px6kuz9xurj6z7up0f5m0k5`](https://explore.qore.network/address/qor15ljza5ra4ff0e90px6kuz9xurj6z7up0f5m0k5) | registered before (R8) |
+| Maker 1 | `0x3f7c2d061001affa61def04184bfa7a0c2186a63` | [`qor18a7z6pssqxhl5cw77pqcf0a85rpps6nr2yrn7y`](https://explore.qore.network/address/qor18a7z6pssqxhl5cw77pqcf0a85rpps6nr2yrn7y) | [`E3822DCB56…32B5`](https://dashboard.qorechain.io/explorer/tx/E3822DCB562CD10E086D1719CE639BE93F8BAE15031020C5AF0605F695A232B5) |
+| Maker 2 | `0x9008b0f766e7f4a4cdae739cef81488e2737823c` | [`qor1jqytpamxul62fndwwwwwlq2g3cnn0q3uzwggfp`](https://explore.qore.network/address/qor1jqytpamxul62fndwwwwwlq2g3cnn0q3uzwggfp) | [`9EF86B0B4E…96A1`](https://dashboard.qorechain.io/explorer/tx/9EF86B0B4ED177351A8D56377DAD7E8150172FEC44A441AA5633600611EE96A1) |
+| Victim (attack drill) | `0x95033a5676b40ca52a5b95ad07f3fc5c84ce242d` | [`qor1j5pn54nkksx222jmjkks0ulutjzvufpd0wmt47`](https://explore.qore.network/address/qor1j5pn54nkksx222jmjkks0ulutjzvufpd0wmt47) | [`EC2D592AA6…E347`](https://dashboard.qorechain.io/explorer/tx/EC2D592AA65EE7680C3B428563C954615EB5E4CBC180EE0A4B00C0C62606E347) |
+| Solver 1 | `0xc49d751a5e65b33dafa327c56c3018bc584d06b1` | [`qor1cjwh2xj7vkenmtarylzkcvqch3vy6p43e97pqx`](https://explore.qore.network/address/qor1cjwh2xj7vkenmtarylzkcvqch3vy6p43e97pqx) | [`A79754E364…C498`](https://dashboard.qorechain.io/explorer/tx/A79754E3643035A4375454FAA07F648714BE69C6B48B46F98B7FEF547B4AC498) |
+| Solver 2 | `0x4395c91c4978491b9f98825af2ee15c527106328` | [`qor1gw2uj8zf0py3h8ucsfd09ms4c5n3qcegsdryct`](https://explore.qore.network/address/qor1gw2uj8zf0py3h8ucsfd09ms4c5n3qcegsdryct) | [`405F0A6E4A…74D9`](https://dashboard.qorechain.io/explorer/tx/405F0A6E4AC8656040925204D171C5D87DB970187207F89B6964F8A7C25F74D9) |
+| Relay submitter | `0x5d7b5a9438a4680387700cea40f92af4d6f067c5` | [`qor1t4a449pc535q8pmspn4yp7f27nt0qe79c9wj4q`](https://explore.qore.network/address/qor1t4a449pc535q8pmspn4yp7f27nt0qe79c9wj4q) | [`F4BB7EE2EB…B58D`](https://dashboard.qorechain.io/explorer/tx/F4BB7EE2EBAC5024F74CB3C51A6BDB3D82DE9CFF6027F2FFF81FC8FD6F03B58D) |
+| Attacker's own account (drill) | `0x0582e6f49ad73e3be922a21eb8e07e2f0adc8cd3` | [`qor1qkpwday66ulrh6fz5g0t3cr79u9derxnj0cykx`](https://explore.qore.network/address/qor1qkpwday66ulrh6fz5g0t3cr79u9derxnj0cykx) | [`0AFA194E28…2CF0`](https://dashboard.qorechain.io/explorer/tx/0AFA194E28A2E8F14F93B4A70FB4E57428B823F99558937EA1A4F5BEEB712CF0) |
+
+Explorer: EVM txs are at `https://dashboard.qorechain.io/explorer/tx/0x<hash>` and native txs at `…/explorer/tx/<HASH>`. Switch the header to **Testnet**. An EVM tx page shows "Authorised by a PQC window" and links to the ML-DSA-signed window tx. Addresses are at `https://explore.qore.network/address/<qor1|0x>` (Testnet toggle). The `qor1` form is the same 20 bytes as the `0x` form.
+
+### End-to-end run (`deployments/e2e-latest.json`)
+
+maker1 deposits 5 qETH and signs four orders with ML-DSA-87. solver1 fills Dutch order A once the decayed price crossed the AMM quote, about 50 s in, then fills partial order B twice: the second fill is a cache hit with an empty signature. The relay submits maker1's signed cancel, withdraw and epoch bump. solver1's fills of the cancelled and stale-epoch orders are mined and revert.
+
+| Step | Tx | gasUsed |
+|---|---|---|
+| maker1 window open [settlement, qETH] | [`B358E66097…6189`](https://dashboard.qorechain.io/explorer/tx/B358E66097F143BCAA4F64C2CE9649C00B4629DE1C6A4CE94D5C378AC2A76189) | native (hybrid-signed) |
+| maker1 deposit 5 qETH | [`0xbe4ee1a2…860b`](https://dashboard.qorechain.io/explorer/tx/0xbe4ee1a27e5c24ba0a7b1cf5b145e4ae22845df9709aabf0d058833e7f83860b) | 91,371 |
+| solver1 window open [settlement, qUSD, qETH, amm] | [`AA94EC8B4A…8F35`](https://dashboard.qorechain.io/explorer/tx/AA94EC8B4A9E9D9F6E21E46BA5E54AF8B10FF4B8ABBE3917F9F1516A6F878F35) | native (hybrid-signed) |
+| solver1 fill order A (cold verify) | [`0x4897c65f…499e`](https://dashboard.qorechain.io/explorer/tx/0x4897c65fc1c851eaed6dc0496588d1fb4a4bd444e4da5423a056394a0330499e) | 357,478 |
+| solver1 fill B 1 qETH (verify + cache approval) | [`0xae9e1f44…aa4f`](https://dashboard.qorechain.io/explorer/tx/0xae9e1f44b93e1b8f47d84d5f9e815fc44ca1352e5167cc3f50b5cb0c9aa0aa4f) | 322,890 |
+| solver1 fill B 1 qETH (cache hit, empty sig) | [`0x7db643b9…f7e1`](https://dashboard.qorechain.io/explorer/tx/0x7db643b920c0d7eec86c090bc36a5ab358f0ff84aea1205e65a5bc919ea8f7e1) | 103,656 |
+| relay window open [settlement] | [`1FC94992DA…BFAE`](https://dashboard.qorechain.io/explorer/tx/1FC94992DA7FF8A478062EA518A6D91207FCCB50ACC79433375FCCD32355BFAE) | native (hybrid-signed) |
+| relay submits maker1's cancel of C | [`0x73a47ce4…ce39`](https://dashboard.qorechain.io/explorer/tx/0x73a47ce4bc112256ce5a086a17e118fdf1799e5e746c177d86c2861c15e5ce39) | 241,074 |
+| solver1 fill of cancelled order C → refused | [`0xe40a223e…3b93`](https://dashboard.qorechain.io/explorer/tx/0xe40a223e812719736bfb93df09544ad48cb93b93c12a1335ed29575df0263b93) | 200,000 (reverted `OrderCancelled()`; billed at 50% of limit) |
+| relay submits maker1's withdraw | [`0xd10e0ae0…1b20`](https://dashboard.qorechain.io/explorer/tx/0xd10e0ae095af7e3cd9d1efbbec5c5466a33009c20bda35f2764017c966d51b20) | 272,361 |
+| relay submits maker1's epoch bump | [`0x1e76a8c3…c080`](https://dashboard.qorechain.io/explorer/tx/0x1e76a8c3bf73f367b79ae3e7f7f7dd15bf2e969de89a760f6425a95ef03ec080) | 233,482 |
+| solver1 fill of stale-epoch order D → refused | [`0x86d11ae8…b3bf`](https://dashboard.qorechain.io/explorer/tx/0x86d11ae896c43414e239f5daefde83a787a4e25850281f355235174a780db3bf) | 200,000 (reverted `StaleEpoch()`; billed at 50% of limit) |
+
+### The Q-Day drill on testnet (`deployments/attack-latest.json`): **16/16 refused, 0 tokens moved**
+
+The attacker holds **only** the victim's secp256k1 key (plus solver2's for 9a/9b), and the victim has an **unscoped** window open: the worst case. Every refusal below is a real mined transaction, except scenario 0, which the chain refuses before a tx exists.
+
+| # | Attack (victim's stolen ECDSA key, unscoped window live) | Result | Error | Tx |
+|---|---|---|---|---|
+| 0 | Open an EVM window with the stolen ECDSA key | **REFUSED** | code 20 `hybrid PQC signature required` / code 21 `hybrid PQC signature verification failed` | refused at admission, no tx, 0 fee |
+| 1a | Withdraw the victim's internal balance with an ECDSA signature | **REFUSED** | `BadSignatureLength()` | [`0xd8cd8344…5ff1`](https://dashboard.qorechain.io/explorer/tx/0xd8cd83446ad7c3486743a5c1d18ff6e239ada57a402e1605dc466118294b5ff1) |
+| 1b | Withdraw with a garbage ML-DSA-sized signature | **REFUSED** | `BadPqcSignature()` | [`0x0dcf3029…6746`](https://dashboard.qorechain.io/explorer/tx/0x0dcf30293519d567fa321dcf6273931924e00219f5f4f50c953d63c4b9e96746) |
+| 1c | Withdraw with the attacker's own registered ML-DSA key | **REFUSED** | `BadPqcSignature()` | [`0x0a72308f…0cc8`](https://dashboard.qorechain.io/explorer/tx/0x0a72308f5a25bc434f915af102d284fe2008c9039900823e58fbaa182a540cc8) |
+| 2 | Forge an order for the victim with the attacker's ML-DSA key | **REFUSED** | `BadPqcSignature()` | [`0xf4e6b43e…725d`](https://dashboard.qorechain.io/explorer/tx/0xf4e6b43eb4fca51352b659326e494ae1a62557ccbd943d577da2eec8730e725d) |
+| 3 | Replay an order that already filled | **REFUSED** | `Overfill()` | [`0x035978ff…5202`](https://dashboard.qorechain.io/explorer/tx/0x035978ffa3fe982fb5669e595171fa551fb4b72003e8e56786e9f49218f35202) |
+| 4 | Tamper with the price of a signed order | **REFUSED** | `BadPqcSignature()` | [`0x5ee840fd…ac8f`](https://dashboard.qorechain.io/explorer/tx/0x5ee840fd63970d12ac951c514055bb77cfc472bf963a7be095ed0501b92eac8f) |
+| 5 | Redirect the proceeds of a signed order | **REFUSED** | `BadPqcSignature()` | [`0xc2a0216a…d0fe`](https://dashboard.qorechain.io/explorer/tx/0xc2a0216a5f3d7c85c4f574b663f9518b4dffcff5fb0b7e592844c159891ed0fe) |
+| 6 | Cancel the victim's open orders | **REFUSED** | `BadPqcSignature()` | [`0xe35bb504…27b7`](https://dashboard.qorechain.io/explorer/tx/0xe35bb50493ad7977597129fadc0d015992a7fd2b35d5e04c34b7022e6a9e27b7) |
+| 7 | Bump the victim's epoch (wipe the book) | **REFUSED** | `BadPqcSignature()` | [`0x1b3b6896…ad14`](https://dashboard.qorechain.io/explorer/tx/0x1b3b68969a19848c5af6ff5b44e40d45e5e281535d3a81efcd5022744eacad14) |
+| 8 | Replay a victim-signed order on a second deployment | **REFUSED** | `BadPqcSignature()` | [`0x0d695799…1180`](https://dashboard.qorechain.io/explorer/tx/0x0d6957990f64ccccd510cffaf6988b5e3a64943addbc4b14150adbb74b5b1180) |
+| 9a | Stolen solver key fills below the curve | **REFUSED** | `BadPqcSignature()` | [`0x80623dbd…3f56`](https://dashboard.qorechain.io/explorer/tx/0x80623dbdadeb5972ded50c115a36b1d02514fdef2df2524faee05f8a48a23f56) |
+| 9b | Stolen solver key fills inside another solver's exclusivity window | **REFUSED** | `NotExclusiveFiller()` | [`0xed1e1c1b…5e5b`](https://dashboard.qorechain.io/explorer/tx/0xed1e1c1b5015ee70d14138205ef9bd5f706b32a87ddd9dd411689568521a5e5b) |
+| 10 | Pull settlement-held tokens directly from the ERC-20 | **REFUSED** | `InsufficientAllowance()` | [`0xe59d43c8…1817`](https://dashboard.qorechain.io/explorer/tx/0xe59d43c8dd4547eff0ccff6c92be81320f98ad8525933e237bde85aa2b0c1817) |
+| 11a | Credit an internal balance to an unregistered address (deposit) | **REFUSED** | `PqcKeyNotProven(<unregistered>)` | [`0x11ce7e2f…8b99`](https://dashboard.qorechain.io/explorer/tx/0x11ce7e2f59b61afbec7a1daf5e2bd630f7ea7cf6b15c21b7dd80109525768b99) |
+| 11b | Fill an order whose recipient is an unregistered address | **REFUSED** | `PqcKeyNotProven(<unregistered>)` | [`0xc0a82d38…fcf9`](https://dashboard.qorechain.io/explorer/tx/0xc0a82d38b7d546d05af1c5bb565414add104f4e5529da3d0729f13b641d0fcf9) |
+
+Afterwards the honest fill of the victim's exclusive order by solver1 succeeds: [`0x9d0073fb…e9ee`](https://dashboard.qorechain.io/explorer/tx/0x9d0073fbd8d6a84dc54140d0f2a75d6ec4c54e79d881e3d1297e41c5a538e9ee) (323,917 gas). The victim's internal balances, withdraw nonce, epoch and cancel flags are unchanged on both deployments (`victimStateUnchanged: true`).
+
+The `gasUsed` of a reverted tx is the 50% minimum the chain bills (`min_gas_multiplier = 0.5`), not its execution cost. **Before the IR-1 M-1 fix** the same drill scored 14/16 on the previous deployment: scenario 11a succeeded ([`0x62b60924…b60e`](https://dashboard.qorechain.io/explorer/tx/0x62b60924e955ff3d88d022b11088056878758df77acf3b53f4cfd1a8c182b60e)) and 11b succeeded as an `eth_call` ([AUDIT.md](docs/AUDIT.md#m-1-before-and-after-on-testnet)).
 
 **Reproducibility:** build the contracts with the settings in `contracts/foundry.toml` (solc 0.8.28, `evm_version = prague`, optimizer 200 runs) and compare against the chain:
 
 ```bash
 cd contracts && forge build
-cast code <settlement> --rpc-url https://evm-testnet.qore.host   # compare with out/EbbSettlement.sol/EbbSettlement.json deployedBytecode (immutables differ)
+cast code 0x0c2de79f882bab11b9cf83f7a31f027a29e65955 --rpc-url https://evm-testnet.qore.host   # compare with out/EbbSettlement.sol/EbbSettlement.json deployedBytecode (immutables differ)
 ```
 
 ---
 
 ## Gas
 
-| Operation | Gas | Source |
-|---|---|---|
-| `pqcVerify` precompile, real ML-DSA-87 call (2,592 B pk, 4,627 B sig, 183 B msg) | **91,425** | R8, measured on testnet |
-| `pqcVerify` with empty inputs (shows the per-byte pricing) | 29,603 | R8 |
-| Probe tx with pk **and** sig in calldata (7,620 B), first / warm | 348,053 / 249,353 | R8: why Ebb reads the pk on chain instead |
-| `pqcKeyStatus` (whole-tx `eth_call` estimate through a probe) | 30,146 | R8 |
-| `ecrecover` inside a contract (for comparison) | 3,349 | R8 |
-| `MsgOpenEVMWindow` (native, hybrid-signed) | ~186–189k gas ≈ 19–25k uqor at the minimum gas price | R8 |
-| `EbbSettlement.fill`, first fill of an order (verify + approve) | 261,623 exec* | `contracts/test/Gas.t.sol` |
-| `EbbSettlement.fill`, cache hit (empty `sig`) | 136,570 exec* | `contracts/test/Gas.t.sol` |
-| `EbbSettlement.withdraw` | 174,005 exec* | `contracts/test/Gas.t.sol` |
-| Testnet receipts: first fill / cache-hit fill / `fillBatch` / cancel / withdraw / deposit | TODO(E2E) | `deployments/9800.json` |
+Measured on testnet (real receipts, IR-1 deployment, `deployments/e2e-latest.json` and [docs/E2E.md](docs/E2E.md)):
 
-\* Contract execution gas, measured in one test transaction (cold slots included). The `pqcKeyStatus` stand-in charges its real ~10k, and the `pqcVerify` stand-in is near-free. On chain, add `pqcVerify` (91,425 when a signature is checked), the 21k intrinsic cost and calldata. Add ~10k more for a fill to a third-party recipient, whose key is read too. The EIP-7623 floor prices a 4.6 KB signature at roughly 185k gas, which is why the verify-once cache matters for partial fills.
+| Tx | gasUsed |
+|---|---|
+| `fill`, first fill of an order: `pqcKeyStatus` + `pqcVerify` + cache write, first-touch balances | **357,478** |
+| `fill`, first fill of an order, warm balance slots | 322,890 |
+| `fill`, **cache hit** (`sig = 0x`, partial order) | **103,656**, about 71% less than the cold fill |
+| `withdraw` (ML-DSA, relayed) | 272,361 |
+| `cancel`, one order (ML-DSA, relayed) | 241,074 |
+| `bumpEpoch` (ML-DSA, relayed) | 233,482 |
+| `deposit` / ERC-20 `approve` | 91,371 / 46,463 |
+| `EbbSettlement` creation | 2,420,343 |
+| `MsgOpenEVMWindow` (native, hybrid-signed) | ~186–189k gas ≈ 19–25k uqor at the minimum gas price (R8) |
+
+Precompile and reference numbers from the R8 spike:
+
+| Operation | Gas |
+|---|---|
+| `pqcVerify`, real ML-DSA-87 call (2,592 B pk, 4,627 B sig, 183 B msg) | **91,425** |
+| `pqcVerify` with empty inputs (shows the per-byte pricing) | 29,603 |
+| Probe tx with pk **and** sig in calldata (7,620 B), first / warm | 348,053 / 249,353, which is why Ebb reads the pk on chain instead |
+| `pqcKeyStatus` (whole-tx `eth_call` estimate through a probe) | 30,146 |
+| `ecrecover` inside a contract (for comparison) | 3,349 |
+
+Contract execution gas in Foundry (`contracts/test/Gas.t.sol`, with the `pqcKeyStatus` stand-in charging its real ~10k and a near-free `pqcVerify` stand-in): first fill 261,623, cache hit 136,570, withdraw 174,005. These run in a single test transaction, so they aren't comparable one-to-one with receipts.
+
+**Fee quirk:** QoreChain bills every tx at least 50% of its gas limit (`min_gas_multiplier = 0.5`), and a window charges `gasLimit × maxFeePerGas` against its budget. Tight, estimated gas limits matter, even for txs that revert.
 
 ---
 

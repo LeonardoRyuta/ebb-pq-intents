@@ -41,6 +41,18 @@ The **Source** column says where each finding came from: QCAI stage 1, the inter
 | I-9 | Internal review | Info | Demo `MiniAMM` spot price is manipulable; LP adds are donations | Demo only; solver-side risk. TWAP is future work | — |
 | Q2-1 | QCAI stage 2 | TODO | TODO(Leo): paste the stage-2 findings, and mark each as fixed / accepted / false positive with a reason | TODO | TODO |
 
+### M-1 before and after, on testnet
+
+The live Q-Day drill ran against both deployments, with the same attacker, the same victim and the same scenarios:
+
+| Scenario | Pre-IR-1 deployment (`c03f3e7`, settlement `0x4f87…3d32`), 23:27 UTC | IR-1 deployment (`4997f8c`, settlement `0x0c2d…5955`), 23:33 UTC |
+|---|---|---|
+| 11a `deposit(qUSD, 1 qUSD, <fresh unregistered address>)` from the victim's EOA | **SUCCEEDED**, [`0x62b60924…b60e`](https://dashboard.qorechain.io/explorer/tx/0x62b60924e955ff3d88d022b11088056878758df77acf3b53f4cfd1a8c182b60e): 1 qUSD credited to an address with no PQC key (`unregisteredCredit: 1000000`) | **REFUSED** `PqcKeyNotProven(<fresh>)`, [`0x11ce7e2f…8b99`](https://dashboard.qorechain.io/explorer/tx/0x11ce7e2f59b61afbec7a1daf5e2bd630f7ea7cf6b15c21b7dd80109525768b99) |
+| 11b solver fills a victim-signed order whose `recipient` has no PQC key | **SUCCEEDED** as an `eth_call` (not broadcast, so the victim's funds never moved) | **REFUSED** `PqcKeyNotProven(<recipient>)`, [`0xc0a82d38…fcf9`](https://dashboard.qorechain.io/explorer/tx/0xc0a82d38b7d546d05af1c5bb565414add104f4e5529da3d0729f13b641d0fcf9) |
+| Total | 14/16 refused | **16/16 refused, 0 tokens moved** |
+
+On the pre-fix contract, whoever first registered a PQC key for that fresh address would own the credit. Sources: `deployments/attack-2026-11-28T23-27-57Z.json` and `deployments/attack-latest.json`.
+
 **Test-quality items from IR-1** (not vulnerabilities), all addressed in `45c4b5b`:
 - (a) The precompile stand-ins now charge the real gas, and the maximum-size withdrawal is proven to fit under the cap: `test_IR1_TQa_maxSizeWithdrawFitsUnderRealGasCap`.
 - (b) The invariant handler no longer re-signs on rotation and adds a price invariant. It was mutation-tested: `invariant_noForbiddenAcceptance` fails if the cache ignores the key hash.

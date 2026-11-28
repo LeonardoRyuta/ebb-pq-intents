@@ -40,8 +40,8 @@ The voice-over runs about 150 words per minute. Lines marked **[VO]** are spoken
 |---|---|---|
 | 1:50 | **Attack console**. Stolen-key card: `secp256k1 · window open · any calldata`. Click **Run** | [VO] "Now the Q-Day attacker. They hold the maker's ECDSA key and an open window." |
 | 1:57 | Cards flip one by one to **REFUSED**: withdraw → `BadSignatureLength`; forge → `BadPqcSignature`; replay filled → `Overfill`; tamper price / recipient → `BadPqcSignature` | [VO] "Withdraw: refused. Forge an order: refused. Replay a filled one, change the price, redirect the proceeds: refused." |
-| 2:12 | Cancel, bump epoch, replay on deployment #2, stolen solver key below the curve → all **REFUSED**. Banner: **"9/9 attacks refused · 0 tokens moved"** | [VO] "Cancel their orders, wipe their epoch, replay on another deployment, a stolen solver key filling below the curve. Nine for nine refused. Zero tokens moved." |
-| 2:22 | Click one tx hash → the explorer shows the reverted testnet tx. TODO(W5): real tx hashes from `scripts/attack.ts` | [VO] "And these are real transactions on testnet." |
+| 2:12 | Cancel, bump epoch, replay on deployment #2, stolen solver key below the curve, pulling tokens straight from the ERC-20, crediting an unregistered address → all **REFUSED**. Banner: **"16/16 attacks refused · 0 tokens moved"** | [VO] "Cancel their orders, wipe their epoch, replay on another deployment, a stolen solver key filling below the curve. Sixteen for sixteen refused. Zero tokens moved." |
+| 2:22 | Terminal: the tail of `pnpm --filter ebb-scripts attack` (16/16 refused). Then click one hash, e.g. scenario 1a 0xd8cd8344…5ff1: the explorer shows the reverted tx `BadSignatureLength()` | [VO] "And these are real transactions on testnet. Even opening a window with the stolen key is refused by the chain itself." |
 | 2:26 | The honest-fill card turns **FILLED** | [VO] "The honest fill still settles." |
 
 ### 2:30–2:50 · Tests and audit
@@ -72,8 +72,8 @@ Word count is about 380 spoken words, roughly 2:35 of VO, which leaves room for 
 | 5 | The QoreX approval popup | The QoreX extension | QoreX ≥ 0.4.0 with `signArbitrary`. TODO(qorex-probe): confirm the popup shows the full DATA |
 | 6 | Order book with a live order, solver log streaming | Order book screen | Relay and solver1 running with `EBB_SOLVER_TOKEN` set. Solver window already open (check the window pill). AMM seeded so a fill happens within about 20–40 s |
 | 7 | Explorer page of the fill | `https://dashboard.qorechain.io/explorer/tx/0x<hash>` | Header switched to **Testnet**. Open in a tab beforehand |
-| 8 | Attack console run | Attack console screen | TODO(W5): relay mode with real testnet tx hashes. Otherwise mock mode, and the caption **must** say "simulation" |
-| 9 | Explorer page of a refused attack tx | Dashboard explorer | A hash from `scripts/attack.ts` output |
+| 8 | Attack console run, and/or the `attack` script output | Attack console screen; terminal | The real results are in `deployments/attack-latest.json` (16 scenarios, every hash linked in the README). If the console runs in mock mode, caption it "simulation" and cut to the real terminal run and explorer pages |
+| 9 | Explorer page of a refused attack tx | Dashboard explorer | Any hash from the README drill table |
 | 10 | `forge test --summary` | Terminal, large font | Run once beforehand so the compile is cached |
 | 11 | ffi real-signature run | Terminal | `contracts/ffi` `npm ci` done |
 | 12 | AUDIT.md and the PDFs | Browser on GitHub | Both QCAI PDFs committed |
