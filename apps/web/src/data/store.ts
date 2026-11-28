@@ -1,0 +1,97 @@
+/**
+ * One live view of the book, built from `listOrders` + `subscribe`. Components read it with
+ * `useEbb(selector)`; nothing else talks to the client for streaming data.
+ */
+import { useSyncExternalStore } from "react";
+import { emitPulse } from "../lib/pulse";
+import { ebb } from "./client";
+import type { EbbConfig, EbbEvent, FillEvent, Hex, MarketTick, OrderRow, SolverLogEvent, WindowEvent } from "./types";
+
+export interface EbbState {
+  status: "loading" | "ready" | "error";
+  error?: string;
+  config?: EbbConfig;
+  orders: ReadonlyMap<Hex, OrderRow>;
+  fills: readonly FillEvent[];
+  logs: readonly SolverLogEvent[];
+  window?: WindowEvent;
+  market?: MarketTick;
+  marketHistory: readonly MarketTick[];
+  /** Order hashes that changed in the last event, for row flashes. */
+  lastFill?: FillEvent;
+}
+
+let state: EbbState = { status: "loading", orders: new Map(), fills: [], logs: [], marketHistory: [] };
+const subs = new Set<() => void>();
+let started = false;
+
+const set = (patch: Partial<EbbState>) => {
+  state = { ...state, ...patch };
+  for (const s of subs) s();
+};
+
+function apply(e: EbbEvent) {
+  switch (e.type) {
+    case "order": {
+      const m = new Map(state.orders);
+      m.set(e.data.orderHash, e.data);
+      set({ orders: m });
+      break;
+    }
+    case "fill": {
+      if (state.fills.some((f) => f.txHash === e.data.txHash)) return;
+      const fills = [e.data, ...state.fills].sort((a, b) => b.timestamp - a.timestamp).slice(0, 60);
+      set({ fills, lastFill: e.data });
+      if (state.status === "ready") emitPulse({ kind: "fill" });
+      break;
+    }
+    case "solver":
+      set({ logs: [...state.logs, e.data].slice(-240) });
+      break;
+    case "window":
+      set({ window: e.data });
+      break;
+    case "market":
+      set({ market: e.data, marketHistory: [...state.marketHistory, e.data].slice(-180) });
+      break;
+    case "cancel":
+    case "epoch":
+    case "withdraw":
+      // Order status changes arrive as `order` events; these are for toasts and the log.
+      break;
+  }
+}
+
+export function startEbb() {
+  if (started) return;
+  started = true;
+  Promise.all([ebb.getConfig(), ebb.listOrders()])
+    .then(([config, rows]) => {
+      const m = new Map(state.orders);
+      for (const r of rows) m.set(r.orderHash, r);
+      set({ config, orders: m, status: "ready" });
+    })
+    .catch((err: unknown) => set({ status: "error", error: err instanceof Error ? err.message : String(err) }));
+  if (!subscribed) {
+    subscribed = true;
+    ebb.subscribe(apply);
+  }
+}
+let subscribed = false;
+
+export function retryEbb() {
+  started = false;
+  set({ status: "loading", error: undefined });
+  startEbb();
+}
+
+const subscribe = (cb: () => void) => {
+  subs.add(cb);
+  return () => {
+    subs.delete(cb);
+  };
+};
+
+export function useEbb<T>(selector: (s: EbbState) => T): T {
+  return useSyncExternalStore(subscribe, () => selector(state));
+}
