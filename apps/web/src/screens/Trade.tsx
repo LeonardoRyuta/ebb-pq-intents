@@ -215,8 +215,10 @@ export function TradeScreen() {
             />
           </div>
 
-          <Segmented label="Decay to floor over" value={decay} options={DECAY_OPTIONS} onChange={setDecay} />
-          <Segmented label="Keep the floor open for" value={ext} options={EXT_OPTIONS} onChange={setExt} />
+          <div className="grid grid-cols-2 gap-3">
+            <Segmented label="Decay to floor" value={decay} options={DECAY_OPTIONS} onChange={setDecay} />
+            <Segmented label="Floor stays open" value={ext} options={EXT_OPTIONS} onChange={setExt} />
+          </div>
           <Switch
             checked={partial}
             onChange={setPartial}

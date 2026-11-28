@@ -52,7 +52,7 @@ export function TideChart({
   const hi = Math.max(start, market ?? -Infinity);
   const lo = Math.min(floor, market ?? Infinity);
   const pad = Math.max((hi - lo) * 0.18, hi * 0.002);
-  const y0 = lo - pad;
+  const y0 = lo - pad * 2.4; // deep water below the floor, so low tide still reads as water
   const y1 = hi + pad * 0.9;
 
   const X = (t: number) => P.l + ((t - x0) / (x1 - x0)) * (W - P.l - P.r);

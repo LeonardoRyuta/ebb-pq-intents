@@ -94,7 +94,7 @@ export function VaultScreen() {
                   <TokenDot sym={t} className="size-6 text-[12px]" />
                   <div>
                     <p className="font-semibold">{t}</p>
-                    <p className="text-[12px] text-haze">{t === "qUSD" ? "Test dollar, 6 decimals" : "Test ether, 18 decimals"}</p>
+                    <p className="text-[12px] text-haze">{t === "qUSD" ? "6 decimals" : "18 decimals"}</p>
                   </div>
                 </div>
                 <div className="sm:text-right">
