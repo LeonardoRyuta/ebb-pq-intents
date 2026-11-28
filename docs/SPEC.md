@@ -144,3 +144,5 @@ Demo-only contracts: `EbbTestToken` (an ERC-20 with `mint(to, amount)` capped pe
 - Cosmos chain id stored as immutables (1–32 printable ASCII, no `|`), else constructor reverts `InvalidCosmosChainId`.
 - `withdraw(..., to = address(this))` reverts `ZeroAddress`; empty `fillBatch` reverts `ZeroAmount`; views `decayedBuyAmount`/`quoteFill` revert `InvalidOrder` on invalid orders.
 - SDK ABIs are generated from Foundry artifacts: `forge build && pnpm --filter @ebb/sdk gen-abi`.
+- **IR-1 M-1 / L-1 / L-3 (2026-11-28):** every internally-credited address must hold a proven PQC key at credit time: `deposit` checks `onBehalfOf`; `fill` checks `recipient` when it differs from `maker`. Crediting `address(this)` reverts. Consequently `deposit` fails closed when precompiles are inactive.
+- **IR-1 L-2:** key rotation invalidates cached approvals/orders only while the old key is not registered; rotating back revives them. Permanent cancel-all = `bumpEpoch`.
