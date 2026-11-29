@@ -1,18 +1,38 @@
 # Ebb
 
-Ebb is a Dutch-auction intents exchange on QoreChain. In an intents system the maker never sends the trade; a solver does, carrying a signature the maker made earlier. That signature is the maker's authority over their funds, and it is what a quantum attacker who recovers an ECDSA key gets to forge. So in Ebb it is ML-DSA-87, checked on chain by the `pqcVerify` precompile. The funds sit in the settlement contract, not in the maker's wallet, because otherwise the attacker would skip the order book and call `token.transfer` with the stolen key.
+Drill report, not a real incident. QoreChain testnet `qorechain-diana`, 2026-11-28, 23:33 UTC. Status: closed. Tokens moved: 0.
 
-![Ebb](docs/assets/featured.png)
+To watch it without a wallet: `pnpm install && VITE_EBB_MOCK=1 pnpm --filter web dev`, then open the Attack console at http://localhost:5173. More under [Run it](#run-it).
 
-Built for Build Before Q-Day: The QoreChain Developer Fest, Post-Quantum dApp track (`quantum_safe_dapp`). Runs on QoreChain testnet `qorechain-diana`, EVM chain id 9800. [MIT](LICENSE).
+What was at stake. Ebb is a Dutch-auction intents exchange. The maker never sends the trade; a solver sends it later, carrying a signature the maker made earlier, so that signature is the maker's whole authority. In Ebb it is ML-DSA-87, checked on chain by the `pqcVerify` precompile. The maker's funds wait in the settlement contract, because in a wallet a stolen ECDSA key would simply call `transfer`. At the start of the drill the victim had 2.5 qETH and 3,550 qUSD inside Ebb.
+
+The attacker. Holds the victim's secp256k1 private key, which is what Q-Day hands out, and a second stolen key belonging to a solver. The victim has left an unscoped EVM window open. That is the worst case we could arrange.
+
+Log, attacker's side. Every line after the first is a mined, reverted transaction; hashes are in the table below.
+
+```text
+1   open a fresh EVM window with the stolen key ....... refused at admission, code 20.
+                                                        With the attacker's own ML-DSA key: code 21. No tx, no fee.
+2   withdraw with a 65-byte ECDSA signature ........... BadSignatureLength()
+4   withdraw, signed by the attacker's own registered ML-DSA key ... BadPqcSignature()
+                                                        The contract asks the chain for the victim's key, not the caller's.
+7   keep the victim's real signature, lower the floor . BadPqcSignature(). The floor is inside the signed hash.
+14  skip Ebb, call transferFrom on the token .......... InsufficientAllowance(). The settlement approves nobody.
+16  fill an order that pays an address with no PQC key  PqcKeyNotProven(0xcc15…5a50)
+    result: 16 refused, 0 tokens moved, victim state unchanged.
+```
+
+What went wrong first. At 23:27 the same drill ran against our first deployment and scored 14 of 16. Ebb would credit a balance to an address with no PQC key, and on QoreChain whoever registers that address first owns it. An internal review found it (M-1); the fix is `45c4b5b`. The cost is real: proceeds can no longer go to a fresh cold wallet.
+
+One more number. The victim's wallet, outside Ebb, held 7 qETH and 18,000 qUSD the whole time. The stolen key could have taken those at any point. The drill doesn't count them and Ebb doesn't protect them; see [Limitations](#limitations).
+
+Built for Build Before Q-Day: The QoreChain Developer Fest, Post-Quantum dApp track (`quantum_safe_dapp`). EVM chain id 9800. [MIT](LICENSE).
 
 Docs: [Architecture](docs/ARCHITECTURE.md) · [Threat model](docs/THREAT_MODEL.md) · [Audit](docs/AUDIT.md) · [Testnet runs](docs/E2E.md) · [Spec](docs/SPEC.md) · [AI usage](AI_USAGE.md) · [Research](docs/RESEARCH.md)
 
-## Evidence: the Q-Day drill on testnet
+## The drill, all 16 attempts
 
-We gave an attacker the victim's secp256k1 key (plus solver2's, for 9a/9b), left the victim's unscoped EVM window open, and ran 16 attacks against the deployed contracts. All 16 were refused and 0 tokens moved. Every refusal after the first is a mined, reverted transaction. Source: [`deployments/attack-latest.json`](deployments/attack-latest.json).
-
-"#" is the numbering in the web Attack console; "id" is the scenario id in the JSON and in [E2E.md](docs/E2E.md).
+Source: [`deployments/attack-latest.json`](deployments/attack-latest.json) (run at 23:33:47 UTC against settlement `0x0c2d…5955`, deployed from `4997f8c`). "#" is the numbering in the web Attack console and in the log above; "id" is the scenario id in the JSON and in [E2E.md](docs/E2E.md#the-q-day-drill-attack). Attempts 12 and 13 are sent with the stolen solver key (solver2), 16 by the honest solver1, and the rest from the victim's address with the victim's stolen key.
 
 | # | id | Attack | Error | Tx |
 |---|---|---|---|---|
@@ -35,18 +55,137 @@ We gave an attacker the victim's secp256k1 key (plus solver2's, for 9a/9b), left
 
 Afterwards solver1's honest fill of the victim's exclusive order went through ([`0x9d0073fb…e9ee`](https://dashboard.qorechain.io/explorer/tx/0x9d0073fbd8d6a84dc54140d0f2a75d6ec4c54e79d881e3d1297e41c5a538e9ee), 323,917 gas), and the victim's balances, withdraw nonce, epoch and cancel flags were unchanged on both deployments (`victimStateUnchanged: true`). Reverted txs show `gasUsed` as 50% of the gas limit, the minimum QoreChain bills (`min_gas_multiplier = 0.5`).
 
-On our first deployment the same drill scored 14/16: 11a succeeded as a real tx ([`0x62b60924…b60e`](https://dashboard.qorechain.io/explorer/tx/0x62b60924e955ff3d88d022b11088056878758df77acf3b53f4cfd1a8c182b60e)) and 11b as an `eth_call` we didn't broadcast. That is finding M-1 from our internal review; see [AUDIT.md](docs/AUDIT.md#m-1-before-and-after-on-testnet).
+At 23:27:57 the same script ran against the first deployment (`c03f3e7`, settlement `0x4f87…3d32`): 15 (11a) succeeded as a real tx ([`0x62b60924…b60e`](https://dashboard.qorechain.io/explorer/tx/0x62b60924e955ff3d88d022b11088056878758df77acf3b53f4cfd1a8c182b60e)), crediting 1 qUSD to an address with no PQC key, and 16 (11b) succeeded as an `eth_call` we didn't broadcast. Source: [`deployments/attack-2026-11-28T23-27-57Z.json`](deployments/attack-2026-11-28T23-27-57Z.json); the before and after are in [AUDIT.md](docs/AUDIT.md#m-1-before-and-after-on-testnet).
 
-The honest path ran on the same contracts. maker1 deposited 5 qETH and signed four orders; solver1 filled Dutch order A about 50 s into its decay, then partial order B twice, the second time from the verify-once cache with an empty signature; the relay submitted maker1's signed cancel, withdraw and epoch bump, after which solver1's fills of the cancelled and stale-epoch orders reverted. Every tx is linked in [E2E.md](docs/E2E.md#the-end-to-end-flow-e2e).
-
-239 Foundry tests pass in two modes: fixtures, and real ML-DSA-87 signing and verification through `vm.ffi` (merge `5c54789`). They include a Q-Day attacker suite and invariants, and cross-language vectors pin the TypeScript SDK to the bytes Solidity builds. An independent internal review found no Critical or High issues; its findings and the QCAI audit are in [AUDIT.md](docs/AUDIT.md).
-
-| | |
-|---|---|
-| ![Trade](apps/web/docs/screenshots/trade-1280.png) | ![Attack console](apps/web/docs/screenshots/attack-1280.png) |
-| *Trade: the decay curve and the exact bytes QoreX will sign* | *Attack console replaying the drill (mock-mode screenshot)* |
+The honest path ran on the same contracts: a deposit, a Dutch fill, two partial fills (the second from the verify-once cache with an empty signature), and a relayed cancel, withdraw and epoch bump, after which fills of the cancelled and stale-epoch orders reverted. Every tx is linked in [E2E.md](docs/E2E.md#the-end-to-end-flow-e2e).
 
 ## Run it
+
+The UI with no chain and no wallet (Node 22.13+, pnpm 10):
+
+```bash
+git clone https://github.com/LeonardoRyuta/ebb-pq-intents && cd ebb-pq-intents
+pnpm install
+VITE_EBB_MOCK=1 pnpm --filter web dev      # http://localhost:5173: Trade, Order book, Vault, Attack console
+```
+
+The contract tests ([Foundry](https://getfoundry.sh)):
+
+```bash
+git submodule update --init --recursive
+cd contracts && forge test                  # 239 tests, fixture mode
+```
+
+The live testnet setup (QoreX, relay, solvers), real-signature test mode and redeploying are under [Full setup](#full-setup).
+
+## The auction
+
+The amount owed for the full order starts at `startBuyAmount`, falls in a straight line to the maker's floor `endBuyAmount` at `endTime`, and holds there until `deadline`. Solvers compete on timing: the first whose margin clears fills it.
+
+Predictions for order A from the testnet e2e run ([`deployments/e2e-latest.json`](deployments/e2e-latest.json)): sell 1 qETH, owed falls from 3,400 to 3,000 qUSD over 90 s, deadline 900 s after the start. Datum: the maker's floor, 3,000 qUSD.
+
+| t (s) | owed (qUSD) | above the floor | |
+|---:|---:|---:|---|
+| 0 | 3,400.000000 | 400.000000 | start |
+| 30 | 3,266.666667 | 266.666667 | |
+| 45 | 3,200.000000 | 200.000000 | |
+| 50 | 3,177.777778 | 177.777778 | filled here |
+| 60 | 3,133.333334 | 133.333334 | |
+| 90 | 3,000.000000 | 0 | floor, held until the deadline |
+
+These are computed from the SPEC formula below, not read from receipts. qUSD has 6 decimals, so the figures are exact contract units, and every rounding favours the maker. The 50 s row is the one the chain confirms: solver1 logged `decayed 3177777778` against an AMM quote of `3187222339` when it sent the fill ([`0x4897c65f…499e`](https://dashboard.qorechain.io/explorer/tx/0x4897c65fc1c851eaed6dc0496588d1fb4a4bd444e4da5423a056394a0330499e)).
+
+```
+t <= startTime  → startBuyAmount
+t >= endTime    → endBuyAmount
+otherwise       → startBuyAmount − floor((startBuyAmount − endBuyAmount) · (t − startTime) / (endTime − startTime))
+buyOwed(sellFill) = ceil(sellFill · decayed(t) / sellAmount)        // every rounding favours the maker
+```
+
+`exclusiveFiller` / `exclusivityEnd` give one filler a head start, and `partiallyFillable` orders fill in pieces. Only the first fill under a key pays for `pqcVerify` (~91k gas) and the 4.6 KB signature; later fills hit a cache entry bound to `keccak256(pubkey)`.
+
+## How it works
+
+```mermaid
+flowchart LR
+  M["Maker · QoreX wallet"] -- "1 · deposit / approve<br/>(ECDSA EVM tx, QoreX per-tx window)" --> S[("EbbSettlement")]
+  M -- "2 · signArbitrary → ML-DSA-87 order" --> R["Relay<br/>order book · SSE · LCD proxy"]
+  R -- "verifies ML-DSA off chain<br/>against pqcKeyStatus" --> R
+  R -- "orders (SSE / REST)" --> V["Solver bot(s)"]
+  R -- "book · fills · window log" --> UI["Web app"]
+  V -- "3 · fill / fillBatch<br/>scoped window: settlement, AMM, qUSD, qETH" --> S
+  R -- "signed cancel / epoch / withdraw<br/>scoped window: settlement only" --> S
+  S -- "pqcKeyStatus(maker)" --> P2(("0x…0a02"))
+  S -- "pqcVerify(pk, sig, msg)" --> P1(("0x…0a01"))
+  V -. "reference price, rebalancing" .-> A["MiniAMM (demo)"]
+```
+
+The maker deposits once with ordinary ECDSA transactions through QoreX. After that, everything they do is a signature. What blocks what:
+
+| The attacker tries to | Blocked by |
+|---|---|
+| Take tokens out of `EbbSettlement` | Tokens leave only by `fill`/`fillBatch` (against the maker's ML-DSA-87 order signature, or a cache entry under the same current key) or `withdraw` (an ML-DSA-87 signature over token, amount, `to`, nonce and deadline). The settlement approves nobody |
+| Sign with their own ML-DSA key | The key comes from `pqcKeyStatus(maker)` at call time, never from calldata: `registered && algorithmId == 1 && possessionProven && pubkey.length == 2592` |
+| Act as the maker's address | `msg.sender` is never an authority, so anyone can relay. With only the ECDSA key, an attacker can add to the internal balance and nothing else |
+| Reprice, redirect or reuse a signed order | `orderHash` commits all 15 fields (curve, times, recipient, exclusivity, epoch, partial-fill flag, salt). The signed text binds `block.chainid`, `address(this)` and `qorechain-diana` |
+| Freeze the maker's orders | `cancel` and `bumpEpoch` are ML-DSA-signed too, and cancellation is per maker |
+| Open a new EVM window | A PQC-registered account's native txs need a hybrid (secp256k1 + ML-DSA-87) signature; testnet refused code 20 and 21 ([R8 §4](docs/research/R8-spike.md)) |
+| Credit an address they can register first (M-1) | Every credited address must already hold a proven key (`45c4b5b`) |
+| Break the precompile | Gas-capped wrappers revert `PqcUnavailable` on an inactive, reverting or malformed precompile; out-of-gas never becomes a silent `false` |
+
+Why not ECDSA intents on QoreChain at all: since chain v3.2.8, `ecrecover` of a signature from a PQC-registered account succeeds only while the signer's own EVM window is live and admits the verifying contract, or when `tx.origin` is the signer; otherwise it returns `address(0)` without reverting ([R8 §8](docs/research/R8-spike.md)). A relayed EIP-712 intent would need every maker to keep a window open listing the settlement.
+
+### What the maker signs
+
+Following qoresign `message-signing-v1`, ML-DSA-87 (FIPS 204, pure, empty context) signs:
+
+```
+SIGNED = "qorechain-msg-v1|" || COSMOS_CHAIN_ID || "|" || DATA          (COSMOS_CHAIN_ID = "qorechain-diana")
+
+ORDER     Ebb order v1\nchain:<block.chainid>\nsettlement:<address(this)>\norder:<orderHash>
+CANCEL    Ebb cancel v1\nchain:…\nsettlement:…\nmaker:<maker>\norders:<keccak256(abi.encodePacked(orderHashes))>
+EPOCH     Ebb epoch v1\nchain:…\nsettlement:…\nmaker:<maker>\nepoch:<newEpoch>
+WITHDRAW  Ebb withdraw v1\nchain:…\nsettlement:…\nmaker:…\ntoken:…\namount:…\nto:…\nnonce:…\ndeadline:…
+```
+
+The text is ASCII (lowercase `0x` hex, decimal integers, no trailing newline), so the maker can read it in the QoreX prompt. The `orderMessage`, `cancelMessage`, `epochMessage` and `withdrawMessage` views return the exact bytes, and `contracts/test/fixtures/sdk-vectors.json` pins the TypeScript builder to them. R8 confirmed that the live `pqcVerify` accepts these bytes signed by qoresign, `@qorechain/sdk` and `@noble/post-quantum`. Full definitions in [SPEC §1](docs/SPEC.md).
+
+### QoreChain features used
+
+- `pqcVerify` (`0x…0a01`, selector `0xf52bde0a`) checks every signature (`PqcLib.verify`), capped at `75,000 + 8 × input length` gas because a malformed call burns everything it is forwarded (R8 saw ~4.9M).
+- `pqcKeyStatus` (`0x…0a02`, selector `0x850dfe51`) supplies the key (`PqcLib.provenKey`), which saves ~2.6 KB of EIP-7623-priced calldata. We decode the chain's real 4-output ABI; `@qorechain/evm@0.14` lists only 3 and drops `possessionProven`.
+- Scoped EVM windows (`MsgOpenEVMWindow.allowed_targets`), opened hybrid-signed via `EthNativeSigner({ signMode: "hybrid" })`. A stolen solver key with a live window can fill only at signed prices; the relay's window reaches only the settlement, which accepts nothing from it without a maker's signature.
+- QoreX `signArbitrary` (`window.qorex.native.signArbitrary("qorechain-diana", qor1, DATA)`) signs in the wallet; `QorexPqcSigner` (`packages/ebb-sdk/src/signer.ts`) extracts the ML-DSA-87 half. Its parser follows the documented message-signing-v1 shape, but we have not captured a live QoreX signature yet: `TODO(qorex-probe)`. `@qorechain/qorex-rainbowkit` connects the wallet.
+
+| Account | EVM txs for | `allowed_targets` | Default size |
+|---|---|---|---|
+| Maker | Adding funds only: mint (demo), approve, deposit | QoreX's per-tx flow in the web app; `[settlement, qETH]` in the E2E script | QoreX-managed / small |
+| Solver | `fill` / `fillBatch`, AMM rebalancing, token approvals | `[settlement, MiniAMM, qUSD, qETH]` | 3,600 blocks (~87 min), 200 txs, `max_value` 45 QOR |
+| Relay | Relayed `cancel` / `bumpEpoch` / `withdraw` | `[settlement]` | 3,600 blocks, 100 txs, `max_value` 22.5 QOR |
+| Deployer | Contract creation | none (a scoped window refuses creation) | small, short-lived |
+
+The solver and relay renew their windows before they run dry, pausing the send queue so nonces stay in order ([solver README](apps/solver/README.md#window-strategy)). The relay proxies an allow-listed subset of the LCD under `/lcd/*`, because the LCD sends no CORS headers.
+
+| Component | Path | Role |
+|---|---|---|
+| Settlement | [`contracts/src/EbbSettlement.sol`](contracts/src/EbbSettlement.sol) | Internal balances; ML-DSA-authorised fill, cancel, epoch, withdraw. No owner, admin, upgradability or ETH |
+| PQC wrappers | [`contracts/src/lib/PqcLib.sol`](contracts/src/lib/PqcLib.sol) | Gas-capped `staticcall`s to `0x…0a01` / `0x…0a02` that fail closed |
+| Message builder | [`contracts/src/lib/EbbMessages.sol`](contracts/src/lib/EbbMessages.sol) | The exact bytes the maker signs |
+| SDK | [`packages/ebb-sdk`](packages/ebb-sdk/README.md) | Types, hashing, decay, message builders, QoreX and local signers, window manager |
+| CLI | `apps/cli` | `ebb account / window / mint / deposit / order / cancel / epoch / withdraw / status / hash` |
+| Relay | [`apps/relay`](apps/relay/README.md) | Fastify + SQLite order book that verifies ML-DSA before accepting; indexer, SSE, `/relay/*`, LCD proxy |
+| Solver | [`apps/solver`](apps/solver/README.md) | Fills profitable orders, batches, uses the verify-once cache, renews its scoped window |
+| Web | [`apps/web`](apps/web/README.md) | Trade, order book, vault, Attack console, how-it-works |
+
+Sequence diagrams for every flow are in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Tests and audits
+
+239 Foundry tests pass in two modes: fixtures, and real ML-DSA-87 signing and verification through `vm.ffi`. They include a Q-Day attacker suite (`QDayAttack.t.sol`), invariants, and cross-language vectors that pin the TypeScript SDK to the bytes Solidity builds (`CrossLang.t.sol`).
+
+The internal review (an agent that hadn't written the code) found 0 Critical, 0 High, 1 Medium (M-1), 3 Low and 9 Info, all fixed or documented in `45c4b5b`. QCAI stage 1, on the draft at `6d41e84`, scored 85/100, risk MEDIUM, with 5 findings (1 High, 2 Medium, 1 Low, 1 Info); triage is in progress and stage 2 is pending. Both B-1 (a cancel bug we deliberately left in that draft) and M-1 were in the code it read; neither is among its five. Details and the finding-by-finding table: [AUDIT.md](docs/AUDIT.md).
+
+## Full setup
 
 Requirements: [Foundry](https://getfoundry.sh), Node 22.13+ (the relay uses `node:sqlite`), pnpm 10, npm (for `contracts/ffi` only) and [gitleaks](https://github.com/gitleaks/gitleaks) (the pre-commit hook needs it). The live web demo also needs [QoreX](https://chromewebstore.google.com/detail/qorex/cflpnggbnnifibblifgbeobogdpfjpcg) 0.4.0+ in Chrome or Edge, set to testnet (diana).
 
@@ -112,104 +251,11 @@ EBB_RELAY_PORT=9000 EBB_CORS_ORIGINS=http://localhost:5180 pnpm --filter relay s
 VITE_RELAY_URL=http://localhost:9000 pnpm --filter web dev -- --port 5180
 ```
 
+On Windows, stopping the shell can leave `node.exe` children holding the ports; `scripts/dev/stop.ps1` finds and stops them.
+
 ### Redeploying from scratch
 
 Only needed if you want your own copy; our results are committed in `deployments/`. `pnpm --filter ebb-scripts accounts`, then `deploy`, `e2e` and `attack` reproduce everything, and [E2E.md](docs/E2E.md#reproduce) walks through it. Budget about 70 QOR for the deployer on the first run and about 2 QOR in fees per full cycle. Don't run `pnpm setup`; that is pnpm's own command.
-
-## How it works
-
-```mermaid
-flowchart LR
-  M["Maker · QoreX wallet"] -- "1 · deposit / approve<br/>(ECDSA EVM tx, QoreX per-tx window)" --> S[("EbbSettlement")]
-  M -- "2 · signArbitrary → ML-DSA-87 order" --> R["Relay<br/>order book · SSE · LCD proxy"]
-  R -- "verifies ML-DSA off chain<br/>against pqcKeyStatus" --> R
-  R -- "orders (SSE / REST)" --> V["Solver bot(s)"]
-  R -- "book · fills · window log" --> UI["Web app"]
-  V -- "3 · fill / fillBatch<br/>scoped window: settlement, AMM, qUSD, qETH" --> S
-  R -- "signed cancel / epoch / withdraw<br/>scoped window: settlement only" --> S
-  S -- "pqcKeyStatus(maker)" --> P2(("0x…0a02"))
-  S -- "pqcVerify(pk, sig, msg)" --> P1(("0x…0a01"))
-  V -. "reference price, rebalancing" .-> A["MiniAMM (demo)"]
-```
-
-The maker deposits once with ordinary ECDSA transactions through QoreX; after that, everything they do is a signature. Tokens leave `EbbSettlement` only two ways. A `fill`/`fillBatch` pays out the sell side against the maker's ML-DSA-87 order signature (or a cache entry made under the same current key), at a price taken from the signed curve. A `withdraw` needs an ML-DSA-87 signature binding token, amount, `to`, nonce and deadline. `cancel` and `bumpEpoch` can freeze orders but not move funds, and are ML-DSA-signed too. `msg.sender` is never an authority, so anyone can relay. With only the ECDSA key, an attacker can add to the internal balance and nothing else.
-
-The key never travels in calldata. The contract reads `pqcKeyStatus(maker)` at call time and requires `registered && algorithmId == 1 && possessionProven && pubkey.length == 2592`, so a rotation on chain takes effect at the next fill.
-
-QoreChain adds a second reason to avoid ECDSA intents. Since chain v3.2.8, `ecrecover` of a signature from a PQC-registered account succeeds only while the signer's own EVM window is live and admits the verifying contract, or when `tx.origin` is the signer; otherwise it returns `address(0)` without reverting ([R8 §8](docs/research/R8-spike.md)). A relayed EIP-712 intent would need every maker to keep a window open listing the settlement, which rules out gasless, set-and-forget orders. Accounts without a PQC key still recover normally, which is why Ebb requires a registered, possession-proven ML-DSA-87 key.
-
-| Component | Path | Role |
-|---|---|---|
-| Settlement | [`contracts/src/EbbSettlement.sol`](contracts/src/EbbSettlement.sol) | Internal balances; ML-DSA-authorised fill, cancel, epoch, withdraw. No owner, admin, upgradability or ETH |
-| PQC wrappers | [`contracts/src/lib/PqcLib.sol`](contracts/src/lib/PqcLib.sol) | Gas-capped `staticcall`s to `0x…0a01` / `0x…0a02` that fail closed |
-| Message builder | [`contracts/src/lib/EbbMessages.sol`](contracts/src/lib/EbbMessages.sol) | The exact bytes the maker signs |
-| SDK | [`packages/ebb-sdk`](packages/ebb-sdk/README.md) | Types, hashing, decay, message builders, QoreX and local signers, window manager |
-| CLI | `apps/cli` | `ebb account / window / mint / deposit / order / cancel / epoch / withdraw / status / hash` |
-| Relay | [`apps/relay`](apps/relay/README.md) | Fastify + SQLite order book that verifies ML-DSA before accepting; indexer, SSE, `/relay/*`, LCD proxy |
-| Solver | [`apps/solver`](apps/solver/README.md) | Fills profitable orders, batches, uses the verify-once cache, renews its scoped window |
-| Web | [`apps/web`](apps/web/README.md) | Trade, order book, vault, Attack console, how-it-works |
-
-Sequence diagrams for every flow are in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-### The auction
-
-The amount owed for the full order starts at `startBuyAmount`, falls linearly to the maker's floor `endBuyAmount` by `endTime`, and holds there until `deadline`:
-
-```
- buy amount owed (for the full sellAmount)
-   │
- startBuy ┤■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
-            ●───────╮
-                     ╲   ← decays linearly; solvers fill when
-                      ╲    AMM price − owed − gas > their margin
-                       ╲
-                        ╲
-   endBuy ┤··············●━━━━━━━━━━━━━━━━━━━━━━━━━━●   (floor, held until deadline)
-   │      │              │                          │
-   └──────┴──────────────┴──────────────────────────┴──▶ block.timestamp
-      startTime        endTime                   deadline   (fills revert after this)
-```
-
-```
-t <= startTime  → startBuyAmount
-t >= endTime    → endBuyAmount
-otherwise       → startBuyAmount − floor((startBuyAmount − endBuyAmount) · (t − startTime) / (endTime − startTime))
-buyOwed(sellFill) = ceil(sellFill · decayed(t) / sellAmount)        // every rounding favours the maker
-```
-
-Solvers compete on timing: the first whose margin clears takes the order, so the maker gets close to the market price without naming a limit. `exclusiveFiller` / `exclusivityEnd` give one filler a head start, and `partiallyFillable` orders fill in pieces. Only the first fill under a key pays for `pqcVerify` (~91k gas) and the 4.6 KB signature; later fills hit a cache entry bound to `keccak256(pubkey)`.
-
-### What the maker signs
-
-Following qoresign `message-signing-v1`, ML-DSA-87 (FIPS 204, pure, empty context) signs:
-
-```
-SIGNED = "qorechain-msg-v1|" || COSMOS_CHAIN_ID || "|" || DATA          (COSMOS_CHAIN_ID = "qorechain-diana")
-
-ORDER     Ebb order v1\nchain:<block.chainid>\nsettlement:<address(this)>\norder:<orderHash>
-CANCEL    Ebb cancel v1\nchain:…\nsettlement:…\nmaker:<maker>\norders:<keccak256(abi.encodePacked(orderHashes))>
-EPOCH     Ebb epoch v1\nchain:…\nsettlement:…\nmaker:<maker>\nepoch:<newEpoch>
-WITHDRAW  Ebb withdraw v1\nchain:…\nsettlement:…\nmaker:…\ntoken:…\namount:…\nto:…\nnonce:…\ndeadline:…
-```
-
-`orderHash = keccak256(abi.encode(ORDER_TYPEHASH, …all 15 fields))` commits the curve, times, recipient, exclusivity, epoch, partial-fill flag and salt ([SPEC §1](docs/SPEC.md)). The text is ASCII (lowercase `0x` hex, decimal integers, no trailing newline), so the maker can read it in the QoreX prompt. The contract rebuilds it from `block.chainid` and `address(this)`, which stops replay on another chain or deployment, and each action has its own title line. The `orderMessage`, `cancelMessage`, `epochMessage` and `withdrawMessage` views return the exact bytes, and `contracts/test/fixtures/sdk-vectors.json` pins the TypeScript builder to them. R8 confirmed that the live `pqcVerify` accepts these bytes signed by qoresign, `@qorechain/sdk` and `@noble/post-quantum`.
-
-### QoreChain features used
-
-`pqcVerify` (`0x…0a01`, selector `0xf52bde0a`) checks every signature (`PqcLib.verify`). The call is capped at `75,000 + 8 × input length` gas, because a malformed call burns everything it is forwarded (R8 saw ~4.9M). `pqcKeyStatus` (`0x…0a02`, selector `0x850dfe51`) supplies the key (`PqcLib.provenKey`); reading it there instead of from calldata saves ~2.6 KB of EIP-7623-priced calldata. We decode the chain's real 4-output ABI, because `@qorechain/evm@0.14` lists only 3 outputs and drops `possessionProven`. Both wrappers fail closed: an inactive precompile (mainnet returns `0x` today), a reverting or codeless one, or malformed returndata reverts `PqcUnavailable`, and an out-of-gas never becomes a silent `false` (`contracts/test/Pqc.t.sol`).
-
-Scoped EVM windows (`MsgOpenEVMWindow.allowed_targets`) are a security boundary here. Each bot's window lists only the contracts it calls and is opened by a native tx signed hybrid (secp256k1 + ML-DSA-87) via `EthNativeSigner({ signMode: "hybrid" })`. Testnet refused an ECDSA-only open in CheckTx (code 20) and an open signed with the attacker's own ML-DSA key (code 21), so a stolen ECDSA key can't open one ([R8 §4](docs/research/R8-spike.md)).
-
-| Account | EVM txs for | `allowed_targets` | Default size |
-|---|---|---|---|
-| Maker | Adding funds only: mint (demo), approve, deposit | QoreX's per-tx flow in the web app; `[settlement, qETH]` in the E2E script | QoreX-managed / small |
-| Solver | `fill` / `fillBatch`, AMM rebalancing, token approvals | `[settlement, MiniAMM, qUSD, qETH]` | 3,600 blocks (~87 min), 200 txs, `max_value` 45 QOR |
-| Relay | Relayed `cancel` / `bumpEpoch` / `withdraw` | `[settlement]` | 3,600 blocks, 100 txs, `max_value` 22.5 QOR |
-| Deployer | Contract creation | none (a scoped window refuses creation) | small, short-lived |
-
-A stolen solver key with a live window can fill only at signed prices, and the settlement accepts nothing from the relay without a maker's signature. The solver and relay renew their windows before they run dry, pausing the send queue so nonces stay in order; the protocol and error classification are in the [solver README](apps/solver/README.md#window-strategy).
-
-QoreX `signArbitrary` signs in the wallet (`window.qorex.native.signArbitrary("qorechain-diana", qor1, DATA)`), so no secret touches the page, and `QorexPqcSigner` (`packages/ebb-sdk/src/signer.ts`) extracts the ML-DSA-87 half. Its result parser follows the documented message-signing-v1 shape, but we have not captured a live QoreX signature yet: `TODO(qorex-probe)`. `@qorechain/qorex-rainbowkit` connects the wallet (`apps/web/src/wallet`), and QoreX opens a per-tx window for mint, approve and deposit. The relay proxies an allow-listed subset of the LCD under `/lcd/*`, because the LCD sends no CORS headers.
 
 ## Testnet record
 
@@ -223,9 +269,7 @@ Deployed on 2026-11-28 from commit `4997f8c` (the IR-1-fixed contracts) with `fo
 | qETH (`EbbTestToken`, 18 dec, demo) | `0xb7fc39a786ca361a67888db30f81c043be4f03df` | `qor1kl7rnfuxegmp5eug3keslqwqgwly7q7lymj5qa` | [`0x0b46793e…303c`](https://dashboard.qorechain.io/explorer/tx/0x0b46793e5c3a19eaeee56b91f9bebb972720c3f1e727ac20dbb1f43ef1e8303c) |
 | `MiniAMM` (demo, seeded 3,200,000 qUSD / 1,000 qETH) | `0xfece1d7bfa820d20216250a5fa8ffb400f70f2bb` | `qor1lm8p67l6sgxjqgtz2zjl4rlmgq8hpu4m94rjgl` | [`0x0210aa25…630a`](https://dashboard.qorechain.io/explorer/tx/0x0210aa2547f91d1e1262fe804074229522264e05b7e0d14108cc3be759b5630a) |
 
-The deployer window was opened by [`C24BA30B5D…7788`](https://dashboard.qorechain.io/explorer/tx/C24BA30B5D30CCC6EE193AFD152665B6261F127D140B144E0446ED37820D7788) (native, hybrid-signed, unscoped because scoped windows refuse contract creation) and closed by [`8F49BD802C…AECF`](https://dashboard.qorechain.io/explorer/tx/8F49BD802C91CC655E9996483D68753CCE8C64B00EA8D62593B80E7CBB49AECF).
-
-The actor accounts (makers, victim, solvers, relay, attacker), with their PQC key registration txs, are listed in [E2E.md](docs/E2E.md#accounts), and every step of the end-to-end run is linked in [E2E.md](docs/E2E.md#the-end-to-end-flow-e2e).
+The deployer window was opened by [`C24BA30B5D…7788`](https://dashboard.qorechain.io/explorer/tx/C24BA30B5D30CCC6EE193AFD152665B6261F127D140B144E0446ED37820D7788) (native, hybrid-signed, unscoped because scoped windows refuse contract creation) and closed by [`8F49BD802C…AECF`](https://dashboard.qorechain.io/explorer/tx/8F49BD802C91CC655E9996483D68753CCE8C64B00EA8D62593B80E7CBB49AECF). The actor accounts and their PQC key registration txs are in [E2E.md](docs/E2E.md#accounts).
 
 In the explorer, EVM txs are at `https://dashboard.qorechain.io/explorer/tx/0x<hash>` and native txs at `…/explorer/tx/<HASH>`, with the header switched to Testnet. An EVM tx page shows "Authorised by a PQC window" and links to the ML-DSA-signed window tx. Addresses are at `https://explore.qore.network/address/<qor1|0x>` (Testnet toggle); the `qor1` form is the same 20 bytes as the `0x` form.
 
@@ -252,23 +296,23 @@ From testnet receipts on the IR-1 deployment (`deployments/e2e-latest.json`):
 | `EbbSettlement` creation | 2,420,343 |
 | `MsgOpenEVMWindow` (native, hybrid-signed) | ~186–189k gas, 19–25k uqor at the minimum gas price (R8) |
 
-The R8 spike measured a real `pqcVerify` call at 91,425 gas, and a probe tx carrying both pk and sig in calldata (7,620 B) at 348,053 gas first time and 249,353 warm, which is why Ebb reads the pk on chain. More in [E2E.md](docs/E2E.md#measured-gas).
-
-Foundry's execution-gas numbers (`contracts/test/Gas.t.sol`) are in the [contracts README](contracts/README.md#gas).
+The R8 spike measured a real `pqcVerify` call at 91,425 gas, and a probe tx carrying both pk and sig in calldata (7,620 B) at 348,053 gas first time and 249,353 warm, which is why Ebb reads the pk on chain. More in [E2E.md](docs/E2E.md#measured-gas); Foundry's execution-gas numbers (`contracts/test/Gas.t.sol`) are in the [contracts README](contracts/README.md#gas).
 
 ## Limitations
 
-Funds still in the maker's wallet are not protected. Anyone holding the ECDSA key plus a window can move them, as on any EVM account. Keep trading funds deposited.
+Funds still in the maker's wallet are not protected. Anyone holding the ECDSA key plus a window can move them, as on any EVM account. In the drill that was 7 qETH and 18,000 qUSD. Keep trading funds deposited.
 
-Every credited address needs a PQC key (IR-1 M-1, fixed in `45c4b5b`). On QoreChain the first PQC registration for an account wins, so `deposit(onBehalfOf)` and fills to a third-party `recipient` revert `PqcKeyNotProven` unless that account already holds a proven key. Proceeds can't go to a fresh cold wallet or a contract.
+Every credited address needs a PQC key (M-1, fixed in `45c4b5b`). On QoreChain the first PQC registration for an account wins, so `deposit(onBehalfOf)` and fills to a third-party `recipient` revert `PqcKeyNotProven` unless that account already holds a proven key. Proceeds can't go to a fresh cold wallet or a contract.
 
-Rotating your PQC key suspends old orders and cached approvals; it does not cancel them, and rotating back revives them (IR-1 L-2, `test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt`). The durable cancel-all is `bumpEpoch`, so pair any rotation with one.
+Rotating your PQC key suspends old orders and cached approvals; it does not cancel them, and rotating back revives them (IR-1 L-2, `test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt`). We had written the opposite into the docs and test names until the review. The durable cancel-all is `bumpEpoch`, so pair any rotation with one.
 
 The relay can censor or delay, but not forge or alter. Anyone can run one, and makers can submit through the CLI. Solvers can wait for the worst price the maker signed; the floor is the bound.
 
 qUSD, qETH and `MiniAMM` are worthless test contracts with an open, capped `mint`. Moving the AMM's spot price can cost a solver money, never a maker.
 
-The PQC precompiles are inactive on mainnet, so every Ebb path, deposits included, fails closed there with `PqcUnavailable`.
+The PQC precompiles are inactive on mainnet, so every Ebb path, deposits included, fails closed there with `PqcUnavailable`. Ebb does nothing on mainnet today.
+
+The QoreX signing path has not been checked against a live QoreX signature (`TODO(qorex-probe)`). The E2E and drill runs sign with local ML-DSA-87 keys through the SDK.
 
 Future work: delegating a scoped, expiring session key with one ML-DSA statement, so the UI can sign many orders without a prompt each (R4 option b); a best-effort `fillBatch` (IR-1 I-1); a TWAP or sanity band for the solver's price (I-9); binding the key hash into the epoch so rotation is also a durable cancel-all (an L-2 option we didn't take); more relays and CoW-style direct matching.
 
@@ -288,4 +332,4 @@ Apps: [Fastify](https://fastify.dev) and `@fastify/cors`, [pino](https://getpino
 
 Ideas borrowed, not code: [UniswapX](https://github.com/Uniswap/UniswapX) for Dutch decay rounding toward the start value, a separate deadline and an exclusive-filler window; [CoW Protocol](https://cow.fi) for partial-fill rounding and pre-signing, which inspired verify-once; [1inch Fusion](https://1inch.io) for epoch-based mass cancel; [Permit2](https://github.com/Uniswap/permit2) for ordered withdrawal nonces; Uniswap v2 for the constant-product formula with a 0.3% fee in the demo AMM. Notes in [R6](docs/research/R6-prior-art.md). Of Plinth, the other intents project in this category, we read only the public README, never the code ([PLAN §1](docs/PLAN.md)).
 
-Ebb was built with Claude Code, with a human making the decisions. [AI_USAGE.md](AI_USAGE.md) describes the workflow and what went wrong.
+Ebb was built by Leo with Claude Code agents: Leo made the calls, the agents wrote most of the code. [AI_USAGE.md](AI_USAGE.md) says who did what and what went wrong.
