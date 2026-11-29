@@ -10,14 +10,13 @@
 
 ## What's on it
 
-- **The "ebb" wordmark.** Three receding waterlines (moon, tide-bright, tide), the same mark as `apps/web/src/components/Wordmark.tsx`.
-- **The tagline:** "Post-quantum Dutch-auction intents. A stolen ECDSA key moves nothing."
-- **A decaying price curve.** The order starts high, ebbs to the floor and holds until the deadline. A solver fills where the curve meets the market (the water line). It mirrors the app's tide chart on the Trade screen.
-- **"16/16 attacks refused · 0 tokens moved."** The live Q-Day drill on testnet (`deployments/attack-latest.json`): 16 attacks with a maker's stolen ECDSA key and a live window, each refused, with the tx hashes in the README.
-- **A lattice background** built from the same skewed 2-D basis as `apps/web/src/components/LatticeField.tsx` (a nod to the q-ary lattices under ML-DSA), with nodes lit in the app's pulse colours.
-- **Chips** for `pqcVerify 0x…0a01`, `pqcKeyStatus 0x…0a02` and scoped EVM windows.
+It is drawn as a page from the app's chart table: chart paper, navy ink, chart magenta for "now" and for refusals, inside a chart border with alternating latitude ticks.
 
-Colours and fonts are the web app's tokens (`apps/web/src/styles/index.css`): abyss `#050a12`, foam `#e8eef6`, moon `#f2c660`, tide `#3b8edb`, ok `#3dd69a`. Fonts are Schibsted Grotesk and IBM Plex Mono, loaded from Google Fonts (SIL OFL 1.1).
+The left half carries the wordmark (a sounding mark over the datum line), the line "Sixteen tries with a stolen key. Nothing moved.", one sentence on what Ebb is, and the drill header: Q-Day drill report, live on testnet, qorechain-diana, 2026-11-28, 23:33 UTC, not a real incident. Under it, the tally from `deployments/attack-latest.json`: 16/16 attacks refused, 0 tokens moved.
+
+The right half is a tide plot of one order in qUSD per qETH: start, the ebb, the floor drawn as chart datum, the AMM line, and the fill marked where the curve meets it. The curve is illustrative, not a recorded order. Below it are three entries from the drill's deck log (attempts 02, 07 and 14) with their real decoded errors.
+
+Ink `#13283b`, magenta `#a0196c`, slate `#43576a`, paper `#fafbfa`, datum water `#b9d0d3`. Type is Source Serif 4 for the wordmark and figures, Overpass for labels, IBM Plex Mono for errors and hashes (all SIL OFL 1.1). The design rationale and references are in `apps/web/DESIGN.md`.
 
 ## Re-rendering
 
