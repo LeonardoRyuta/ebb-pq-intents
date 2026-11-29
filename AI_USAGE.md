@@ -1,95 +1,70 @@
 # AI usage
 
-Ebb is an AI-native build. This file records honestly how AI was used: the workflow, what the AI generated, what the human decided and checked, and the safeguards we used. Items Leo still has to confirm are marked `TODO(Leo)`.
+Ebb was built by one human, Leo, working with [Claude Code](https://claude.com/claude-code) running Anthropic's Claude Opus model. TODO(Leo): confirm the team list matches the project form. TODO(Leo): confirm the exact model version(s) used.
 
-## Who did what
+Most of the code and most of the docs were written by AI agents. The human chose the idea, set the constraints, approved the plan, did every step that needed an account, a wallet or a judgement call, and has final say. This file describes how that worked, including what went wrong. Items Leo still has to confirm are marked `TODO(Leo)`.
 
-| | |
-|---|---|
-| **Human** | Leo (solo team). TODO(Leo): confirm the team list matches the project form |
-| **AI** | [Claude Code](https://claude.com/claude-code) running Anthropic's Claude Opus model. TODO(Leo): confirm the exact model version(s) used |
-| **Role split** | Claude acted as an **orchestrator**. It planned the work, wrote the spec, and ran parallel sub-agents in isolated git worktrees. Leo made the decisions, did the manual steps, and gives final approval |
+## How the work was organised
 
-## Workflow
+One Claude session acted as orchestrator. It planned, wrote the spec, launched sub-agents, merged their work into `main` after their tests passed, and kept the decision log. The sub-agents ran in parallel, each in its own git worktree, so they couldn't step on each other's files.
 
-1. **Research (tracks R1–R8, run as parallel sub-agents).**
-   - R1: hackathon rules, rubric, submission form and competitors.
-   - R2: QoreChain's EVM lane, windows and precompiles.
-   - R3: the `@qorechain/*` SDKs.
-   - R4/R7: the QoreX wallet, the QCAI audit, the faucet and the explorer.
-   - R5: the workshop repo, line by line.
-   - R6: prior art (UniswapX, CoW, 1inch, Permit2), concepts only.
-   - R8: a live testnet spike that measured gas and verified the message format, window scoping and `ecrecover` gating.
+Research came first, as eight parallel tracks. R1 covered the hackathon rules, rubric, submission form and competitors; R2 QoreChain's EVM lane, windows and precompiles; R3 the `@qorechain/*` SDKs; R4/R7 the QoreX wallet, the QCAI audit, the faucet and the explorer; R5 the workshop repo, line by line; R6 prior art (UniswapX, CoW, 1inch, Permit2), concepts only. R8 was a live testnet spike: it measured gas and checked the message format, window scoping and `ecrecover` gating against the real chain. The orchestrator consolidated them into [`docs/RESEARCH.md`](docs/RESEARCH.md), including a table of assumptions that turned out wrong. Raw notes, with sources and access dates, are in [`docs/research/`](docs/research/).
 
-   The orchestrator consolidated these into [`docs/RESEARCH.md`](docs/RESEARCH.md), with a table of assumptions that turned out wrong. Raw notes, with sources and access dates, are in [`docs/research/`](docs/research/).
-2. **Plan, then human approval.** The AI wrote [`docs/PLAN.md`](docs/PLAN.md): architecture, threat model summary, test plan, workstreams, risks and fallbacks. Leo approved it on 2026-11-28 and chose the name and the demo hosting.
-3. **Spec first.** [`docs/SPEC.md`](docs/SPEC.md) is the single source of truth for the order struct, hash, signed bytes and relay API. Every workstream built against it. Changes go through the orchestrator and are logged in [`docs/DECISIONS.md`](docs/DECISIONS.md).
-4. **Build workstreams (parallel sub-agents, one git worktree each):**
-   - W1: contracts and tests.
-   - W2: SDK and CLI.
-   - W3: relay and solver.
-   - W4: web app.
-   - W5: testnet E2E and attack scripts.
-   - W6: docs and submission package.
-   - W7: an **independent AI security reviewer**, a fresh agent that hadn't written the code.
+R8 mattered most. The docs and the chain disagreed in several places, and where they did, we went with the chain: `pqcKeyStatus` returns four outputs, not the three in `@qorechain/evm@0.14`'s ABI; `ecrecover` from a PQC-registered account returns `address(0)` without a live window; a reverting precompile burns all forwarded gas. Each of those became a design decision or a test.
 
-   The orchestrator merged each workstream into `main` after its tests passed.
-5. **Review and audit loop.** W7's findings ([`docs/audit/internal-review-1.md`](docs/audit/internal-review-1.md)) were triaged into SPEC changes and fixes. The two-stage QCAI audit runs on the draft and on the final code ([`docs/AUDIT.md`](docs/AUDIT.md)).
+Then the plan. The orchestrator wrote [`docs/PLAN.md`](docs/PLAN.md) (architecture, threat model summary, test plan, workstreams, risks, fallbacks). Leo approved it on 2026-11-28, chose the name, and chose a local-only demo.
 
-## What the AI generated
+Then the spec. [`docs/SPEC.md`](docs/SPEC.md) defines the order struct, the hash, the signed bytes and the relay API, and every workstream built against it. Changes went through the orchestrator and into [`docs/DECISIONS.md`](docs/DECISIONS.md). Writing the spec first is what let four agents build the contracts, SDK, relay and UI at the same time without drifting apart.
 
-- **Most of the code:** Solidity contracts and libraries, the Foundry test suites (unit, fuzz, invariant, attacker, real-signature, cross-language), the ffi helpers, the TypeScript SDK, CLI, relay, solver and web app.
-- **Most of the docs:** the research notes and synthesis, PLAN, SPEC, DECISIONS, the READMEs, THREAT_MODEL, ARCHITECTURE, AUDIT, this file, the video script and the submission text.
-- **The featured image** (`docs/assets/featured.html`, rendered to PNG).
-- **The design decisions it proposed,** each of which Leo accepted or changed:
-  - Funds in the settlement contract.
-  - The pubkey read from `pqcKeyStatus` rather than passed in calldata.
-  - The verify-once cache bound to `keccak256(pubkey)`.
-  - Per-maker cancellation.
-  - Fail-closed precompile wrappers with gas caps.
-  - Scoped windows for the bots.
+The build workstreams were W1 contracts and tests, W2 SDK and CLI, W3 relay and solver, W4 web app, W5 testnet E2E and attack scripts, and W6 docs and the submission package. W7 was an independent security reviewer: a fresh agent that had not written any of the code. Near the end, another fresh agent cloned the repo and followed only the README, to find out whether a stranger could run it.
 
-## What the human decided, did or verified
+## Checks on the AI's work
 
-- **The idea and product spec:** post-quantum Dutch-auction intents with solvers, for the Post-Quantum dApp track.
-- **The constraints:** testnet only; secrets never in the repo or in AI context (keys stay in `~/.config/ebb/*.env`, mode 600, and in QoreX); MIT license; **no copied code** (prior art and workshop patterns are reimplemented and credited); commit attribution trailers off.
-- **Approvals:** the plan, the name **"Ebb"** (chosen after the "Lattice"/LatticePay clash), and a **local-only demo** instead of public hosting.
-- **Manual steps no AI could or should do:**
-  - Signing in to the QoreChain dashboard and claiming faucet funds.
-  - Installing and setting up the QoreX wallet and its accounts.
-  - Running the `signArbitrary` probe. TODO(Leo): confirm it was done, and when.
-  - Pasting the flattened contracts into the QCAI AI Audit and exporting the reports (stage 1 and stage 2). TODO(Leo): confirm the dates.
-  - Recording the video. TODO(Leo).
-  - Submitting the form. TODO(Leo).
-- **Final approval** of the code, the docs and the submission package. TODO(Leo): confirm the date.
+Agents write plausible code with confident comments, so the process was built to catch an agent being wrong.
 
-## Safeguards against AI error
+Cross-language vectors. The SDK generates `contracts/test/fixtures/sdk-vectors.json` with real signatures, and `CrossLang.t.sol` checks the Solidity side against it; `pnpm --filter @ebb/sdk gen-vectors --check` fails if the file is stale. If TypeScript and Solidity disagree by one byte on a signed message or hash, a test fails.
 
-| Safeguard | What it catches | Where |
-|---|---|---|
-| **Spec first**, one source of truth | Drift between contracts, SDK, relay and UI built in parallel | `docs/SPEC.md`, `docs/DECISIONS.md` |
-| **Cross-language test vectors** with real signatures | TS and Solidity disagreeing by one byte on the signed message or hash | `contracts/test/fixtures/sdk-vectors.json`, `CrossLang.t.sol`, `pnpm --filter @ebb/sdk gen-vectors --check` |
-| **Real-signature tests** | A mock that would accept anything (the workshop's stand-in accepts `keccak("ok"‖pk‖msg)`) | `RealSignatures.t.sol` (committed real ML-DSA-87 triples), and ffi mode, which re-runs the unit suites with `@noble/post-quantum` |
-| **Live testnet verification** of the assumptions | Wrong ABIs or conventions taken from docs | R8: the 4-output `pqcKeyStatus`, the message format accepted by the real `pqcVerify`, window scoping, `ecrecover` returning `address(0)` |
-| **An attacker test suite** | Authority leaks to `msg.sender` or the ECDSA key | `QDayAttack.t.sol` |
-| **Invariants and fuzzing** | Accounting and rounding bugs | `invariant/`, `Decay.t.sol`, `EbbMessages.t.sol` |
-| **An independent AI reviewer** (W7) | Blind spots of the agent that wrote the code | `docs/audit/internal-review-1.md`: 1 Medium, 3 Low, 9 Info |
-| **Two-stage QCAI audit** | An outside automated review of draft and final | `docs/AUDIT.md` |
-| **gitleaks** pre-commit hook plus a CI job, with QoreChain-specific rules (`QRC1-` recovery codes) | Committed secrets | `.githooks/pre-commit`, `.gitleaks.toml`, `.github/workflows` |
-| **"State nothing untrue"** rule for docs | Invented numbers | Every number cites a research file, a test or the contract. Anything unknown is marked `TODO` |
+Real signatures. The workshop's precompile stand-in accepts `keccak("ok"‖pk‖msg)`, which would let a test pass against code that checks nothing. `RealSignatures.t.sol` carries committed real ML-DSA-87 triples, and ffi mode re-runs the unit suites with `@noble/post-quantum` signing and verifying for real.
 
-## Limitations and known weaknesses
+An attacker suite. `QDayAttack.t.sol` gives the attacker the maker's ECDSA key or a solver's key and tries to move funds, so any authority that leaks to `msg.sender` fails a test. Invariants and fuzzing (`invariant/`, `Decay.t.sol`, `EbbMessages.t.sol`) cover accounting and rounding.
 
-- **AI-written code was reviewed by AI and by automated tools.** Leo reviewed the decisions and the outputs, but there was no line-by-line human audit of all the code. TODO(Leo): describe what you reviewed by hand. W7 and QCAI are both AI reviewers, so their blind spots may overlap.
-- **The research notes rely on public docs and pages as of 2026-11-28.** Where the docs disagreed with the chain, the chain won (R8). Some items stayed unverified when written (for example, the exact QoreX `signArbitrary` result shape: `TODO(qorex-probe)`).
-- **The AI made mistakes that the process caught:**
-  - The SPEC-as-written allowed cross-maker cancel griefing. W1 caught it and fixed it before stage 2.
-  - "Key rotation is an emergency cancel-all" was overstated. W7 caught it (L-2).
-  - Credits to accounts without a PQC key (M-1) went unnoticed until W7. It is now fixed and tested.
-  
-  These were kept as honest findings in AUDIT.md rather than hidden.
-- **Commit history doesn't show the AI's role.** Leo disabled the AI attribution trailers (`Co-Authored-By`) on commits and PRs on purpose (`.claude/settings.json`, logged in `docs/DECISIONS.md`). **This file is where AI use is documented instead.**
+An independent reviewer. W7 read the contracts line by line, ran both test modes and wrote 7 PoC tests ([`docs/audit/internal-review-1.md`](docs/audit/internal-review-1.md)). It found 1 Medium, 3 Low and 9 Info. The two-stage QCAI audit adds an outside automated review of the draft and the final code ([`docs/AUDIT.md`](docs/AUDIT.md)).
 
-## Reproducing the workflow
+A live drill. The attack script runs the Q-Day scenarios against the deployed contracts and records every tx hash.
 
-The plan, spec, decisions log, research notes and review report are all committed, so the reasoning behind each design choice can be traced. The prompts and agent transcripts themselves are not in the repo. TODO(Leo): decide whether to publish an excerpt.
+Secrets. Keys stay in `~/.config/ebb/*.env` (mode 600) and in QoreX, never in the repo or in an agent's context. A gitleaks pre-commit hook and CI job, with QoreChain-specific rules for `QRC1-` recovery codes, block accidental commits (`.githooks/pre-commit`, `.gitleaks.toml`, `.github/workflows`).
+
+A docs rule: state nothing untrue. Every number cites a research file, a test, the contract or a file in `deployments/`, and anything unknown is marked `TODO`.
+
+## What went wrong
+
+The SPEC as first written keyed cancellation by order hash alone, so any maker could sign a CANCEL naming someone else's order and freeze it. W1 caught this in its own review, fixed it with per-maker cancellation (`72bd26c`), and kept the original in the stage-1 audit draft so it would show up as an honest finding (B-1 in AUDIT.md). The fix changed the contract's ABI, and the relay, built in parallel against the old shape, had to follow (`4cd129c`).
+
+W7 found M-1, the most serious bug in the project. The contract would credit an internal balance to an address with no PQC key, and on QoreChain whoever registers that address's first key owns it. No test written by the builder agents tried an unregistered or contract recipient; W7 listed those as missing negative tests. The fix is in `45c4b5b`, and the live drill shows the difference: 14/16 refused on the old deployment, 16/16 on the new one. W7 also showed that "key rotation is an emergency cancel-all", a claim the agents had written into the docs and test names, was false (L-2).
+
+Agents started the relay, solvers and Vite dev server for testing and left them running overnight. On Windows, stopping the parent shell leaves the `node.exe` children alive, still holding the relay and web ports. We added `scripts/dev/stop.ps1` (`d13804d`), which finds the processes by command line.
+
+The fresh-clone tester found that the README didn't work for a stranger: the `register` command, faucet instructions, port overrides, the mock/live auto-switch, the requirements list, the reproduction path, the Attack console numbering and the unfunded-order behaviour were all missing or wrong (`edcdec3`).
+
+Leo looked at the first version of the web UI and the docs and called them "AI slop". He was right. The UI went back to a design agent for a redo, and the docs were rewritten into the version you are reading: shorter, with the repetition and the marketing tone taken out. That was a human judgement no check in the pipeline would have made.
+
+## What the human decided and did
+
+Leo chose the idea (post-quantum Dutch-auction intents with solvers, for the Post-Quantum dApp track) and set the constraints: testnet only; secrets never in the repo or in AI context; MIT; no copied code, with prior art and workshop patterns reimplemented and credited; commit attribution trailers off. He approved the plan, the name "Ebb" (after "Lattice" clashed with LatticePay) and the local-only demo instead of public hosting. Each design proposal from the agents was accepted or changed by him: funds in the settlement contract, the pubkey read from `pqcKeyStatus` instead of calldata, the verify-once cache bound to `keccak256(pubkey)`, per-maker cancellation, fail-closed precompile wrappers with gas caps, scoped windows for the bots.
+
+He did the steps no AI could or should do:
+- signing in to the QoreChain dashboard and claiming faucet funds;
+- installing QoreX and setting up its accounts;
+- running the `signArbitrary` probe. TODO(Leo): confirm it was done, and when;
+- pasting the flattened contracts into the QCAI AI Audit and exporting the stage-1 and stage-2 reports. TODO(Leo): confirm the dates;
+- recording the video. TODO(Leo);
+- submitting the form. TODO(Leo);
+- final approval of the code, the docs and the submission package. TODO(Leo): confirm the date.
+
+## Limits of this process
+
+AI-written code was reviewed by AI and by automated tools. Leo reviewed the decisions and the outputs, but nobody audited all of the code line by line by hand. TODO(Leo): describe what you reviewed by hand. W7 and QCAI are both AI reviewers, so their blind spots may overlap.
+
+The research relies on public docs and pages as of 2026-11-28. Some items were still unverified when written, for example the exact shape of a QoreX `signArbitrary` result (`TODO(qorex-probe)`).
+
+Commit history doesn't show the AI's role. Leo turned off the `Co-Authored-By` attribution trailers on commits and PRs on purpose (`.claude/settings.json`, logged in `docs/DECISIONS.md`), so this file is the record instead. The plan, spec, decision log, research notes and review report are all committed, so the reasoning behind each choice can be traced. The prompts and agent transcripts are not in the repo. TODO(Leo): decide whether to publish an excerpt.
