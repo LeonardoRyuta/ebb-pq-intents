@@ -2,7 +2,7 @@
 
 Researched 2026-11-28 from the npm tarballs (`npm pack`, extracted, nothing executed from them except the benchmark below, installed with `--ignore-scripts`). The source is the shipped `dist/*.d.ts` and `dist/*.js`, plus the GitHub release notes of `qorechain/qorechain-sdk` and the workshop `qorechain/build-before-qday/workshop-2/01-qday-vault`.
 
-Scratch artefacts (not in the repo): `C:\Users\leona\AppData\Local\Temp\claude\5d4705f791b2dba3\2b28fd57-623e-4975-892e-5b88b3bd047c\scratchpad\r3\` (`pkgs\` holds the extracted tarballs, `workshop\` the workshop files, `scripts\bench.mjs` and `scripts\bench-output.txt` the benchmark, and `scripts\out\` the esbuild bundles).
+Scratch artefacts (not in the repo): `<local scratch dir>\r3\` (`pkgs\` holds the extracted tarballs, `workshop\` the workshop files, `scripts\bench.mjs` and `scripts\bench-output.txt` the benchmark, and `scripts\out\` the esbuild bundles).
 
 ## TL;DR
 

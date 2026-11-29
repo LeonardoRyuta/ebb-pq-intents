@@ -1,7 +1,7 @@
 # R5: QoreChain "Build Before Q-Day" workshop repo study
 
 - Source: https://github.com/qorechain/build-before-qday, shallow clone at commit `e8e7b93` (2026-11-27).
-- Local copy (scratch, not durable): `C:\Users\leona\AppData\Local\Temp\claude\5d4705f791b2dba3\2b28fd57-623e-4975-892e-5b88b3bd047c\scratchpad\repos\build-before-qday`
+- Local copy (scratch, not durable): `<local scratch dir>\repos\build-before-qday`
 - Also inspected: the published typings of `@qorechain/sdk@0.14.0` and `@qorechain/evm@0.14.0` (via `npm pack`, nothing installed).
 - **License: Apache-2.0** (the repo LICENSE, the SPDX headers in `QDayVault.sol` and its test, and both npm packages). Some files carry `SPDX: MIT` (`QDayGuestbook.sol`, `CrossVmCheckout.sol` and its test). Under our rule (code reuse only for MIT or Apache) **we may reuse code**. Apache-2.0 still requires us to keep the license and copyright notice, mark modified files, and carry over any NOTICE file (the repo has none). Plan: credit the repo in `README` / `NOTICE` and keep the SPDX headers on any file we derive.
 

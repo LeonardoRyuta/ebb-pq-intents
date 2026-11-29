@@ -2,7 +2,7 @@
 
 Reviewer: W7, an independent reviewer who did not write this code. Date: 2026-11-28. Commit: `main` (clean tree).
 Scope: `contracts/src/**` and `contracts/test/**`.
-Method: a manual line-by-line read against `docs/SPEC.md`, `docs/PLAN.md` §2–3 and R2/R4/R8, then `forge test` in both modes and throwaway PoC tests in a scratch copy. The PoC file is `W7Poc.t.sol`, kept outside the repo at `C:\Users\leona\AppData\Local\Temp\claude\5d4705f791b2dba3\2b28fd57-623e-4975-892e-5b88b3bd047c\scratchpad\w7\test\W7Poc.t.sol`.
+Method: a manual line-by-line read against `docs/SPEC.md`, `docs/PLAN.md` §2–3 and R2/R4/R8, then `forge test` in both modes and throwaway PoC tests in a scratch copy. The PoC file is `W7Poc.t.sol`, kept outside the repo at `<local scratch dir>\w7\test\W7Poc.t.sol`.
 
 ## Summary
 

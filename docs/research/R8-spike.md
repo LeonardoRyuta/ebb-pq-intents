@@ -2,7 +2,7 @@
 
 Date: 2026-11-28. Network: `qorechain-diana`, EVM chain id 9800 (`eth_chainId` = `0x2648`).
 Throwaway spike code lives outside the repo, in the session scratchpad (`spike/`). Keys exist only in
-`~/.config/lattice-spike/.env`, and no secret appears here.
+`~/.config/<spike-dir>/.env`, and no secret appears here.
 Packages: `@qorechain/sdk` 0.14.0, `@qorechain/evm` 0.14.0, `@qorechain/qoresign` 0.2.0, `@noble/post-quantum` 0.7.1, viem 2, solc-js 0.8.39, Foundry 1.10.1 (cast).
 
 Endpoints, all verified: EVM `https://evm-testnet.qore.host`, REST `https://api-testnet.qore.host`, RPC `https://rpc-testnet.qore.host` (CometBFT 0.38.26).
