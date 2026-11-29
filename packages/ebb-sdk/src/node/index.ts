@@ -4,6 +4,9 @@
  * Never import this from browser code.
  */
 export * from "./account.js";
+export * from "./classify.js";
 export * from "./cosmos.js";
 export * from "./deployments.js";
+export * from "./sender.js";
+export * from "./txchain.js";
 export * from "./window.js";

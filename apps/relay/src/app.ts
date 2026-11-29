@@ -46,7 +46,7 @@ export interface AppDeps {
 
 export const BODY_LIMIT_BYTES = 64 * 1024;
 
-const SOLVER_KINDS = ["quote", "fill", "skip", "window", "error"] as const;
+const SOLVER_KINDS = ["quote", "fill", "skip", "idle", "window", "error"] as const;
 const SOLVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/;
 
 function bucketOf(method: string, url: string): keyof typeof DEFAULT_RATE_RULES | undefined {

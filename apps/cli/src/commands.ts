@@ -38,6 +38,7 @@ import {
   type SendPlan,
   sendThroughWindow,
 } from "./context.js";
+import { DEMO_KEY_WARNING, demoKeyFileBody, writeDemoKeyFile } from "./demokey.js";
 import { buildOrder } from "./orderspec.js";
 import { parseAmount, parseDuration, parseTokenAmount, splitList, toJson } from "./util.js";
 
@@ -135,6 +136,36 @@ export function registerCommands(program: Command): void {
         out(
           `  PQC (on chain): ${chain.usable ? `usable (keyHash ${chain.keyHash})` : "not usable for Ebb (needs registered + ML-DSA-87 + proven)"}`,
         );
+    });
+
+  account
+    .command("export-demo-key <name>")
+    .description("write the ML-DSA key file for the web app's demo signer (THROWAWAY TESTNET ACCOUNTS ONLY)")
+    .requiredOption("--out <file>", "where to write the key file (mode 600)")
+    .option("--force", "overwrite an existing file")
+    .action(async (name: string, o: Opts, cmd: Command) => {
+      const ctx = ctxOf(cmd);
+      const acc = await ctx.loadAccount(name);
+      const [rpcChainId, status] = await Promise.all([
+        ctx.publicClient.getChainId(),
+        readKeyStatus(ctx.publicClient, acc.evm),
+      ]);
+      const body = demoKeyFileBody({
+        address: acc.evm,
+        publicKey: acc.pqcPublicKey,
+        secretKey: acc.unified.pqc.secretKey,
+        network: ctx.network,
+        rpcChainId,
+        status,
+      });
+      writeDemoKeyFile(o.out as string, body, o.force === true);
+      info("");
+      info(`!!! ${DEMO_KEY_WARNING}`);
+      info("");
+      if (json(cmd)) return out(toJson({ address: acc.evm, file: o.out, keyHash: status.keyHash }));
+      out(
+        `wrote demo key for ${acc.evm} to ${o.out as string} (keyHash ${status.keyHash}, matches the chain)`,
+      );
     });
 
   program

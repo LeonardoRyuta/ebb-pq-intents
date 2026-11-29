@@ -90,6 +90,36 @@ describe("SSE /events", () => {
     expect(got[2]).toBe('id: 3\nevent: epoch\ndata: {"c":3}\n\n');
     hub.close();
   });
+
+  it("sends a late joiner the solver backlog (ring + latest window per solver) in order, before live events", () => {
+    const hub = new SseHub({ heartbeatMs: 0, solverBacklogSize: 3 });
+    hub.broadcast("window", { source: "solver", solver: "solver1", kind: "window", details: { n: 1 } }); // id 1
+    hub.broadcast("window", { source: "relay", kind: "window" }); // id 2
+    hub.broadcast("order", { type: "new" }); // id 3: not part of the solver backlog
+    hub.broadcast("solver", { source: "solver", solver: "solver1", kind: "quote" }); // id 4
+    hub.broadcast("window", { source: "solver", solver: "solver2", kind: "window" }); // id 5
+    hub.broadcast("solver", { source: "solver", solver: "solver2", kind: "idle" }); // id 6
+    hub.broadcast("solver", { source: "solver", solver: "solver1", kind: "skip" }); // id 7
+    // the ring (size 3) holds 5, 6, 7; the latest windows are solver1 → 1, relay → 2, solver2 → 5
+    expect(hub.solverBacklog().map((e) => e.id)).toEqual([1, 2, 5, 6, 7]);
+
+    const got: string[] = [];
+    hub.add({ write: (c) => got.push(c) > 0, end: () => undefined });
+    hub.broadcast("fill", { live: true }); // id 8
+    const ids = got.slice(1).map((c) => Number(/^id: (\d+)/.exec(c)?.[1]));
+    expect(ids).toEqual([1, 2, 5, 6, 7, 8]);
+    expect(got[1]).toContain("event: window");
+
+    // a newer window status for solver1 replaces the old one in the backlog
+    hub.broadcast("window", { source: "solver", solver: "solver1", kind: "window", details: { n: 2 } }); // id 9
+    expect(hub.solverBacklog().map((e) => e.id)).toEqual([2, 5, 6, 7, 9]); // ring 6, 7, 9; id 1 dropped
+
+    // a reconnect with Last-Event-ID gets the plain history instead (no duplicate backlog)
+    const again: string[] = [];
+    hub.add({ write: (c) => again.push(c) > 0, end: () => undefined }, 7);
+    expect(again.slice(1).map((c) => Number(/^id: (\d+)/.exec(c)?.[1]))).toEqual([8, 9]);
+    hub.close();
+  });
 });
 
 describe("POST /solver/log", () => {

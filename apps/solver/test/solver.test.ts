@@ -9,6 +9,7 @@ import {
   type OrderState,
   ZERO_ADDRESS,
 } from "@ebb/sdk";
+import type { SendResult, TxRequest, WindowedSender } from "@ebb/sdk/node";
 import { decodeFunctionData, keccak256 } from "viem";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,10 +19,10 @@ import {
   fillCalldataBytes,
   planBatches,
 } from "../src/batch.js";
+import { formatUnitsGrouped, windowHeartbeatDetails } from "../src/heartbeat.js";
 import type { Head, Market } from "../src/market.js";
 import type { BookOrder, SolverLogEntry } from "../src/relay.js";
 import { parseBook } from "../src/relay.js";
-import type { SendResult, TxRequest, WindowedSender } from "../src/sender.js";
 import { defaultConfig, Solver } from "../src/solver.js";
 
 const ME: Address = "0x4000000000000000000000000000000000000004";
@@ -119,7 +120,9 @@ class FakeSender {
   async drain() {}
 }
 
-function setup(opts: { minProfitBps?: number; rebalance?: boolean; me?: Address } = {}) {
+function setup(
+  opts: { minProfitBps?: number; rebalance?: boolean; me?: Address; clock?: { t: number } } = {},
+) {
   const market = new FakeMarket();
   const sender = new FakeSender();
   const logs: SolverLogEntry[] = [];
@@ -139,7 +142,7 @@ function setup(opts: { minProfitBps?: number; rebalance?: boolean; me?: Address 
       book: async () => ({ orders, rejected: 0 }),
       sender: sender as unknown as WindowedSender,
       log: (e) => logs.push(e),
-      now: () => 0,
+      now: () => opts.clock?.t ?? 0,
     },
   );
   return { market, sender, logs, solver, setOrders: (o: BookOrder[]) => (orders = o) };
@@ -292,6 +295,55 @@ describe("solver tick", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(sender.sent.map((s) => s.to)).toEqual([SETTLEMENT, AMM]);
     expect(sender.sent[1]?.label).toBe("rebalance swap");
+  });
+});
+
+describe("status lines for the UI", () => {
+  it("emits an idle line at most every 30 s while nothing is profitable, with the AMM price", async () => {
+    const clock = { t: 1_000_000 };
+    const { solver, logs, market, setOrders } = setup({ clock });
+    market.ammRate = 3_177n;
+    setOrders([]);
+    await solver.tick();
+    await solver.tick();
+    const idle = logs.filter((l) => l.kind === "idle");
+    expect(idle).toHaveLength(1);
+    expect(idle[0]?.details?.message).toBe("watching 0 open orders · AMM 3,177.00");
+    clock.t += 30_000;
+    setOrders([book(order({ startBuyAmount: 9_000_000_000n, endBuyAmount: 9_000_000_000n }))]); // unprofitable
+    await solver.tick();
+    const all = logs.filter((l) => l.kind === "idle");
+    expect(all).toHaveLength(2);
+    expect(all[1]?.details).toMatchObject({ openOrders: 1, message: "watching 1 open order · AMM 3,177.00" });
+  });
+
+  it("formats window heartbeats and grouped amounts", () => {
+    expect(formatUnitsGrouped(3_177_701_234n, 6, 2)).toBe("3,177.70");
+    expect(formatUnitsGrouped(5n, 6, 2)).toBe("0.00");
+    expect(formatUnitsGrouped(1_234_567_890_000n, 6, 0)).toBe("1,234,567");
+    const d = windowHeartbeatDetails({
+      found: true,
+      live: true,
+      openedHeight: 10n,
+      expiryHeight: 3610n,
+      maxTxs: 200n,
+      usedTxs: 3n,
+      maxValue: 45_000_000n,
+      usedValue: 202_500n,
+      remainingBlocks: 3412n,
+      remainingTxs: 197n,
+      remainingValue: 44_797_500n,
+      nativeOnly: false,
+      allowedTargets: [SETTLEMENT, AMM],
+    });
+    expect(d).toMatchObject({
+      event: "heartbeat",
+      live: true,
+      remainingBlocks: "3412",
+      remainingTxs: "197",
+      remainingValueUqor: "44797500",
+      message: "window live · 3412 blocks · 197 txs · 44.79 QOR left",
+    });
   });
 });
 

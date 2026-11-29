@@ -25,6 +25,7 @@ import {
   MAX_WINDOW_TXS,
   parseWindowStatus,
   type WindowErrorKind,
+  type WindowLike,
   type WindowRequirement,
   windowSatisfies,
 } from "../window.js";
@@ -37,7 +38,7 @@ export interface WindowOpenParams {
   maxTxs: bigint | number;
   /** > 0 uqor; bounds Σ(value + gasLimit × maxFeePerGas) of admitted txs. */
   maxValueUqor: bigint;
-  /** ≤ 16 recipients. Empty/absent = unscoped (needed only for contract creation). */
+  /** ≤ 16 recipients. Empty/absent = unscoped: admits every recipient and contract creation (needed to deploy). */
   allowedTargets?: readonly Address[];
 }
 
@@ -111,7 +112,7 @@ export function checkOpenParams(p: WindowOpenParams): Required<WindowOpenParams>
   return { blocks, maxTxs, maxValueUqor: p.maxValueUqor, allowedTargets: targets };
 }
 
-export class WindowManager {
+export class WindowManager implements WindowLike {
   readonly #backend: WindowBackend;
   readonly #defaults: WindowOpenParams;
   readonly #pollMs: number;
@@ -186,7 +187,9 @@ export class WindowManager {
         remainingTxs: current.remainingTxs.toString(),
         remainingValue: current.remainingValue.toString(),
       });
-      const res = await this.#openLocked(req.open ?? {});
+      const res = await this.#openLocked(
+        req.unscoped ? { ...req.open, allowedTargets: [] } : (req.open ?? {}),
+      );
       if (!windowSatisfies(res.window, need)) {
         throw new Error(
           "the newly opened window does not satisfy the requirement; raise the open parameters",

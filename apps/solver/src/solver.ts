@@ -19,12 +19,13 @@ import {
   MINI_AMM_ABI,
   normalizeOrder,
 } from "@ebb/sdk";
+import type { SendResult, WindowedSender } from "@ebb/sdk/node";
 import { encodeFunctionData, maxUint256 } from "viem";
 import { type BatchLimits, type Candidate, DEFAULT_BATCH_LIMITS, planBatches } from "./batch.js";
+import { formatUnitsGrouped, HEARTBEAT_INTERVAL_MS } from "./heartbeat.js";
 import type { Market } from "./market.js";
 import { assessProfit, gasCostInQusd, minusBps, planFill, type SkipReason } from "./pricing.js";
 import type { BookOrder, SolverLogEntry, SolverLogKind } from "./relay.js";
-import type { SendResult, WindowedSender } from "./sender.js";
 
 export interface SolverConfig {
   /** Label in logs (the account name, e.g. `solver1`). */
@@ -45,6 +46,8 @@ export interface SolverConfig {
   gasModel: { withSig: bigint; cached: bigint };
   batch: BatchLimits;
   dryRun: boolean;
+  /** Emit an `idle` line at most this often while nothing is profitable. */
+  idleIntervalMs: number;
 }
 
 export interface SolverDeps {
@@ -84,6 +87,7 @@ export function defaultConfig(
     gasModel: DEFAULT_GAS_MODEL,
     batch: DEFAULT_BATCH_LIMITS,
     dryRun: false,
+    idleIntervalMs: HEARTBEAT_INTERVAL_MS,
     ...base,
   };
 }
@@ -119,6 +123,7 @@ export class Solver {
   #busy = false;
   #wake = false;
   #headNumber = 0n;
+  #lastIdleAt = Number.NEGATIVE_INFINITY;
 
   constructor(cfg: SolverConfig, deps: SolverDeps) {
     this.cfg = cfg;
@@ -286,7 +291,11 @@ export class Solver {
       chosen.push(pick);
     }
     report.profitable = chosen.length;
-    if (chosen.length === 0) return report;
+    if (chosen.length === 0) {
+      await this.#maybeIdle(orders.length);
+      return report;
+    }
+    this.#lastIdleAt = (this.#d.now ?? Date.now)();
 
     const byHash = new Map(chosen.map((c) => [c.book.orderHash, c]));
     const batches = planBatches(
@@ -307,6 +316,31 @@ export class Solver {
       report.sent += await this.execute(items);
     }
     return report;
+  }
+
+  /** At most every `idleIntervalMs` while nothing is profitable: "watching N open orders · AMM 3,177.70". */
+  async #maybeIdle(openOrders: number): Promise<void> {
+    const now = (this.#d.now ?? Date.now)();
+    if (now - this.#lastIdleAt < this.cfg.idleIntervalMs) return;
+    this.#lastIdleAt = now;
+    const { qUSD, qETH } = this.cfg.tokens;
+    let ammPrice: string | undefined;
+    if (qUSD && qETH && this.cfg.amm) {
+      try {
+        ammPrice = formatUnitsGrouped(await this.#d.market.ammOut(qETH, 10n ** 18n), 6, 2);
+      } catch {
+        ammPrice = undefined;
+      }
+    }
+    const noun = openOrders === 1 ? "order" : "orders";
+    this.#emit("idle", {
+      details: {
+        message: `watching ${openOrders} open ${noun}${ammPrice ? ` · AMM ${ammPrice}` : ""}`,
+        openOrders,
+        ...(ammPrice ? { ammQusdPerQeth: ammPrice } : {}),
+        minProfitBps: this.cfg.minProfitBps,
+      },
+    });
   }
 
   async #quote(
