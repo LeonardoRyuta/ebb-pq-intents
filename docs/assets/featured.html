@@ -1,160 +1,173 @@
 <!doctype html>
-<!-- Ebb featured image (1920x1080, 16:9). Render: see docs/FEATURED_IMAGE.md. Colours and fonts match apps/web/src/styles/index.css. MIT. -->
+<!-- Ebb featured image (1920x1080, 16:9), drawn as a chart sheet in the web app's "chart table" language
+     (apps/web/DESIGN.md). Render: see docs/FEATURED_IMAGE.md. Facts come from deployments/attack-latest.json. MIT. -->
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <title>Ebb featured image</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=block" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,600&family=IBM+Plex+Mono:wght@400;500&display=block" rel="stylesheet" />
 <style>
   :root {
-    --abyss: #050a12; --deep: #0a1320; --shoal: #0f1b2c; --line: #1c2b42; --line-strong: #2b3e5b;
-    --foam: #e8eef6; --mist: #9aabc0; --haze: #6b7d95;
-    --moon: #f2c660; --tide: #3b8edb; --tide-bright: #6cb6f5; --tide-deep: #143e6b;
-    --ok: #3dd69a; --bad: #ff6270;
+    --paper: #f1f4f2; --sheet: #fafbfa; --ink: #13283b; --ink-2: #43576a; --ink-3: #516375;
+    --shoal: #cfe5ec; --shoal-deep: #a9cfdd; --grid: #d9e6e6; --grid-major: #b9d0d3; --rule: #bfcbd0;
+    --magenta: #a0196c; --fix: #2d6a3e;
   }
-  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--abyss); }
-  body { font-family: "Schibsted Grotesk", system-ui, sans-serif; color: var(--foam); -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); }
+  body { font-family: "Overpass", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .serif { font-family: "Source Serif 4", Georgia, serif; font-variant-numeric: tabular-nums lining-nums; }
+  .mono { font-family: "IBM Plex Mono", monospace; }
   .stage { position: relative; width: 1920px; height: 1080px; }
-  svg.bg { position: absolute; inset: 0; }
-  .copy { position: absolute; left: 140px; top: 190px; width: 880px; }
-  .mark { display: flex; align-items: center; gap: 34px; }
-  .word { font-weight: 900; font-size: 236px; letter-spacing: -0.055em; line-height: 0.9; }
-  .tag { margin-top: 48px; font-size: 47px; font-weight: 600; line-height: 1.16; letter-spacing: -0.012em; }
-  .tag em { font-style: normal; color: var(--moon); }
-  .sub { margin-top: 30px; font-size: 29px; color: var(--mist); line-height: 1.45; max-width: 800px; }
-  .chips { position: absolute; left: 140px; bottom: 110px; display: flex; gap: 14px; }
-  .chip { font-family: "IBM Plex Mono", monospace; font-size: 20px; color: var(--mist); padding: 12px 20px;
-          border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(10,19,32,0.78); }
-  .chip b { color: var(--foam); font-weight: 600; }
-  .card { position: absolute; right: 130px; top: 150px; width: 760px; height: 560px; border-radius: 22px;
-          background: rgba(10,19,32,0.86); border: 1px solid var(--line); box-shadow: 0 40px 120px rgba(0,0,0,0.45); }
-  .card h3 { margin: 34px 40px 0; font-size: 30px; font-weight: 800; letter-spacing: -0.01em; }
-  .card p { margin: 6px 40px 0; font-size: 21px; color: var(--mist); }
-  .stat { position: absolute; right: 130px; bottom: 110px; width: 760px; height: 190px; border-radius: 22px;
-          background: linear-gradient(90deg, rgba(61,214,154,0.13), rgba(10,19,32,0.86) 70%);
-          border: 1px solid rgba(61,214,154,0.42); display: flex; align-items: center; gap: 30px; padding: 0 40px; box-sizing: border-box; }
-  .big { font-size: 104px; font-weight: 900; letter-spacing: -0.05em; line-height: 1; }
-  .big .of { color: var(--haze); }
-  .stat .lbl { font-size: 34px; font-weight: 800; line-height: 1.15; }
-  .stat .lbl span { display: block; font-size: 19px; font-weight: 400; color: var(--mist); margin-top: 8px; white-space: nowrap; font-family: "IBM Plex Mono", monospace; }
+  svg.frame { position: absolute; inset: 0; }
+
+  .title { position: absolute; left: 124px; top: 116px; width: 760px; }
+  .word { display: flex; align-items: center; gap: 26px; }
+  .word span { font-family: "Source Serif 4", serif; font-weight: 600; font-size: 168px; line-height: 0.9; letter-spacing: -0.02em; }
+  .tag { margin: 46px 0 0; font-family: "Source Serif 4", serif; font-size: 58px; font-weight: 600; line-height: 1.12; letter-spacing: -0.01em; }
+  .sub { margin: 26px 0 0; font-size: 27px; line-height: 1.45; color: var(--ink-2); max-width: 700px; }
+
+  .report { position: absolute; left: 124px; top: 680px; width: 760px; border-top: 2px solid var(--ink); padding-top: 22px; }
+  .report .head { font-size: 22px; font-weight: 700; color: var(--ink); }
+  .report .head span { font-weight: 400; color: var(--ink-2); }
+  .tally { display: flex; align-items: flex-end; gap: 52px; margin-top: 26px; }
+  .tally .n { font-family: "Source Serif 4", serif; font-weight: 600; font-size: 150px; line-height: 0.82; }
+  .tally .n .r { color: var(--magenta); }
+  .tally .n .of { color: var(--ink-3); }
+  .tally .lbl { font-size: 24px; font-weight: 700; color: var(--ink-2); margin-top: 14px; white-space: nowrap; }
+  .tally .div { width: 1px; align-self: stretch; background: var(--rule); }
+
+  .log { position: absolute; left: 1000px; top: 742px; width: 798px; }
+  .log .h { font-size: 19px; font-weight: 700; color: var(--ink-2); border-bottom: 1.5px solid var(--ink); padding-bottom: 8px;
+            display: grid; grid-template-columns: 52px 1fr 350px; }
+  .row { display: grid; grid-template-columns: 52px 1fr 350px; align-items: center; border-bottom: 1px solid var(--rule); padding: 11px 0 10px; }
+  .row .no { font-family: "Source Serif 4", serif; font-size: 24px; }
+  .row .t { font-size: 21px; font-weight: 700; }
+  .stamp { display: inline-block; border: 2.5px solid var(--magenta); color: var(--magenta); font-weight: 700; font-size: 17px;
+           letter-spacing: 0.06em; padding: 4px 7px 1px; margin-right: 10px; }
+  .row .e { font-family: "IBM Plex Mono", monospace; font-size: 17px; }
 </style>
 </head>
 <body>
 <div class="stage">
-  <!-- Background: a skewed 2-D lattice (same basis vectors as apps/web LatticeField), scaled 1.5x -->
-  <svg class="bg" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
-    <defs>
-      <radialGradient id="vign" cx="38%" cy="42%" r="75%">
-        <stop offset="0" stop-color="#050a12" stop-opacity="0.55" />
-        <stop offset="0.6" stop-color="#050a12" stop-opacity="0" />
-      </radialGradient>
-      <linearGradient id="deepfade" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0.55" stop-color="#143e6b" stop-opacity="0" />
-        <stop offset="1" stop-color="#143e6b" stop-opacity="0.35" />
-      </linearGradient>
-    </defs>
-    <g id="lattice"></g>
-    <rect width="1920" height="1080" fill="url(#vign)" />
-    <rect width="1920" height="1080" fill="url(#deepfade)" />
-  </svg>
+  <svg class="frame" width="1920" height="1080" viewBox="0 0 1920 1080" id="frame"></svg>
 
-  <div class="copy">
-    <div class="mark">
-      <svg width="220" height="204" viewBox="0 0 28 26" aria-hidden="true">
-        <path d="M2 6.5 C 8 3.5, 14 9.5, 26 6.5" stroke="#f2c660" stroke-width="2.6" stroke-linecap="round" fill="none" />
-        <path d="M5 13.5 C 10 11, 15 16, 23 13.5" stroke="#6cb6f5" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.9" />
-        <path d="M8 20.5 C 12 18.5, 15 22.5, 20 20.5" stroke="#3b8edb" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.7" />
+  <div class="title">
+    <div class="word">
+      <svg width="132" height="132" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2 5 H7 L16 15 H22" fill="none" stroke="#13283b" stroke-width="2.2" stroke-linejoin="round" />
+        <path d="M2 20.5 H22" stroke="#13283b" stroke-width="2.2" />
+        <path d="M11.5 1 V9.4" stroke="#a0196c" stroke-width="1.8" />
       </svg>
-      <div class="word">ebb</div>
+      <span>Ebb</span>
     </div>
-    <div class="tag">Post-quantum Dutch-auction intents.<br /><em>A stolen ECDSA key moves nothing.</em></div>
-    <div class="sub">Makers sign with ML-DSA-87. The price ebbs to their floor. Solvers fill through scoped windows on QoreChain.</div>
+    <p class="tag">Sixteen tries with a stolen key. Nothing moved.</p>
+    <p class="sub">Dutch-auction intents on QoreChain. Every order, cancel and withdrawal is signed with ML-DSA-87 and checked on chain by <span class="mono">pqcVerify</span>.</p>
   </div>
 
-  <div class="chips">
-    <div class="chip"><b>pqcVerify</b> 0x…0a01</div>
-    <div class="chip"><b>pqcKeyStatus</b> 0x…0a02</div>
-    <div class="chip"><b>scoped</b> EVM windows</div>
+  <div class="report">
+    <div class="head">Q-Day drill report, live on testnet</div>
+    <div class="head"><span>qorechain-diana, 2026-11-28, 23:33 UTC. Not a real incident.</span></div>
+    <div class="tally">
+      <div><div class="n"><span class="r">16</span><span class="of">/16</span></div><div class="lbl">attacks refused</div></div>
+      <div class="div"></div>
+      <div><div class="n">0</div><div class="lbl">tokens moved</div></div>
+    </div>
   </div>
 
-  <div class="card">
-    <h3>The ebb</h3>
-    <p>What the maker receives, from signing to deadline</p>
-    <svg width="760" height="440" viewBox="0 0 760 440" style="position:absolute;left:0;bottom:0" aria-hidden="true">
-      <defs>
-        <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#3b8edb" stop-opacity="0.55" />
-          <stop offset="1" stop-color="#143e6b" stop-opacity="0.05" />
-        </linearGradient>
-      </defs>
-      <!-- axes / guides -->
-      <line x1="60" y1="370" x2="710" y2="370" stroke="#1c2b42" stroke-width="2" />
-      <line x1="60" y1="100" x2="710" y2="100" stroke="#1c2b42" stroke-width="1.5" stroke-dasharray="4 8" />
-      <line x1="60" y1="300" x2="710" y2="300" stroke="#ff6270" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="8 8" />
-      <!-- market (AMM) level as a wave -->
-      <path d="M60 222 C 100 212, 140 232, 180 222 S 260 212, 300 222 S 380 232, 420 222 S 500 212, 540 222 S 620 232, 660 222 S 700 216, 710 220 L 710 370 L 60 370 Z" fill="url(#water)" />
-      <path d="M60 222 C 100 212, 140 232, 180 222 S 260 212, 300 222 S 380 232, 420 222 S 500 212, 540 222 S 620 232, 660 222 S 700 216, 710 220" fill="none" stroke="#6cb6f5" stroke-width="2.5" />
-      <!-- decay curve: start → floor → deadline -->
-      <path d="M60 100 L 120 100 L 470 300 L 710 300" fill="none" stroke="#e8eef6" stroke-width="4" stroke-linejoin="round" />
-      <!-- fill point where the curve crosses the market -->
-      <line x1="336" y1="70" x2="336" y2="370" stroke="#f2c660" stroke-width="2.5" />
-      <circle cx="336" cy="222" r="11" fill="#f2c660" stroke="#050a12" stroke-width="3" />
-      <rect x="248" y="44" width="176" height="40" rx="20" fill="#f2c660" />
-      <text x="336" y="71" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="20" font-weight="600" fill="#1b1505">solver fills</text>
-      <!-- labels -->
-      <text x="128" y="88" font-family="IBM Plex Mono, monospace" font-size="19" fill="#9aabc0">start</text>
-      <text x="704" y="290" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="19" fill="#ff6270">floor</text>
-      <text x="704" y="212" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="19" fill="#6cb6f5">market</text>
-      <text x="60" y="404" font-family="IBM Plex Mono, monospace" font-size="18" fill="#6b7d95">start</text>
-      <text x="470" y="404" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="18" fill="#6b7d95">floor reached</text>
-      <text x="710" y="404" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="18" fill="#6b7d95">deadline</text>
-    </svg>
-  </div>
-
-  <div class="stat">
-    <div class="big" style="color:#3dd69a">16<span class="of">/16</span></div>
-    <div class="lbl">attacks refused<span>live on testnet · 0 tokens moved</span></div>
+  <div class="log">
+    <div class="h"><span>No.</span><span>Attempt with the victim's key</span><span>Outcome</span></div>
+    <div class="row"><span class="no">02</span><span class="t">Withdraw with an ECDSA signature</span><span><span class="stamp">REFUSED</span><span class="e">BadSignatureLength()</span></span></div>
+    <div class="row"><span class="no">07</span><span class="t">Lower the floor of a signed order</span><span><span class="stamp">REFUSED</span><span class="e">BadPqcSignature()</span></span></div>
+    <div class="row"><span class="no">14</span><span class="t">transferFrom the settlement directly</span><span><span class="stamp">REFUSED</span><span class="e">InsufficientAllowance()</span></span></div>
   </div>
 </div>
+
 <script>
-  // Draw the lattice: nodes i*B1 + j*B2 (B1=(93,15), B2=(28.5,85.5)), links to i+1 and j+1.
-  const B1 = { x: 93, y: 15 }, B2 = { x: 28.5, y: 85.5 };
-  const W = 1920, H = 1080, g = document.getElementById("lattice"), NS = "http://www.w3.org/2000/svg";
-  const span = 40, pts = {};
-  for (let i = -span; i <= span; i++) for (let j = -span; j <= span; j++) {
-    const x = i * B1.x + j * B2.x, y = i * B1.y + j * B2.y;
-    if (x > -120 && x < W + 120 && y > -120 && y < H + 120) pts[i + "," + j] = { x, y };
-  }
-  let d = "";
-  for (const k in pts) {
-    const [i, j] = k.split(",").map(Number), p = pts[k];
-    const r = pts[(i + 1) + "," + j], dn = pts[i + "," + (j + 1)];
-    if (r) d += `M${p.x} ${p.y}L${r.x} ${r.y}`;
-    if (dn) d += `M${p.x} ${p.y}L${dn.x} ${dn.y}`;
-  }
-  const path = document.createElementNS(NS, "path");
-  path.setAttribute("d", d); path.setAttribute("stroke", "rgba(120,150,190,0.10)"); path.setAttribute("stroke-width", "1.2"); path.setAttribute("fill", "none");
-  g.appendChild(path);
-  // A few nodes lit in the app's pulse colours (sign = moon, fill = tide, refuse = bad), fading with distance.
-  const glows = [ { cx: 1500, cy: 90, c: "108,182,245" }, { cx: 1900, cy: 760, c: "255,98,112" }, { cx: 40, cy: 1060, c: "242,198,96" } ];
-  for (const k in pts) {
-    const p = pts[k];
-    const dot = document.createElementNS(NS, "circle");
-    dot.setAttribute("cx", p.x); dot.setAttribute("cy", p.y); dot.setAttribute("r", 1.8);
-    dot.setAttribute("fill", "rgba(150,175,210,0.30)");
-    g.appendChild(dot);
-    for (const gl of glows) {
-      const dist = Math.hypot(p.x - gl.cx, p.y - gl.cy);
-      if (dist < 340) {
-        const f = 1 - dist / 340, c = document.createElementNS(NS, "circle");
-        c.setAttribute("cx", p.x); c.setAttribute("cy", p.y); c.setAttribute("r", 2.4 + 3 * f);
-        c.setAttribute("fill", `rgba(${gl.c},${(0.85 * f).toFixed(3)})`);
-        g.appendChild(c);
-      }
-    }
-  }
+// The sheet: graduated neatline around the frame, and one order's tide plot in qUSD per qETH.
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("frame");
+const el = (name, attrs, text) => {
+  const e = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  svg.appendChild(e);
+  return e;
+};
+
+// Neatline: inner rule, graduated band with alternating bars, outer rule.
+const M = 40, B = 10;
+el("rect", { x: M, y: M, width: 1920 - 2 * M, height: 1080 - 2 * M, fill: "none", stroke: "#13283b", "stroke-width": 1.5 });
+el("rect", { x: M + B, y: M + B, width: 1920 - 2 * (M + B), height: 1080 - 2 * (M + B), fill: "none", stroke: "#13283b", "stroke-width": 1 });
+const step = 80;
+for (let x = M + B, i = 0; x < 1920 - M - B; x += step, i++) {
+  if (i % 2) continue;
+  const w = Math.min(step, 1920 - M - B - x);
+  el("rect", { x, y: M, width: w, height: B, fill: "#13283b" });
+  el("rect", { x, y: 1080 - M - B, width: w, height: B, fill: "#13283b" });
+}
+for (let y = M + B, i = 0; y < 1080 - M - B; y += step, i++) {
+  if (i % 2) continue;
+  const h = Math.min(step, 1080 - M - B - y);
+  el("rect", { x: M, y, width: B, height: h, fill: "#13283b" });
+  el("rect", { x: 1920 - M - B, y, width: B, height: h, fill: "#13283b" });
+}
+
+// Tide plot: 1.5 qETH from 3,500 down to a floor of 3,350 qUSD per qETH over 120 s, open to 240 s.
+// A solver fills at +72 s, where the curve meets the AMM at 3,410.
+const P = { l: 1100, r: 1798, t: 150, b: 610 };
+const t0 = 0, t1 = 120, tD = 240, lead = 10;
+const start = 3500, floor = 3350, amm = 3410;
+const v0 = 3310, v1 = 3530;
+const X = (t) => P.l + ((t + lead) / (tD + lead)) * (P.r - P.l);
+const Y = (v) => P.t + (1 - (v - v0) / (v1 - v0)) * (P.b - P.t);
+const tFill = 72, now = tFill;
+const priceAt = (t) => (t <= t0 ? start : t >= t1 ? floor : start - (start - floor) * (t / t1));
+
+el("rect", { x: P.l, y: P.t, width: P.r - P.l, height: P.b - P.t, fill: "#fafbfa" });
+el("rect", { x: P.l, y: Y(priceAt(now)), width: P.r - P.l, height: Y(floor) - Y(priceAt(now)), fill: "#cfe5ec" });
+el("rect", { x: P.l, y: Y(floor), width: P.r - P.l, height: P.b - Y(floor), fill: "#a9cfdd", opacity: 0.7 });
+for (let t = -10; t <= tD; t += 6) el("line", { x1: X(t), x2: X(t), y1: P.t, y2: P.b, stroke: t % 30 === 0 ? "#b9d0d3" : "#d9e6e6", opacity: 0.85 });
+for (let v = 3320; v <= v1; v += 10) el("line", { x1: P.l, x2: P.r, y1: Y(v), y2: Y(v), stroke: v % 50 === 0 ? "#b9d0d3" : "#d9e6e6", opacity: 0.85 });
+el("line", { x1: P.l, x2: P.r, y1: Y(priceAt(now)), y2: Y(priceAt(now)), stroke: "#43576a" });
+el("line", { x1: P.l, x2: P.r, y1: Y(amm), y2: Y(amm), stroke: "#43576a", "stroke-width": 1.6, "stroke-dasharray": "12 4 3 4" });
+el("line", { x1: P.l, x2: P.r, y1: Y(floor), y2: Y(floor), stroke: "#13283b", "stroke-width": 2.2 });
+const curve = `M ${X(-lead)} ${Y(start)} L ${X(0)} ${Y(start)} L ${X(t1)} ${Y(floor)} L ${X(tD)} ${Y(floor)}`;
+el("path", { d: curve, fill: "none", stroke: "#516375", "stroke-width": 2, "stroke-dasharray": "7 6" });
+const cp = document.createElementNS(NS, "clipPath"); cp.id = "past";
+const cr = document.createElementNS(NS, "rect"); cr.setAttribute("x", 0); cr.setAttribute("y", 0); cr.setAttribute("width", X(now)); cr.setAttribute("height", 1080);
+cp.appendChild(cr); svg.appendChild(cp);
+el("path", { d: curve, fill: "none", stroke: "#13283b", "stroke-width": 3.4, "stroke-linejoin": "round", "clip-path": "url(#past)" });
+el("line", { x1: X(t1), x2: X(t1), y1: P.t, y2: P.b, stroke: "#516375", "stroke-dasharray": "3 4" });
+el("rect", { x: P.l, y: P.t, width: P.r - P.l, height: P.b - P.t, fill: "none", stroke: "#13283b", "stroke-width": 1.4 });
+
+// graduated plot borders
+for (let t = 0, i = 0; t < tD; t += 30, i++) if (!(i % 2)) el("rect", { x: X(t), y: P.b, width: X(t + 30) - X(t), height: 7, fill: "#13283b" });
+el("rect", { x: X(0), y: P.b, width: P.r - X(0), height: 7, fill: "none", stroke: "#13283b" });
+for (let v = 3350, i = 0; v < v1; v += 50, i++) if (!(i % 2)) el("rect", { x: P.l - 7, y: Y(Math.min(v + 50, v1)), width: 7, height: Y(v) - Y(Math.min(v + 50, v1)), fill: "#13283b" });
+el("rect", { x: P.l - 7, y: P.t, width: 7, height: P.b - P.t, fill: "none", stroke: "#13283b" });
+
+const txt = (x, y, s, o = {}) => el("text", { x, y, "font-size": 20, fill: "#43576a", ...o }, s);
+for (let v = 3350; v <= 3500; v += 50) txt(P.l - 16, Y(v) + 7, v.toLocaleString("en-US"), { "text-anchor": "end", class: "serif" });
+for (const [t, s] of [[0, "0"], [60, "+1m"], [120, "+2m"], [180, "+3m"]]) txt(X(t), P.b + 34, s, { "text-anchor": "middle", class: "serif" });
+txt(P.r, P.b + 34, "deadline +4m", { "text-anchor": "end", "font-weight": 700, fill: "#13283b" });
+txt(P.l - 7, P.t - 14, "qUSD per qETH", { "font-weight": 700 });
+txt(X(t1), P.t - 14, "floor reached", { "text-anchor": "middle" });
+const halo = { stroke: "#fafbfa", "stroke-width": 6, "paint-order": "stroke", "stroke-linejoin": "round" };
+txt(X(0) + 6, Y(start) - 12, "start 3,500.00", { class: "serif", "font-size": 23, fill: "#13283b", ...halo });
+txt(P.r - 10, Y(amm) - 12, "AMM 3,410.00", { "text-anchor": "end", class: "serif", "font-size": 22, ...halo });
+const fl = txt(P.r - 10, Y(floor) + 30, "floor 3,350.00 ", { "text-anchor": "end", class: "serif", "font-size": 23, "font-weight": 600, fill: "#13283b" });
+const ts = document.createElementNS(NS, "tspan"); ts.setAttribute("font-style", "italic"); ts.setAttribute("font-weight", 400); ts.setAttribute("fill", "#43576a"); ts.textContent = "datum"; fl.appendChild(ts);
+
+// the sounding and the fix
+const lx = X(now), ly = Y(priceAt(now));
+el("line", { x1: lx, x2: lx, y1: P.t, y2: ly, stroke: "#a0196c", "stroke-width": 2.6 });
+el("path", { d: `M ${lx - 6} ${ly - 16} L ${lx + 6} ${ly - 16} L ${lx + 3.5} ${ly - 3} L ${lx - 3.5} ${ly - 3} Z`, fill: "#a0196c" });
+el("circle", { cx: lx, cy: ly, r: 10, fill: "#fafbfa", stroke: "#2d6a3e", "stroke-width": 3 });
+el("circle", { cx: lx, cy: ly, r: 3, fill: "#2d6a3e" });
+el("path", { d: `M ${P.l - 7} ${ly} l -12 -7.5 v 15 Z`, fill: "#a0196c" });
+txt(lx + 18, ly - 64, "filled at +1m 12s", { "font-weight": 700, fill: "#a0196c", ...halo });
+txt(lx + 18, ly - 28, "3,410.00", { class: "serif", "font-size": 40, "font-style": "italic", "font-weight": 600, fill: "#a0196c", ...halo });
 </script>
 </body>
 </html>

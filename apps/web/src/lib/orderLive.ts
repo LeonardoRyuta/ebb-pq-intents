@@ -20,9 +20,9 @@ export function orderNumbers(row: OrderRow, nowMs: number) {
   return { owed, left, toFloor, phase } as const;
 }
 
-export function timeLeftLabel(phase: string, toFloor: number, left: number) {
+export function timeLeftLabel(phase: string, toFloor: number, left: number, datum: "floor" | "ceiling" = "floor") {
   if (phase === "done") return "–";
-  if (phase === "ebbing") return `floor in ${fmtDuration(toFloor)}`;
-  if (phase === "floor") return `at floor, ${fmtDuration(left)} left`;
+  if (phase === "ebbing") return `${datum} in ${fmtDuration(toFloor)}`;
+  if (phase === "floor") return `at ${datum}, ${fmtDuration(left)} left`;
   return "not started";
 }

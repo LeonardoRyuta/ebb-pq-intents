@@ -42,6 +42,54 @@ export function Segmented<T extends string | number>({
   );
 }
 
+/** A blank in a written sentence: an underlined figure that grows with what's written in it. */
+export function Blank({
+  label,
+  value,
+  onChange,
+  invalid,
+  describedBy,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  invalid?: boolean;
+  describedBy?: string;
+}) {
+  return (
+    <input
+      aria-label={label}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+      inputMode="decimal"
+      autoComplete="off"
+      spellCheck={false}
+      value={value}
+      placeholder="0.00"
+      onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
+      style={{ width: `${Math.max(3, value.length) + 0.6}ch` }}
+      className={`fig -mb-1 inline-block border-b-2 bg-transparent px-0.5 text-center font-semibold text-ink outline-none placeholder:text-ink-3 focus:bg-sheet ${
+        invalid ? "border-red" : "border-ink-3 focus:border-ink"
+      }`}
+    />
+  );
+}
+
+/** A word in a sentence that swaps to its alternative when pressed, e.g. the token. */
+export function SwapWord({ value, other, onSwap, label }: { value: string; other: string; onSwap: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onSwap}
+      className="text-ink underline decoration-ink-3 decoration-dotted decoration-2 underline-offset-[6px] hover:decoration-ink"
+      title={`${label}: switch to ${other}`}
+      aria-label={`${label}: ${value}. Switch to ${other}`}
+    >
+      {value}
+    </button>
+  );
+}
+
 export function Switch({
   checked,
   onChange,

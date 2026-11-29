@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { isAddress } from "viem";
-import { AmountField, Segmented } from "../components/controls";
+import { Blank, SwapWord } from "../components/controls";
 import { useFeedback } from "../components/feedback";
 import { SheetHead, Skeleton, Spinner } from "../components/ui";
 import { UserRejected } from "../data/EbbClient";
@@ -139,7 +139,7 @@ export function VaultScreen() {
 
       <div className="flex min-w-0 flex-col gap-10">
         <section aria-labelledby="em-h" className="border-2 border-red bg-sheet p-5">
-          <h2 id="em-h" className="title text-[24px] text-red">
+          <h2 id="em-h" className="title text-[24px] text-ink">
             Cancel all your orders
           </h2>
           <p className="mt-2 text-[14px] leading-relaxed text-ink">
@@ -182,6 +182,50 @@ export function VaultScreen() {
   );
 }
 
+/** "Deposit [1,000.00] qUSD from your wallet into the vault." Written, like an order on Trade. */
+function AmountSentence({
+  verb,
+  tail,
+  token,
+  onToken,
+  amount,
+  onAmount,
+  error,
+  bal,
+  source,
+}: {
+  verb: string;
+  tail: string;
+  token: TokenSymbol;
+  onToken: (t: TokenSymbol) => void;
+  amount: string;
+  onAmount: (v: string) => void;
+  error: string | null | "" | 0n | undefined;
+  bal: bigint;
+  source: string;
+}) {
+  const id = useId();
+  const other: TokenSymbol = token === "qUSD" ? "qETH" : "qUSD";
+  return (
+    <div>
+      <p className="title text-[24px] font-medium leading-[1.7] text-ink-2">
+        {verb} <Blank label={`Amount to ${verb.toLowerCase()}`} value={amount} onChange={onAmount} invalid={!!error} describedBy={`${id}-d`} />{" "}
+        <SwapWord value={token} other={other} onSwap={() => onToken(other)} label="Token" /> {tail}
+      </p>
+      <p id={`${id}-d`} className={`mt-1 text-[13px] ${error ? "font-semibold text-red" : "text-ink-2"}`}>
+        {error || (
+          <>
+            {source} <span className="fig text-ink">{fmtAmount(bal, DECIMALS[token], frac(token))}</span> {token}.{" "}
+            <button type="button" className="link text-ink-2" onClick={() => onAmount(fmtAmount(bal, DECIMALS[token], frac(token)).replace(/,/g, ""))}>
+              Use all of it
+            </button>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 function StepMark({ done, active, n }: { done: boolean; active: boolean; n: number }) {
   return (
     <span className={`fig grid size-5 shrink-0 place-items-center border text-[12px] ${done ? "border-fix bg-fix text-paper" : active ? "border-magenta text-magenta" : "border-ink-3 text-ink-2"}`}>
@@ -208,6 +252,9 @@ function DepositForm({ owner, wallet, onDone }: { owner: Address; wallet?: Recor
   const bal = wallet?.[token].wallet ?? 0n;
   const needsApprove = (wallet?.[token].allowance ?? 0n) < (amt || 1n);
   const err = amount && (!amt || amt === 0n) ? "Enter an amount above zero" : amt && amt > bal ? `Your wallet holds ${fmtAmount(bal, DECIMALS[token], frac(token))} ${token}` : null;
+  const verb = "Deposit";
+  const tail = "from your wallet into the vault.";
+  const source = "Your wallet holds";
 
   const go = async () => {
     if (!amt || err) return;
@@ -232,19 +279,7 @@ function DepositForm({ owner, wallet, onDone }: { owner: Address; wallet?: Recor
     <section aria-labelledby="dep-h">
       <SheetHead id="dep-h" title="Deposit" sub="Two ECDSA transactions from your own window" />
       <div className="mt-4 space-y-4">
-        <Segmented label="Token" hideLabel value={token} onChange={setToken} options={TOKENS.map((t) => ({ value: t, label: t }))} />
-        <AmountField
-          label="Amount"
-          value={amount}
-          onChange={setAmount}
-          suffix={token}
-          error={err}
-          hint={
-            <button type="button" className="link text-ink-2" onClick={() => setAmount(fmtAmount(bal, DECIMALS[token], frac(token)).replace(/,/g, ""))}>
-              Use all <span className="fig">{fmtAmount(bal, DECIMALS[token], frac(token))}</span>
-            </button>
-          }
-        />
+        <AmountSentence verb={verb} tail={tail} token={token} onToken={setToken} amount={amount} onAmount={setAmount} error={err} bal={bal} source={source} />
         <ol className="space-y-1.5 text-[13.5px]">
           {(["approve", "deposit"] as const).map((s, i) => {
             const isDone = done.includes(s);
@@ -281,6 +316,9 @@ function WithdrawForm({ owner, vault, onDone }: { owner: Address; vault?: Record
   const bal = vault?.[token].internal ?? 0n;
   const dest = (to || owner) as Address;
   const err = amount && (!amt || amt === 0n) ? "Enter an amount above zero" : amt && amt > bal ? `Your vault holds ${fmtAmount(bal, DECIMALS[token], frac(token))} ${token}` : null;
+  const verb = "Withdraw";
+  const tail = "from the vault.";
+  const source = "Your vault holds";
   const toErr = to && !isAddress(to) ? "Enter a 0x address" : null;
 
   const go = async () => {
@@ -300,21 +338,9 @@ function WithdrawForm({ owner, vault, onDone }: { owner: Address; vault?: Record
 
   return (
     <section aria-labelledby="wd-h">
-      <SheetHead id="wd-h" title="Withdraw" sub="One ML-DSA-87 signature. The relay submits it for you." />
+      <SheetHead id="wd-h" title="Withdraw" sub="One ML-DSA-87 signature, relayed for you" />
       <div className="mt-4 space-y-4">
-        <Segmented label="Token" hideLabel value={token} onChange={setToken} options={TOKENS.map((t) => ({ value: t, label: t }))} />
-        <AmountField
-          label="Amount"
-          value={amount}
-          onChange={setAmount}
-          suffix={token}
-          error={err}
-          hint={
-            <button type="button" className="link text-ink-2" onClick={() => setAmount(fmtAmount(bal, DECIMALS[token], frac(token)).replace(/,/g, ""))}>
-              Use all <span className="fig">{fmtAmount(bal, DECIMALS[token], frac(token))}</span>
-            </button>
-          }
-        />
+        <AmountSentence verb={verb} tail={tail} token={token} onToken={setToken} amount={amount} onAmount={setAmount} error={err} bal={bal} source={source} />
         <label className="block">
           <span className="label mb-1.5 block">To</span>
           <span className="field flex h-11 items-center px-3" data-invalid={!!toErr}>

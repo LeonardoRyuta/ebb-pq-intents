@@ -81,8 +81,8 @@ export function TideChart({
   const lo = Math.min(start, floor, market ?? Infinity);
   const pad = Math.max((hi - lo) * 0.16, Math.abs(hi) * 0.002, 1e-9);
   // Extra room on the datum side, so there is always deep water under the floor.
-  const y0 = lo - pad * (reversed ? 1.1 : 1.7);
-  const y1 = hi + pad * (reversed ? 1.7 : 1.1);
+  const y0 = lo - pad * (reversed ? 1.6 : 1.7);
+  const y1 = hi + pad * (reversed ? 1.7 : 1.6);
 
   const X = (t: number) => P.l + ((t - x0) / (x1 - x0)) * (right - P.l);
   const Y = (v: number) => {

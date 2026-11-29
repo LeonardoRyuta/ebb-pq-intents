@@ -201,13 +201,13 @@ export function AttackScreen() {
         </p>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-12">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-12">
         <section aria-labelledby="log-h" className="min-w-0">
           <div className={`${ROW} border-b border-ink pb-2 text-[12.5px] font-bold text-ink-2`}>
             <span id="log-h">No.</span>
             <span>Attempt</span>
             <span>Outcome</span>
-            <span className="hidden xl:block">Tx</span>
+            <span className="hidden 2xl:block">Tx</span>
           </div>
           {!plan && !planError ? (
             <div className="space-y-px pt-2">
@@ -267,7 +267,7 @@ export function AttackScreen() {
   );
 }
 
-const ROW = "grid grid-cols-[34px_minmax(0,1fr)_minmax(170px,250px)] gap-x-4 xl:grid-cols-[38px_minmax(0,1fr)_minmax(200px,260px)_140px]";
+const ROW = "grid grid-cols-[34px_minmax(0,1fr)_minmax(170px,250px)] gap-x-4 2xl:grid-cols-[38px_minmax(0,1fr)_minmax(200px,260px)_140px]";
 
 function Fact({ k, v, mono, strong }: { k: string; v: string; mono?: boolean; strong?: boolean }) {
   return (
@@ -343,7 +343,7 @@ function Console({
     <section className="border border-ink-3 bg-sheet" aria-label="Attacker's console">
       <div className="flex items-baseline justify-between gap-2 border-b border-ink-3 px-4 py-2">
         <span className="text-[13px] font-bold text-ink">Attacker's console</span>
-        <span className="hash text-[11.5px] text-ink-2">scripts/attack.ts, {recorded ? "recorded" : "simulated"}</span>
+        <span className="hash whitespace-nowrap text-[11.5px] text-ink-2">attack.ts, {recorded ? "recorded" : "simulated"}</span>
       </div>
       {phase === "running" && activeIndex >= 0 && (
         <p className="border-b border-rule bg-magenta-wash px-4 py-1.5 text-[12.5px] text-ink">
@@ -453,14 +453,14 @@ function LogEntry({
         ) : (
           <span className="text-[13px] text-ink-3">–</span>
         )}
-        {/* below xl the tx column folds under the outcome */}
+        {/* below 2xl the tx column folds under the outcome */}
         {result && (
-          <div className="mt-1 xl:hidden">
+          <div className="mt-1 2xl:hidden">
             <TxCell result={result} />
           </div>
         )}
       </div>
-      <div className="hidden min-w-0 xl:block">{result && <TxCell result={result} />}</div>
+      <div className="hidden min-w-0 2xl:block">{result && <TxCell result={result} />}</div>
     </li>
   );
 }

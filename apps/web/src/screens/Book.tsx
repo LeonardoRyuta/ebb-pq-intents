@@ -224,7 +224,7 @@ function MarketLine() {
   return (
     <p className="mt-2 max-w-[92ch] text-[15px] leading-relaxed text-ink-2">
       The AMM pays <span className="fig text-[17px] font-semibold text-ink">{market ? fmtAmount(market.price, 6, 2) : "…"}</span> qUSD per qETH
-      {pts.length > 2 && (
+      {pts.length > 2 && max - min > max * 1e-5 && (
         <svg viewBox="0 0 80 18" className="mx-1.5 inline-block h-[14px] w-[64px] align-[-1px]" aria-hidden>
           <path d={path} fill="none" stroke="var(--color-ink-2)" strokeWidth="1.3" strokeLinejoin="round" />
         </svg>
@@ -316,7 +316,13 @@ function FocusChart({ row, cfg, mine }: { row: OrderRow; cfg: EbbConfig | undefi
         />
       </div>
       <p className="note mt-2">
-        {live ? `${cap(timeLeftLabel(phase, toFloor, left))}.` : "Settled or closed."} A solver fills once the AMM pays more than the curve plus gas.
+        {live
+          ? `${cap(timeLeftLabel(phase, toFloor, left, v.sell === "qETH" ? "floor" : "ceiling"))}. A solver fills once the AMM pays more than the curve plus gas.`
+          : row.status === "filled"
+            ? "Filled. The fix marks where and at what price."
+            : row.status === "cancelled"
+              ? "Cancelled by the maker's ML-DSA-87 signature."
+              : "Expired at the deadline without a fill."}
         {o.exclusiveFiller !== ZERO_ADDRESS && now / 1000 < o.exclusivityEnd && (
           <span className="font-semibold text-magenta">
             {" "}
@@ -349,7 +355,7 @@ function OrderTable({ rows, cfg, me, selected, focus, onToggle, onFocus, onCance
       <table className="ledger w-full min-w-[760px] border-collapse text-[14px]">
         <thead>
           <tr className="border-b border-ink-3">
-            <th scope="col" className="w-9 pl-1">
+            <th scope="col" className="w-9 pl-1 pr-3">
               {allSelectable > 0 ? (
                 <input type="checkbox" aria-label="Select all my open orders" className="size-4 accent-[var(--color-ink)]" onChange={(e) => (e.target.checked ? onSelectAll() : null)} />
               ) : (
@@ -369,7 +375,7 @@ function OrderTable({ rows, cfg, me, selected, focus, onToggle, onFocus, onCance
               qUSD per qETH
             </th>
             <th scope="col" className="w-[160px] pr-4">
-              Start to floor
+              Start to datum
             </th>
             <th scope="col" className="pr-3">
               Status
@@ -478,7 +484,7 @@ const OrderTr = memo(function OrderTr({
       </td>
       <td className="pr-4 pt-[11px]">
         <TideBar row={row} nowMs={now} className="min-w-[120px]" />
-        <div className="fig mt-0.5 whitespace-nowrap text-[13px] text-ink-2">{timeLeftLabel(phase, toFloor, left)}</div>
+        <div className="fig mt-0.5 whitespace-nowrap text-[13px] text-ink-2">{timeLeftLabel(phase, toFloor, left, v.sell === "qETH" ? "floor" : "ceiling")}</div>
       </td>
       <td className="pr-3">
         <StatusChip status={row.status} funded={row.funded} />
@@ -575,7 +581,7 @@ function OrderPlate({
         </div>
       </dl>
       <div className="mt-2 flex items-center justify-between text-[12.5px] text-ink-2">
-        <span className="fig text-[13px]">{timeLeftLabel(phase, toFloor, left)}</span>
+        <span className="fig text-[13px]">{timeLeftLabel(phase, toFloor, left, v.sell === "qETH" ? "floor" : "ceiling")}</span>
         {mine && live && (
           <label className="inline-flex items-center gap-2 font-semibold text-ink">
             <input type="checkbox" checked={selected} onChange={onToggle} className="size-4 accent-[var(--color-ink)]" />

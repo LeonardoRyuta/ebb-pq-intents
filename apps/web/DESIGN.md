@@ -42,10 +42,26 @@ water never goes below. "Now" is a *sounding*: a plumb line dropped to the curve
   the foot. No form column, no chart card.
 - **Order book.** A running sentence about the market, the selected order's plot, then the tide table. A side ledger holds
   the solver window gauges, fills and the solver log. "Curves" shows the book as small multiples.
-- **Attack console.** A deck log: numbered entries in three ruled columns (attempt and remark; outcome stamp, how it was
-  refused, tx). The tally and the attacker's teletype stay pinned beside it.
+- **Attack console.** A drill report. The header is the report's fixed facts (network, recorded time, status, attempts,
+  tokens moved), then the deck log: one line per attempt, title and REFUSED stamp with the decoded error first, the tx
+  and how it was refused beside them, calldata behind a toggle. The pinned console rests on the tally and its last line;
+  during a replay it prints the current entry's transcript in step with the highlighted log entry and folds finished
+  entries to one line.
 - **Vault.** A passbook ledger of balances, deposit and withdraw split by a rule, and cancel-all as a boxed notice.
-- **How it works.** A passage plan: five numbered steps in a table, because it is a real sequence.
+- **How it works.** A passage plan (five numbered steps, because it is a real sequence) and a key to the plot, set out
+  like the NP5011 symbol sheet: every mark on the chart, drawn and defined once.
+
+## One unit
+
+Every plot is in qUSD per qETH: start, datum, AMM line, sounding and fixes. Totals for the whole order appear once, in a
+secondary line. A qUSD seller's price rises to a ceiling; their plot uses a reversed scale, labelled as such, so the
+worse direction for the maker is always down and the curve still ebbs to its datum.
+
+## Voice
+
+The drill report (docs/voice/VOICE_OPTIONS.md): dry, exact, the operator's log. Facts before adjectives, numbers instead
+of claims, no per-attempt clock times we don't have. "Drill report, not a real incident" comes before anything else on
+the Attack console.
 
 ## Every mark means something
 

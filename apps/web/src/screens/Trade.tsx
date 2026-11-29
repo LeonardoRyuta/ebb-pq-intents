@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { formatUnits, isAddress } from "viem";
-import { Switch } from "../components/controls";
+import { Blank, Switch, SwapWord } from "../components/controls";
 import { useFeedback } from "../components/feedback";
 import { TideChart } from "../components/TideChart";
 import { MessageBlock, SheetHead, Spinner } from "../components/ui";
@@ -173,15 +173,7 @@ export function TradeScreen() {
         </h1>
         <p className="title mt-2 max-w-[38em] text-[30px] font-medium leading-[1.75] text-ink-2 xl:text-[34px]">
           Sell <Blank label="Amount to sell" value={amount} onChange={setAmount} invalid={!!(amount && errors.amount)} />{" "}
-          <button
-            type="button"
-            onClick={flip}
-            className="text-ink underline decoration-ink-3 decoration-dotted decoration-2 underline-offset-[6px] hover:decoration-ink"
-            title={`Sell ${buy} instead`}
-            aria-label={`Selling ${sell}. Sell ${buy} instead`}
-          >
-            {sell}
-          </button>{" "}
+          <SwapWord value={sell} other={buy} onSwap={flip} label="Token to sell" />{" "}
           for <span className="text-ink">{buy}</span>, starting at <Blank label="Start price, qUSD per qETH" value={startP} onChange={setStartP} invalid={!!(startP && errors.start)} />{" "}
           and {sell === "qETH" ? "falling to a floor of" : "rising to a ceiling of"}{" "}
           <Blank label={sell === "qETH" ? "Floor price, qUSD per qETH" : "Ceiling price, qUSD per qETH"} value={floorP} onChange={setFloorP} invalid={!!(floorP && errors.floor)} />{" "}
@@ -276,26 +268,6 @@ export function TradeScreen() {
         </div>
       </div>
     </div>
-  );
-}
-
-/** A blank in the order sentence: an underlined figure that grows with what's written in it. */
-function Blank({ label, value, onChange, invalid }: { label: string; value: string; onChange: (v: string) => void; invalid?: boolean }) {
-  return (
-    <input
-      aria-label={label}
-      aria-invalid={invalid}
-      inputMode="decimal"
-      autoComplete="off"
-      spellCheck={false}
-      value={value}
-      placeholder="0.00"
-      onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
-      style={{ width: `${Math.max(3, value.length) + 0.6}ch` }}
-      className={`fig -mb-1 inline-block border-b-2 bg-transparent px-0.5 text-center font-semibold text-ink outline-none placeholder:text-ink-3 focus:bg-sheet ${
-        invalid ? "border-red" : "border-ink-3 focus:border-ink"
-      }`}
-    />
   );
 }
 
