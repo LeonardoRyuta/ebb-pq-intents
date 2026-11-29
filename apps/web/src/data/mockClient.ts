@@ -341,6 +341,7 @@ class MockChain {
 
     // Solver pass.
     if (this.window.status === "open") this.solverPass(t);
+    if (this.tick % 8 === 0) this.log("idle", `watching ${this.openCount()} open orders · AMM ${fmtAmount(this.price, 6, 2)}`, pick(SOLVERS).name);
 
     // Fresh flow: a new maker order every few blocks, and keep the book populated.
     const open = this.openCount();

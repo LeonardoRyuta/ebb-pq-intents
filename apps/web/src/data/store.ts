@@ -48,6 +48,8 @@ function apply(e: EbbEvent) {
       break;
     }
     case "solver":
+      // The relay replays a backlog to new subscribers; SSE ids keep a replayed line from showing twice.
+      if (state.logs.some((l) => l.id === e.data.id)) return;
       set({ logs: [...state.logs, e.data].slice(-240) });
       break;
     case "window":

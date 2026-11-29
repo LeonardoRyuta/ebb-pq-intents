@@ -668,6 +668,7 @@ function FillRow({ f, cfg }: { f: FillEvent; cfg: EbbConfig | undefined }) {
 const LEVEL_TONE: Record<SolverLogEvent["level"], string> = {
   info: "text-mist",
   quote: "text-haze",
+  idle: "text-haze italic",
   fill: "text-ok",
   warn: "text-warn",
   window: "text-tide-bright",

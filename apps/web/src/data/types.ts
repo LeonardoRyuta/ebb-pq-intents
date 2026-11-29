@@ -44,7 +44,7 @@ export interface FillEvent {
   cachedApproval: boolean;
 }
 
-export type SolverLogLevel = "info" | "quote" | "fill" | "warn" | "window" | "error";
+export type SolverLogLevel = "info" | "quote" | "idle" | "fill" | "warn" | "window" | "error";
 
 export interface SolverLogEvent {
   id: string;
