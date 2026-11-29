@@ -48,7 +48,7 @@ flowchart TB
 | `EbbMessages` | The only Solidity code that knows the signed-byte layout | Pinned to the SDK by vectors |
 | `OrderLib` | Type hash, order hash, validity, decay, `buyOwed` | Pure |
 | `@ebb/sdk` | The TS mirror of the formats; signers (`QorexPqcSigner`, `LocalPqcSigner`); `WindowManager`; ABIs generated from Foundry artifacts | Its browser entry never imports the full `@qorechain/sdk` |
-| Relay | Verifies orders off chain against the live key before accepting them; indexes settlement events; streams over SSE; relays signed actions; proxies an LCD allow-list | Liveness only; can censor, can't forge |
+| Relay | Verifies orders off chain against the live key before accepting them; derives a `funded` flag per order; indexes settlement events; streams over SSE; relays signed actions; proxies an LCD allow-list | Liveness only; can censor, can't forge |
 | Solver | Prices orders against the AMM, fills profitable ones, batches, uses the cache, rebalances, renews its window | Untrusted; can't fill below the curve |
 | Web | Trade, order book, vault, Attack console, how-it-works. Mock mode or relay mode | Shows the exact bytes before signing |
 
@@ -183,6 +183,10 @@ sequenceDiagram
 
 The relay uses the same `WindowedSender`, with `allowedTargets = [settlement]`, 100 txs, and thresholds of 100 blocks / 2 txs / 2×.
 
+### 2.5 Unfunded orders ("Awaiting deposit")
+
+The relay accepts a correctly signed order even if the maker hasn't deposited yet, because the maker may deposit right after posting. For each order it derives `funded = balanceOf(maker, sellToken) ≥ unfilled remainder`, comparing each order on its own rather than summing across the maker's orders. It re-evaluates the flag on every `Deposited`, `Withdrawn` and `Filled` log that touches that maker and token, and broadcasts each change as SSE `event: order` with `type: "funding"`. `GET /orders` returns `funded`. Solvers skip unfunded orders, so they never waste a tx on a fill that would revert `InsufficientBalance`. The web order book shows them with an **"Awaiting deposit"** chip. The contract enforces the balance at fill time regardless, so the flag is an optimisation, not a security check.
+
 ## 3. Storage
 
 `EbbSettlement` has no owner and no upgradability. Its state:
@@ -212,6 +216,6 @@ Errors are all named, with no revert strings. The list is in [SPEC §4](SPEC.md)
 
 ## 5. Off-chain state
 
-- **Relay** (SQLite): orders with `status ∈ {open, filled, cancelled, expired}` and `filledSell`; fills keyed by `(txHash, logIndex)`; a `seen_logs` table; an indexer cursor. Each chunk of logs and its cursor are written in one transaction, so a crash can't double-count. QoreChain has instant finality, so no confirmation depth is needed.
+- **Relay** (SQLite): orders with `status ∈ {open, filled, cancelled, expired}`, `filledSell` and a derived `funded` flag; fills keyed by `(txHash, logIndex)`; a `seen_logs` table; an indexer cursor. Each chunk of logs and its cursor are written in one transaction, so a crash can't double-count. QoreChain has instant finality, so no confirmation depth is needed.
 - **Solver**: in memory only. Parked orders (`--bad-blocks`), the local nonce, the window snapshot.
 - **Keys**: `~/.config/ebb/<name>.env` (mode 600) for CLI, relay and solver accounts. Makers using the web app keep keys in QoreX only. No secrets are in the repo; the gitleaks pre-commit hook and CI job enforce this.
