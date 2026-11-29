@@ -172,12 +172,21 @@ Every tx is `estimateGas`'d first. That is free and needs no window, so a tx tha
 
 ## Quickstart
 
-Requirements: Foundry, Node ≥ 22.13 (the relay uses `node:sqlite`), pnpm 10.
+Requirements:
+
+| Tool | Why |
+|---|---|
+| [Foundry](https://getfoundry.sh) (forge, cast) | Contracts, tests, deploy |
+| **Node ≥ 22.13** | The relay uses the built-in `node:sqlite` (the solver needs ≥ 22) |
+| pnpm 10 | The TypeScript workspace |
+| npm | Only for `contracts/ffi` (`npm ci`), the real-ML-DSA test mode |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | The pre-commit hook (`.githooks/pre-commit`) refuses to commit without it |
+| [QoreX](https://chromewebstore.google.com/detail/qorex/cflpnggbnnifibblifgbeobogdpfjpcg) **≥ 0.4.0** (Chrome or Edge) | Only for the live web demo: wallet-native ML-DSA signing via `signArbitrary`. Switch it to testnet (diana) |
 
 ```bash
 git clone https://github.com/LeonardoRyuta/ebb-pq-intents && cd ebb-pq-intents
 git submodule update --init --recursive
-git config core.hooksPath .githooks       # gitleaks pre-commit hook
+git config core.hooksPath .githooks       # enables the gitleaks pre-commit hook (needs gitleaks on PATH)
 ```
 
 ### 1. Contract tests (two modes)
@@ -201,33 +210,83 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm build
 
 ### 3. Local demo
 
-**UI only (no chain, no wallet):** `pnpm --filter web dev` → http://localhost:5173. This is mock mode: orders decay with the real SPEC maths, a simulated solver fills them, and the Attack console refuses each attack.
+The committed [`deployments/9800.json`](deployments/9800.json) already points at the live testnet contracts, so **a judge doesn't need to deploy anything**. Run the relay, a solver and the web app against them.
 
-**Against testnet** (needs `deployments/9800.json` and funded accounts with a registered PQC key; keys live only in `~/.config/ebb/<name>.env`, mode 600):
+**UI only (no chain, no wallet):**
 
 ```bash
-pnpm --filter @ebb/cli ebb account new relay      # likewise: solver1, maker. Fund each with testnet QOR, then:
-pnpm --filter @ebb/cli ebb account register solver1
-
-pnpm --filter relay start                                   # :8787, verifies orders, indexes the settlement
-pnpm --filter solver start --account solver1                # fills through its scoped window
-pnpm --filter solver start --account solver2 --min-profit-bps 60   # optional second, less eager competitor
-VITE_EBB_MOCK=0 pnpm --filter web dev                       # connect QoreX (≥ 0.4.0) on qorechain-diana
+VITE_EBB_MOCK=1 pnpm --filter web dev      # → http://localhost:5173, forced mock
 ```
 
-Set `EBB_SOLVER_TOKEN` (≥ 16 chars, the same value for relay and solver) to stream the solver's log into the UI.
+Orders decay with the real SPEC maths, a simulated solver fills them, and the Attack console replays the 16 drill scenarios.
 
-### 4. Testnet E2E and the Q-Day drill
+How the web app picks its data source (`apps/web/src/data/client.ts`):
+- `VITE_EBB_MOCK=1` forces the mock; `VITE_EBB_MOCK=0` forces the relay.
+- **Unset (the default)**, it calls the relay's `GET /config` (1.8 s timeout). If that answers with a settlement address, it goes **live**; otherwise it falls back to the mock.
+- Whenever mock data is on screen, the header shows a **"mock data"** pill, at every width, so mock data never passes for real.
 
-The `scripts/` workspace package (`ebb-scripts`) drives the whole testnet run. The full write-up is in [docs/E2E.md](docs/E2E.md). Keys stay in `~/.config/ebb/*.env`; only public data goes to `deployments/`.
+**Against testnet.** Keys live only in `~/.config/ebb/<name>.env` (mode 600), never in the repo.
+
+1. Create the accounts:
+   ```bash
+   pnpm --filter @ebb/cli ebb account new relay
+   pnpm --filter @ebb/cli ebb account new solver1
+   pnpm --filter @ebb/cli ebb account new solver2      # optional second competitor
+   pnpm --filter @ebb/cli ebb account new maker        # only for CLI trading; in the browser the maker is your QoreX account
+   pnpm --filter @ebb/cli ebb account show solver1     # prints the public 0x / qor1 addresses
+   ```
+2. Fund each one from the **faucet**, https://dashboard.qorechain.io/faucet. You must sign in, the form accepts **`qor1…` addresses only**, and it gives 100 testnet QOR per claim, once per 24 h per account and per address. Suggested amounts, the same as our own run ([docs/E2E.md](docs/E2E.md)): **6 QOR per solver, 4 QOR for the relay and for a maker**. One claim covers all of them if you forward QOR from the funded account.
+3. Register each account's ML-DSA-87 key on chain. `register` is a top-level command, and it never re-registers:
+   ```bash
+   pnpm --filter @ebb/cli ebb register relay
+   pnpm --filter @ebb/cli ebb register solver1
+   pnpm --filter @ebb/cli ebb register solver2
+   pnpm --filter @ebb/cli ebb register maker
+   ```
+4. Mint demo tokens for the solvers (`ebb mint <name> qUSD|qETH <amount>`), then start everything:
+   ```bash
+   export EBB_SOLVER_TOKEN=$(openssl rand -hex 16)               # ≥ 16 chars, the same for relay and solvers; streams solver logs to the UI
+   pnpm --filter relay start                                   # :8787, verifies orders, indexes the settlement
+   pnpm --filter solver start --account solver1                # fills through its scoped window
+   pnpm --filter solver start --account solver2 --min-profit-bps 60   # optional second, less eager competitor
+   pnpm --filter web dev                                       # live automatically once the relay answers; connect QoreX on qorechain-diana
+   ```
+   The solvers open their own scoped windows on first send.
+
+In the browser, a maker with no deposit can still sign and post an order. The relay accepts it, but its derived `funded` flag stays `false` until the maker's internal balance covers the order, and solvers skip it. The order book shows it as **"Awaiting deposit"**.
+
+**Changing ports:**
+
+| What | How | Default |
+|---|---|---|
+| Relay port | `EBB_RELAY_PORT=9000 pnpm --filter relay start` (bind address: `EBB_RELAY_HOST`) | `8787` on `127.0.0.1` |
+| Web dev server port | `pnpm --filter web dev -- --port 5180` | `5173` |
+| Relay URL the web app calls | `VITE_RELAY_URL` (see `apps/web/.env.example`) | `/relay` |
+| Browser origins the relay allows (CORS) | `EBB_CORS_ORIGINS=http://localhost:5180,http://127.0.0.1:5180` | `http://localhost:5173,http://127.0.0.1:5173` |
+
+The dev server's `/relay` proxy target is **hard-coded** to `http://localhost:8787` in `apps/web/vite.config.ts`. If you move the relay, point the app at it directly, and allow the web origin on the relay:
 
 ```bash
-pnpm --filter ebb-scripts accounts   # idempotent: import deployer, generate actors, fund, register PQC keys, verify pqcKeyStatus
-pnpm --filter ebb-scripts deploy     # unscoped deployer window → forge script --broadcast --slow → settlement #2 → close window
+EBB_RELAY_PORT=9000 EBB_CORS_ORIGINS=http://localhost:5180 pnpm --filter relay start
+VITE_RELAY_URL=http://localhost:9000 pnpm --filter web dev -- --port 5180
+```
+
+If you only move the web port, the proxy still works, and only `EBB_CORS_ORIGINS` matters when `VITE_RELAY_URL` points at the relay directly.
+
+### 4. Reproducing the testnet deployment, E2E and Q-Day drill
+
+**This is the reproduction path, not the judging path.** Everything below has already been run, and its results are committed in `deployments/`. To try Ebb, use §3 with the committed `deployments/9800.json`. Run this section only to redeploy your own copy from scratch. The `scripts/` workspace package (`ebb-scripts`) drives it, and the full write-up is in [docs/E2E.md](docs/E2E.md). Keys stay in `~/.config/ebb/*.env`; only public data goes to `deployments/`.
+
+```bash
+pnpm --filter ebb-scripts accounts   # creates or loads ~/.config/ebb/deployer.env; if it is unfunded it prints its qor1 address and stops
+                                     # → claim the faucet for that address, re-run: it generates the actors, funds them, registers their PQC keys and verifies pqcKeyStatus
+pnpm --filter ebb-scripts deploy     # unscoped deployer window → forge script --broadcast --slow → settlement #2 → close window → deployments/9800.json
 pnpm --filter ebb-scripts e2e        # the honest flow → deployments/e2e-<ts>.json and e2e-latest.json
 pnpm --filter ebb-scripts attack     # the Q-Day drill → deployments/attack-<ts>.json and attack-latest.json
 pnpm --filter ebb-scripts status     # balances and windows of every actor
 ```
+
+`accounts` is idempotent. It never re-registers a key, and it only tops up actors that are below half their target. The deployer needs roughly 40+ QOR to fund every actor, so plan for faucet claims on more than one day, or from several dashboard accounts. A full deploy + e2e + attack cycle costs about 2 QOR in fees ([docs/E2E.md](docs/E2E.md)).
 
 (Don't run `pnpm setup`; that is pnpm's own command.)
 
@@ -281,26 +340,26 @@ maker1 deposits 5 qETH and signs four orders with ML-DSA-87. solver1 fills Dutch
 
 ### The Q-Day drill on testnet (`deployments/attack-latest.json`): **16/16 refused, 0 tokens moved**
 
-The attacker holds **only** the victim's secp256k1 key (plus solver2's for 9a/9b), and the victim has an **unscoped** window open: the worst case. Every refusal below is a real mined transaction, except scenario 0, which the chain refuses before a tx exists.
+The attacker holds **only** the victim's secp256k1 key (plus solver2's for 9a/9b), and the victim has an **unscoped** window open: the worst case. The "# (UI)" column is the 1–16 numbering of the web Attack console, which follows the order of `attack-latest.json`; "Drill id" is the scenario id in that file and in [docs/E2E.md](docs/E2E.md). Every refusal below is a real mined transaction, except scenario 0, which the chain refuses before a tx exists.
 
-| # | Attack (victim's stolen ECDSA key, unscoped window live) | Result | Error | Tx |
-|---|---|---|---|---|
-| 0 | Open an EVM window with the stolen ECDSA key | **REFUSED** | code 20 `hybrid PQC signature required` / code 21 `hybrid PQC signature verification failed` | refused at admission, no tx, 0 fee |
-| 1a | Withdraw the victim's internal balance with an ECDSA signature | **REFUSED** | `BadSignatureLength()` | [`0xd8cd8344…5ff1`](https://dashboard.qorechain.io/explorer/tx/0xd8cd83446ad7c3486743a5c1d18ff6e239ada57a402e1605dc466118294b5ff1) |
-| 1b | Withdraw with a garbage ML-DSA-sized signature | **REFUSED** | `BadPqcSignature()` | [`0x0dcf3029…6746`](https://dashboard.qorechain.io/explorer/tx/0x0dcf30293519d567fa321dcf6273931924e00219f5f4f50c953d63c4b9e96746) |
-| 1c | Withdraw with the attacker's own registered ML-DSA key | **REFUSED** | `BadPqcSignature()` | [`0x0a72308f…0cc8`](https://dashboard.qorechain.io/explorer/tx/0x0a72308f5a25bc434f915af102d284fe2008c9039900823e58fbaa182a540cc8) |
-| 2 | Forge an order for the victim with the attacker's ML-DSA key | **REFUSED** | `BadPqcSignature()` | [`0xf4e6b43e…725d`](https://dashboard.qorechain.io/explorer/tx/0xf4e6b43eb4fca51352b659326e494ae1a62557ccbd943d577da2eec8730e725d) |
-| 3 | Replay an order that already filled | **REFUSED** | `Overfill()` | [`0x035978ff…5202`](https://dashboard.qorechain.io/explorer/tx/0x035978ffa3fe982fb5669e595171fa551fb4b72003e8e56786e9f49218f35202) |
-| 4 | Tamper with the price of a signed order | **REFUSED** | `BadPqcSignature()` | [`0x5ee840fd…ac8f`](https://dashboard.qorechain.io/explorer/tx/0x5ee840fd63970d12ac951c514055bb77cfc472bf963a7be095ed0501b92eac8f) |
-| 5 | Redirect the proceeds of a signed order | **REFUSED** | `BadPqcSignature()` | [`0xc2a0216a…d0fe`](https://dashboard.qorechain.io/explorer/tx/0xc2a0216a5f3d7c85c4f574b663f9518b4dffcff5fb0b7e592844c159891ed0fe) |
-| 6 | Cancel the victim's open orders | **REFUSED** | `BadPqcSignature()` | [`0xe35bb504…27b7`](https://dashboard.qorechain.io/explorer/tx/0xe35bb50493ad7977597129fadc0d015992a7fd2b35d5e04c34b7022e6a9e27b7) |
-| 7 | Bump the victim's epoch (wipe the book) | **REFUSED** | `BadPqcSignature()` | [`0x1b3b6896…ad14`](https://dashboard.qorechain.io/explorer/tx/0x1b3b68969a19848c5af6ff5b44e40d45e5e281535d3a81efcd5022744eacad14) |
-| 8 | Replay a victim-signed order on a second deployment | **REFUSED** | `BadPqcSignature()` | [`0x0d695799…1180`](https://dashboard.qorechain.io/explorer/tx/0x0d6957990f64ccccd510cffaf6988b5e3a64943addbc4b14150adbb74b5b1180) |
-| 9a | Stolen solver key fills below the curve | **REFUSED** | `BadPqcSignature()` | [`0x80623dbd…3f56`](https://dashboard.qorechain.io/explorer/tx/0x80623dbdadeb5972ded50c115a36b1d02514fdef2df2524faee05f8a48a23f56) |
-| 9b | Stolen solver key fills inside another solver's exclusivity window | **REFUSED** | `NotExclusiveFiller()` | [`0xed1e1c1b…5e5b`](https://dashboard.qorechain.io/explorer/tx/0xed1e1c1b5015ee70d14138205ef9bd5f706b32a87ddd9dd411689568521a5e5b) |
-| 10 | Pull settlement-held tokens directly from the ERC-20 | **REFUSED** | `InsufficientAllowance()` | [`0xe59d43c8…1817`](https://dashboard.qorechain.io/explorer/tx/0xe59d43c8dd4547eff0ccff6c92be81320f98ad8525933e237bde85aa2b0c1817) |
-| 11a | Credit an internal balance to an unregistered address (deposit) | **REFUSED** | `PqcKeyNotProven(<unregistered>)` | [`0x11ce7e2f…8b99`](https://dashboard.qorechain.io/explorer/tx/0x11ce7e2f59b61afbec7a1daf5e2bd630f7ea7cf6b15c21b7dd80109525768b99) |
-| 11b | Fill an order whose recipient is an unregistered address | **REFUSED** | `PqcKeyNotProven(<unregistered>)` | [`0xc0a82d38…fcf9`](https://dashboard.qorechain.io/explorer/tx/0xc0a82d38b7d546d05af1c5bb565414add104f4e5529da3d0729f13b641d0fcf9) |
+| # (UI) | Drill id | Attack (victim's stolen ECDSA key, unscoped window live) | Result | Error | Tx |
+|---|---|---|---|---|---|
+| 1 | 0 | Open an EVM window with the stolen ECDSA key | **REFUSED** | code 20 `hybrid PQC signature required` / code 21 `hybrid PQC signature verification failed` | refused at admission, no tx, 0 fee |
+| 2 | 1a | Withdraw the victim's internal balance with an ECDSA signature | **REFUSED** | `BadSignatureLength()` | [`0xd8cd8344…5ff1`](https://dashboard.qorechain.io/explorer/tx/0xd8cd83446ad7c3486743a5c1d18ff6e239ada57a402e1605dc466118294b5ff1) |
+| 3 | 1b | Withdraw with a garbage ML-DSA-sized signature | **REFUSED** | `BadPqcSignature()` | [`0x0dcf3029…6746`](https://dashboard.qorechain.io/explorer/tx/0x0dcf30293519d567fa321dcf6273931924e00219f5f4f50c953d63c4b9e96746) |
+| 4 | 1c | Withdraw with the attacker's own registered ML-DSA key | **REFUSED** | `BadPqcSignature()` | [`0x0a72308f…0cc8`](https://dashboard.qorechain.io/explorer/tx/0x0a72308f5a25bc434f915af102d284fe2008c9039900823e58fbaa182a540cc8) |
+| 5 | 2 | Forge an order for the victim with the attacker's ML-DSA key | **REFUSED** | `BadPqcSignature()` | [`0xf4e6b43e…725d`](https://dashboard.qorechain.io/explorer/tx/0xf4e6b43eb4fca51352b659326e494ae1a62557ccbd943d577da2eec8730e725d) |
+| 6 | 3 | Replay an order that already filled | **REFUSED** | `Overfill()` | [`0x035978ff…5202`](https://dashboard.qorechain.io/explorer/tx/0x035978ffa3fe982fb5669e595171fa551fb4b72003e8e56786e9f49218f35202) |
+| 7 | 4 | Tamper with the price of a signed order | **REFUSED** | `BadPqcSignature()` | [`0x5ee840fd…ac8f`](https://dashboard.qorechain.io/explorer/tx/0x5ee840fd63970d12ac951c514055bb77cfc472bf963a7be095ed0501b92eac8f) |
+| 8 | 5 | Redirect the proceeds of a signed order | **REFUSED** | `BadPqcSignature()` | [`0xc2a0216a…d0fe`](https://dashboard.qorechain.io/explorer/tx/0xc2a0216a5f3d7c85c4f574b663f9518b4dffcff5fb0b7e592844c159891ed0fe) |
+| 9 | 6 | Cancel the victim's open orders | **REFUSED** | `BadPqcSignature()` | [`0xe35bb504…27b7`](https://dashboard.qorechain.io/explorer/tx/0xe35bb50493ad7977597129fadc0d015992a7fd2b35d5e04c34b7022e6a9e27b7) |
+| 10 | 7 | Bump the victim's epoch (wipe the book) | **REFUSED** | `BadPqcSignature()` | [`0x1b3b6896…ad14`](https://dashboard.qorechain.io/explorer/tx/0x1b3b68969a19848c5af6ff5b44e40d45e5e281535d3a81efcd5022744eacad14) |
+| 11 | 8 | Replay a victim-signed order on a second deployment | **REFUSED** | `BadPqcSignature()` | [`0x0d695799…1180`](https://dashboard.qorechain.io/explorer/tx/0x0d6957990f64ccccd510cffaf6988b5e3a64943addbc4b14150adbb74b5b1180) |
+| 12 | 9a | Stolen solver key fills below the curve | **REFUSED** | `BadPqcSignature()` | [`0x80623dbd…3f56`](https://dashboard.qorechain.io/explorer/tx/0x80623dbdadeb5972ded50c115a36b1d02514fdef2df2524faee05f8a48a23f56) |
+| 13 | 9b | Stolen solver key fills inside another solver's exclusivity window | **REFUSED** | `NotExclusiveFiller()` | [`0xed1e1c1b…5e5b`](https://dashboard.qorechain.io/explorer/tx/0xed1e1c1b5015ee70d14138205ef9bd5f706b32a87ddd9dd411689568521a5e5b) |
+| 14 | 10 | Pull settlement-held tokens directly from the ERC-20 | **REFUSED** | `InsufficientAllowance()` | [`0xe59d43c8…1817`](https://dashboard.qorechain.io/explorer/tx/0xe59d43c8dd4547eff0ccff6c92be81320f98ad8525933e237bde85aa2b0c1817) |
+| 15 | 11a | Credit an internal balance to an unregistered address (deposit) | **REFUSED** | `PqcKeyNotProven(<unregistered>)` | [`0x11ce7e2f…8b99`](https://dashboard.qorechain.io/explorer/tx/0x11ce7e2f59b61afbec7a1daf5e2bd630f7ea7cf6b15c21b7dd80109525768b99) |
+| 16 | 11b | Fill an order whose recipient is an unregistered address | **REFUSED** | `PqcKeyNotProven(<unregistered>)` | [`0xc0a82d38…fcf9`](https://dashboard.qorechain.io/explorer/tx/0xc0a82d38b7d546d05af1c5bb565414add104f4e5529da3d0729f13b641d0fcf9) |
 
 Afterwards the honest fill of the victim's exclusive order by solver1 succeeds: [`0x9d0073fb…e9ee`](https://dashboard.qorechain.io/explorer/tx/0x9d0073fbd8d6a84dc54140d0f2a75d6ec4c54e79d881e3d1297e41c5a538e9ee) (323,917 gas). The victim's internal balances, withdraw nonce, epoch and cancel flags are unchanged on both deployments (`victimStateUnchanged: true`).
 
