@@ -81,8 +81,17 @@ the decay curve. The loser's tx reverts (`Overfill` at estimate, or a reverted r
 and parked the same way.
 
 **Logs.** Each event is a pino line on stdout and is also pushed to the relay:
-`{ts, solver, kind: quote|fill|skip|window|error, orderHash?, details}`. Quotes are throttled per order.
+`{ts, solver, kind: quote|fill|skip|idle|window|error, orderHash?, details}`. Quotes are throttled per order.
 Nothing secret is ever logged.
+
+Two periodic lines keep the UI panels alive:
+- **Window heartbeat** (`window`, `details.event = "heartbeat"`). It is sent at startup and every 30 s, and
+  reports the window's live state, remaining blocks, txs and budget (uqor), the expiry height and the
+  allowed targets, from the read-only `WindowManager.status()`.
+- **Idle line** (`idle`). It is sent at most every 30 s while nothing is profitable, e.g.
+  `watching 2 open orders · AMM 3,177.70`.
+
+The relay replays the latest of both to browsers that connect later.
 
 **Shutdown.** SIGINT/SIGTERM stops the loop and the SSE stream, waits for pending fills (their receipts and
 rebalances) and drains the sender queue, then exits.

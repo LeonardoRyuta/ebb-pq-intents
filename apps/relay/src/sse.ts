@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
- * Server-sent events hub for `GET /events`. Every event gets an increasing id; the last few hundred are kept
- * so a client reconnecting with `Last-Event-ID` gets what it missed. A comment line is sent every 15 s so
- * proxies do not close idle streams.
+ * Server-sent events hub for `GET /events`. Every event gets an increasing id.
+ *
+ * - The last few hundred events are kept so a client reconnecting with `Last-Event-ID` gets what it missed.
+ * - A fresh client (no `Last-Event-ID`) first receives the solver backlog: the last ~200 `solver`/`window`
+ *   events plus the latest `window` status of every source. Solvers open their window long before a browser
+ *   connects, and quote only while orders are open, so without this the UI's solver panels would stay empty.
+ * - A comment line is sent every 15 s so proxies do not close idle streams.
  */
 import type { ServerResponse } from "node:http";
 import { toJson } from "./json.js";
@@ -29,16 +33,29 @@ export interface SseClient {
   end(): void;
 }
 
+export interface SseHubOptions {
+  historySize?: number;
+  /** How many `solver`/`window` events a fresh client is sent. Default 200. */
+  solverBacklogSize?: number;
+  maxClients?: number;
+  heartbeatMs?: number;
+}
+
 export class SseHub {
   readonly #clients = new Set<SseClient>();
   readonly #history: SentEvent[] = [];
   readonly #historySize: number;
+  readonly #solverRing: SentEvent[] = [];
+  readonly #solverRingSize: number;
+  /** The latest `window` event per source, kept even after it has left the ring. */
+  readonly #latestWindow = new Map<string, SentEvent>();
   readonly #maxClients: number;
   #nextId = 1;
   #heartbeat: NodeJS.Timeout | undefined;
 
-  constructor(opts: { historySize?: number; maxClients?: number; heartbeatMs?: number } = {}) {
+  constructor(opts: SseHubOptions = {}) {
     this.#historySize = opts.historySize ?? 500;
+    this.#solverRingSize = opts.solverBacklogSize ?? 200;
     this.#maxClients = opts.maxClients ?? 200;
     const hb = opts.heartbeatMs ?? 15_000;
     if (hb > 0) {
@@ -60,17 +77,36 @@ export class SseHub {
     const sent: SentEvent = { id: this.#nextId++, event, data: toJson(payload) };
     this.#history.push(sent);
     if (this.#history.length > this.#historySize) this.#history.shift();
+    if (event === "solver" || event === "window") {
+      this.#solverRing.push(sent);
+      if (this.#solverRing.length > this.#solverRingSize) this.#solverRing.shift();
+      if (event === "window") this.#latestWindow.set(eventSource(payload), sent);
+    }
     this.#writeAll(frame(sent));
     return sent;
   }
 
-  /** Register a client; replays events after `lastEventId` if given. Returns an unsubscribe function. */
+  /** What a fresh client gets: latest window per source ∪ the solver ring, de-duplicated, in id order. */
+  solverBacklog(): SentEvent[] {
+    const byId = new Map<number, SentEvent>();
+    for (const ev of this.#latestWindow.values()) byId.set(ev.id, ev);
+    for (const ev of this.#solverRing) byId.set(ev.id, ev);
+    return [...byId.values()].sort((a, b) => a.id - b.id);
+  }
+
+  /**
+   * Register a client. A reconnect (`lastEventId`) replays everything after that id; a fresh client gets the
+   * solver backlog. The replay is written before the client can receive any live event. Returns an
+   * unsubscribe function.
+   */
   add(client: SseClient, lastEventId?: number): () => void {
-    this.#clients.add(client);
     client.write("retry: 3000\n\n");
     if (lastEventId !== undefined && Number.isSafeInteger(lastEventId)) {
       for (const ev of this.#history) if (ev.id > lastEventId) client.write(frame(ev));
+    } else {
+      for (const ev of this.solverBacklog()) client.write(frame(ev));
     }
+    this.#clients.add(client);
     return () => {
       this.#clients.delete(client);
     };
@@ -103,6 +139,14 @@ export class SseHub {
       }
     }
   }
+}
+
+/** Whose window an event describes: `solver:<name>`, else its `source` (e.g. "relay"). */
+export function eventSource(payload: unknown): string {
+  const p = (typeof payload === "object" && payload !== null ? payload : {}) as Record<string, unknown>;
+  if (typeof p.solver === "string") return `solver:${p.solver}`;
+  if (typeof p.source === "string") return p.source;
+  return "unknown";
 }
 
 /** One SSE frame. `data` is single-line JSON, so no splitting is needed. */

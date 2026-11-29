@@ -15,7 +15,7 @@ export interface BookOrder {
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
-export type SolverLogKind = "quote" | "fill" | "skip" | "window" | "error";
+export type SolverLogKind = "quote" | "fill" | "skip" | "idle" | "window" | "error";
 
 export interface SolverLogEntry {
   ts: number;
