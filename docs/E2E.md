@@ -22,7 +22,7 @@ deployment is kept under `previous` in `9800.json`.
 
 ```bash
 pnpm install
-pnpm --filter ebb-scripts accounts   # idempotent: deployer import, generate, fund, register, verify
+pnpm --filter ebb-scripts accounts   # idempotent: deployer, generate, fund, register, verify (--check: read-only)
 pnpm --filter ebb-scripts deploy     # forge script + settlement #2 + demo inventory; writes deployments/9800.json
 pnpm --filter ebb-scripts e2e        # the honest flow → deployments/e2e-<ts>.json, e2e-latest.json
 pnpm --filter ebb-scripts attack     # the Q-Day drill → deployments/attack-<ts>.json, attack-latest.json
@@ -36,11 +36,17 @@ Requirements: Foundry in `~/.foundry/bin` with solc 0.8.28 available (forge fetc
 `git submodule update --init` for `contracts/lib/forge-std`.
 
 ### Accounts (`accounts`)
-- **deployer.** This is the R8 spike account, which is already funded and PQC-registered.
-  `~/.config/ebb/deployer.env` is created by copying `QORE_MNEMONIC` / `QORE_PQC_RECOVERY_CODE` from
-  `~/.config/lattice-spike/.env` file to file, in memory, and the values are never printed. The script
-  refuses to continue unless `loadAccount("deployer")` derives `0xa7e4…702f` / `qor15ljz…m0k5`. The SDK
-  loader needed no change.
+- **deployer.** If `~/.config/ebb/deployer.env` exists, the script uses it, whatever its address. If it
+  does not, the script generates one with `generateAccount` (mode 600), prints its `0x` and `qor1`
+  addresses, and exits. Claim testnet QOR for the **qor1** address at https://dashboard.qorechain.io/faucet
+  (the faucet takes qor1 addresses only), then re-run `accounts`. The deployer needs about 70 QOR: 30 for
+  the actors plus a 40 QOR reserve for deploys. The script stops with the same instructions while the
+  balance is short. Its ML-DSA key is registered first, because registration is the one classically
+  signed message and needs the account to exist on chain.
+- **`--check`.** This is a read-only dry run: it creates no files and sends no transactions. It reports
+  each account's balance, its REST registration status (and whether the registered key matches the local
+  file) and `pqcKeyStatus`. It then prints `all accounts present/registered`, or lists what a real run
+  would do.
 - **Actors.** `maker1`, `maker2`, `victim`, `relay`, `solver1`, `solver2` and `attacker` come from
   `generateAccount`.
   - Their files are mode 600 (POSIX).
