@@ -19,5 +19,5 @@ export function useDismiss(open: boolean, setOpen: (v: boolean) => void) {
   return ref;
 }
 
-/** Popover sheet: ink border on paper, no shadow. */
-export const POPOVER = "absolute right-0 top-11 z-40 border border-ink bg-sheet p-4 text-[13.5px] leading-relaxed";
+/** Popover card under a header chip. */
+export const POPOVER = "rise absolute right-0 top-12 z-40 rounded-2xl bg-s2 p-4 text-[13.5px] leading-relaxed shadow-[0_12px_40px_rgba(0,0,0,.5)]";

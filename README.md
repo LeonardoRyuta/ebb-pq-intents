@@ -2,7 +2,7 @@
 
 Drill report, not a real incident. QoreChain testnet `qorechain-diana`, 2026-11-28, 23:33 UTC. Status: closed. Tokens moved: 0.
 
-To watch it without a wallet: `pnpm install && VITE_EBB_MOCK=1 pnpm --filter web dev`, then open the Attack console at http://localhost:5173. More under [Run it](#run-it).
+To watch it without a wallet: `pnpm install && VITE_EBB_MOCK=1 pnpm --filter web dev`, then open the Drill at http://localhost:5173/drill. More under [Run it](#run-it).
 
 What was at stake. Ebb is a Dutch-auction intents exchange. The maker never sends the trade; a solver sends it later, carrying a signature the maker made earlier, so that signature is the maker's whole authority. In Ebb it is ML-DSA-87, checked on chain by the `pqcVerify` precompile. The maker's funds wait in the settlement contract, because in a wallet a stolen ECDSA key would simply call `transfer`. At the start of the drill the victim had 2.5 qETH and 3,550 qUSD inside Ebb.
 
@@ -32,7 +32,7 @@ Docs: [Architecture](docs/ARCHITECTURE.md) · [Threat model](docs/THREAT_MODEL.m
 
 ## The drill, all 16 attempts
 
-Source: [`deployments/attack-latest.json`](deployments/attack-latest.json) (run at 23:33:47 UTC against settlement `0x0c2d…5955`, deployed from `4997f8c`). "#" is the numbering in the web Attack console and in the log above; "id" is the scenario id in the JSON and in [E2E.md](docs/E2E.md#the-q-day-drill-attack). Attempts 12 and 13 are sent with the stolen solver key (solver2), 16 by the honest solver1, and the rest from the victim's address with the victim's stolen key.
+Source: [`deployments/attack-latest.json`](deployments/attack-latest.json) (run at 23:33:47 UTC against settlement `0x0c2d…5955`, deployed from `4997f8c`). "#" is the numbering in the web Drill page and in the log above; "id" is the scenario id in the JSON and in [E2E.md](docs/E2E.md#the-q-day-drill-attack). Attempts 12 and 13 are sent with the stolen solver key (solver2), 16 by the honest solver1, and the rest from the victim's address with the victim's stolen key.
 
 | # | id | Attack | Error | Tx |
 |---|---|---|---|---|
@@ -66,7 +66,7 @@ The UI with no chain and no wallet (Node 22.13+, pnpm 10):
 ```bash
 git clone https://github.com/LeonardoRyuta/ebb-pq-intents && cd ebb-pq-intents
 pnpm install
-VITE_EBB_MOCK=1 pnpm --filter web dev      # http://localhost:5173: Trade, Order book, Vault, Attack console
+VITE_EBB_MOCK=1 pnpm --filter web dev      # http://localhost:5173: Trade (with the order book), Vault, Drill
 ```
 
 The contract tests ([Foundry](https://getfoundry.sh)):
@@ -175,7 +175,7 @@ The solver and relay renew their windows before they run dry, pausing the send q
 | CLI | `apps/cli` | `ebb account / window / mint / deposit / order / cancel / epoch / withdraw / status / hash` |
 | Relay | [`apps/relay`](apps/relay/README.md) | Fastify + SQLite order book that verifies ML-DSA before accepting; indexer, SSE, `/relay/*`, LCD proxy |
 | Solver | [`apps/solver`](apps/solver/README.md) | Fills profitable orders, batches, uses the verify-once cache, renews its scoped window |
-| Web | [`apps/web`](apps/web/README.md) | Trade, order book, vault, Attack console, how-it-works |
+| Web | [`apps/web`](apps/web/README.md) | Trade with the live order book, Vault, Q-Day Drill |
 
 Sequence diagrams for every flow are in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -222,7 +222,7 @@ Nothing needs deploying: [`deployments/9800.json`](deployments/9800.json) points
 VITE_EBB_MOCK=1 pnpm --filter web dev      # http://localhost:5173
 ```
 
-Orders decay with the SPEC maths, a simulated solver fills them, and the Attack console replays the 16 drill scenarios. With `VITE_EBB_MOCK` unset, the app tries the relay's `GET /config` (1.8 s timeout) and falls back to the mock if no settlement address comes back; `VITE_EBB_MOCK=0` forces the relay. Mock data always carries a "mock data" pill in the header.
+Orders decay with the SPEC maths, a simulated solver fills them, and the Drill page replays the 16 drill scenarios. With `VITE_EBB_MOCK` unset, the app tries the relay's `GET /config` (1.8 s timeout) and falls back to the mock if no settlement address comes back; `VITE_EBB_MOCK=0` forces the relay. Mock data always carries a "mock data" pill in the header.
 
 Against testnet, keys live only in `~/.config/ebb/<name>.env` (mode 600):
 

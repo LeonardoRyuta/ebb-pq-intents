@@ -1,366 +1,280 @@
-import { useId, useState } from "react";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
+import { ChevronDown, Plus } from "lucide-react";
+import { useState } from "react";
 import { isAddress } from "viem";
-import { Blank, SwapWord } from "../components/controls";
 import { useFeedback } from "../components/feedback";
-import { SheetHead, Skeleton, Spinner } from "../components/ui";
+import { Chips, Skeleton, Spinner, TokenIcon, TokenPill } from "../components/ui";
 import { UserRejected } from "../data/EbbClient";
 import { ebb } from "../data/client";
-import { useBalances, useMaker } from "../data/hooks";
+import { useBalances, useIsMock, useMaker } from "../data/hooks";
+import { useSignerInfo } from "../data/signer";
 import { useEbb } from "../data/store";
-import type { Address, DepositStep, TokenSymbol } from "../data/types";
+import type { Address, Balances, TokenSymbol } from "../data/types";
 import { fmtAmount, safeParseUnits, shortHex } from "../lib/format";
+import { openSignerModal } from "../lib/signerModal";
 import { DECIMALS } from "../lib/tokens";
 
 const TOKENS: TokenSymbol[] = ["qUSD", "qETH"];
 const FAUCET: Record<TokenSymbol, bigint> = { qUSD: 10_000n * 10n ** 6n, qETH: 5n * 10n ** 18n };
 const frac = (t: TokenSymbol) => (t === "qETH" ? 4 : 2);
-
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const bigSize = (s: string) => (s.length > 10 ? "text-[44px]" : s.length > 8 ? "text-[56px]" : "text-[56px] sm:text-[68px]");
 
 export function VaultScreen() {
   const { address } = useMaker();
   const { data, error, refresh } = useBalances(address);
-  const orders = useEbb((s) => s.orders);
-  const { toast, confirmSign } = useFeedback();
-  const [minting, setMinting] = useState<TokenSymbol | null>(null);
-  const [bumping, setBumping] = useState(false);
-
-  const myOpen = address ? [...orders.values()].filter((r) => r.order.maker === address && (r.status === "open" || r.status === "partial")).length : 0;
+  const mock = useIsMock();
+  const signer = useSignerInfo();
+  const { openConnectModal } = useConnectModal();
 
   if (!address)
     return (
-      <div className="mx-auto mt-12 max-w-xl">
-        <h1 className="title text-[34px]">Vault</h1>
-        <p className="mt-2 text-ink-2">Connect a wallet to see your balances. Use a coin-60 QoreX account on QoreChain testnet.</p>
+      <div className="mx-auto w-full max-w-[520px] pt-10 2xl:pt-[72px]">
+        <h1 className="mb-4 text-[30px] font-extrabold tracking-[-0.04em]">Vault</h1>
+        <div className="card">
+          <button type="button" className="btn-go" onClick={() => (mock === false && !signer ? openSignerModal() : openConnectModal?.())}>
+            {mock === false && !signer ? "Choose signer" : "Connect"}
+          </button>
+        </div>
       </div>
     );
 
-  const mint = async (t: TokenSymbol) => {
-    setMinting(t);
+  return (
+    <div className="mx-auto w-full max-w-[520px] pt-10 2xl:pt-[72px]">
+      <h1 className="mb-4 text-[30px] font-extrabold tracking-[-0.04em]">Vault</h1>
+      <div className="grid grid-cols-2 gap-2.5">
+        {TOKENS.map((t) => (
+          <BalanceTile key={t} token={t} owner={address} data={data} onMinted={refresh} />
+        ))}
+      </div>
+      {error && <p className="mono mt-3 rounded-xl bg-bad-bg px-3 py-2 text-[12px] text-bad">{error}</p>}
+      <MoveCard owner={address} data={data} onDone={refresh} />
+      <CancelAll owner={address} data={data} onDone={refresh} />
+    </div>
+  );
+}
+
+function BalanceTile({ token, owner, data, onMinted }: { token: TokenSymbol; owner: Address; data: Balances | null; onMinted: () => void }) {
+  const { toast } = useFeedback();
+  const [minting, setMinting] = useState(false);
+  const mint = async () => {
+    setMinting(true);
     try {
-      const r = await ebb.mint(address, t, FAUCET[t]);
-      toast({ tone: "ok", title: `Minted ${fmtAmount(FAUCET[t], DECIMALS[t], 0)} ${t}`, body: "Test tokens are in your wallet.", txHash: r.txHash });
-      refresh();
+      const r = await ebb.mint(owner, token, FAUCET[token]);
+      toast({ tone: "ok", title: `+${fmtAmount(FAUCET[token], DECIMALS[token], 0)} ${token}`, body: "Test tokens in wallet", txHash: r.txHash });
+      onMinted();
     } catch (e) {
       toast({ tone: "bad", title: "Mint failed", body: errMsg(e) });
     } finally {
-      setMinting(null);
+      setMinting(false);
     }
   };
-
-  const bump = async () => {
-    setBumping(true);
-    try {
-      const r = await ebb.bumpEpoch(address, confirmSign);
-      toast({ tone: "ok", title: "Every open order cancelled", body: `Your epoch is now ${r.epoch}. Orders signed under an older epoch can't fill.`, txHash: r.txHash });
-      refresh();
-    } catch (err) {
-      if (!(err instanceof UserRejected)) toast({ tone: "bad", title: "Orders not cancelled", body: errMsg(err) });
-    } finally {
-      setBumping(false);
-    }
-  };
-
+  const b = data?.tokens[token];
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:gap-14">
-      <div className="flex min-w-0 flex-col gap-10">
-        <section aria-labelledby="bal-h">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <h1 id="bal-h" className="title text-[34px]">
-                Vault
-              </h1>
-              <p className="mt-2 max-w-[60ch] text-[14.5px] text-ink-2">Orders sell from your vault balance. Only a signature from your ML-DSA-87 key can move it out.</p>
-            </div>
-            <button type="button" onClick={refresh} className="btn btn-quiet h-9 min-h-9 px-3 text-[13px]">
-              Refresh
-            </button>
-          </div>
-          {error && <p className="mt-3 text-[14px] font-semibold text-red">Couldn't read balances: {error}</p>}
-          <table className="ledger mt-5 w-full border-collapse text-[14px]">
-            <thead>
-              <tr className="border-b border-ink">
-                <th scope="col">Token</th>
-                <th scope="col" className="!text-right">
-                  In wallet
-                </th>
-                <th scope="col" className="!text-right">
-                  In vault
-                </th>
-                <th scope="col" className="w-[170px]">
-                  <span className="sr-only">Test tokens</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {TOKENS.map((t) => (
-                <tr key={t} className="border-b border-rule">
-                  <td className="py-3">
-                    <p className="font-bold text-ink">{t}</p>
-                    <p className="text-[12px] text-ink-3">{t === "qUSD" ? "6 decimals" : "18 decimals"}</p>
-                  </td>
-                  <td className="text-right">
-                    {data ? <span className="fig text-[17px] text-ink-2">{fmtAmount(data.tokens[t].wallet, DECIMALS[t], frac(t))}</span> : <Skeleton className="ml-auto h-5 w-24" />}
-                  </td>
-                  <td className="text-right">
-                    {data ? (
-                      <span className="fig text-[22px] font-semibold text-ink">{fmtAmount(data.tokens[t].internal, DECIMALS[t], frac(t))}</span>
-                    ) : (
-                      <Skeleton className="ml-auto h-6 w-28" />
-                    )}
-                  </td>
-                  <td className="pl-6 text-right">
-                    <button type="button" className="btn btn-quiet h-9 min-h-9 w-full whitespace-nowrap px-3 text-[13px]" disabled={minting !== null} onClick={() => mint(t)}>
-                      {minting === t && <Spinner />}
-                      Mint test {t}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {data && (
-            <p className="mt-2 text-[13px] text-ink-2">
-              Epoch <span className="fig text-ink">{data.epoch}</span>, withdraw nonce <span className="fig text-ink">{data.withdrawNonce.toString()}</span>,{" "}
-              <span className="fig text-ink">{myOpen}</span> open order{myOpen === 1 ? "" : "s"}.
-            </p>
-          )}
-        </section>
-
-        <div className="grid gap-10 md:grid-cols-2 md:gap-0 md:divide-x md:divide-rule">
-          <div className="md:pr-8">
-            <DepositForm owner={address} wallet={data?.tokens} onDone={refresh} />
-          </div>
-          <div className="md:pl-8">
-            <WithdrawForm owner={address} vault={data?.tokens} onDone={refresh} />
-          </div>
-        </div>
+    <div className="rounded-[22px] bg-s1 p-5">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-2 text-[16px] font-bold">
+          <TokenIcon token={token} size={26} />
+          {token}
+        </span>
+        <button
+          type="button"
+          onClick={mint}
+          disabled={minting}
+          className="grid size-8 place-items-center rounded-[10px] bg-s3 text-mut hover:bg-s4 hover:text-fg disabled:opacity-50"
+          aria-label={`Mint test ${token}`}
+          data-tip={`Mint ${fmtAmount(FAUCET[token], DECIMALS[token], 0)} test ${token}`}
+          data-tip-pos="right"
+        >
+          {minting ? <Spinner className="size-3.5" /> : <Plus className="size-4" strokeWidth={2.5} />}
+        </button>
       </div>
-
-      <div className="flex min-w-0 flex-col gap-10">
-        <section aria-labelledby="em-h" className="border-2 border-red bg-sheet p-5">
-          <h2 id="em-h" className="title text-[24px] text-ink">
-            Cancel all your orders
-          </h2>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink">
-            One signature raises your epoch. Every order signed under the old epoch stops filling in that block, including copies you shared outside this relay. An
-            epoch never goes back down.
+      {b ? (
+        <>
+          <p className="big mt-4 truncate text-[40px]" title={`In vault: ${fmtAmount(b.internal, DECIMALS[token], frac(token))} ${token}`}>
+            {fmtAmount(b.internal, DECIMALS[token], token === "qETH" ? 3 : 2)}
           </p>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-4">
-            <p className="text-[13.5px] text-ink-2">
-              {myOpen > 0 ? (
-                <>
-                  Cancels <span className="fig font-semibold text-ink">{myOpen}</span> open order{myOpen === 1 ? "" : "s"}.
-                </>
-              ) : (
-                "No open orders right now. It still voids any signed order you've shared elsewhere."
-              )}
-            </p>
-            <button type="button" className="btn btn-danger shrink-0" onClick={bump} disabled={bumping}>
-              {bumping && <Spinner />}
-              Cancel all orders
-            </button>
-          </div>
-        </section>
-
-        <section aria-labelledby="rot-h">
-          <SheetHead id="rot-h" title="What rotating your key does to your orders" />
-          <div className="mt-3 space-y-3 text-[14px] leading-relaxed text-ink-2">
-            <p>
-              The first fill of an order verifies your ML-DSA-87 signature and caches <span className="hash text-ink">keccak256(pubkey)</span> next to it. Later
-              partial fills compare that hash with the key <span className="hash text-ink">pqcKeyStatus</span> reports in their block.
-            </p>
-            <p>
-              Rotate your post-quantum key in QoreX and the hash stops matching, so cached approvals and unfilled signatures stop working. That holds only while the
-              old key stays unregistered: rotating back to it revives them.
-            </p>
-            <p className="border-l-[3px] border-ink pl-3 text-ink">To cancel for good, use Cancel all orders. It raises your epoch, which never goes back down.</p>
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
-
-/** "Deposit [1,000.00] qUSD from your wallet into the vault." Written, like an order on Trade. */
-function AmountSentence({
-  verb,
-  tail,
-  token,
-  onToken,
-  amount,
-  onAmount,
-  error,
-  bal,
-  source,
-}: {
-  verb: string;
-  tail: string;
-  token: TokenSymbol;
-  onToken: (t: TokenSymbol) => void;
-  amount: string;
-  onAmount: (v: string) => void;
-  error: string | null | "" | 0n | undefined;
-  bal: bigint;
-  source: string;
-}) {
-  const id = useId();
-  const other: TokenSymbol = token === "qUSD" ? "qETH" : "qUSD";
-  return (
-    <div>
-      <p className="title text-[24px] font-medium leading-[1.7] text-ink-2">
-        {verb} <Blank label={`Amount to ${verb.toLowerCase()}`} value={amount} onChange={onAmount} invalid={!!error} describedBy={`${id}-d`} />{" "}
-        <SwapWord value={token} other={other} onSwap={() => onToken(other)} label="Token" /> {tail}
-      </p>
-      <p id={`${id}-d`} className={`mt-1 text-[13px] ${error ? "font-semibold text-red" : "text-ink-2"}`}>
-        {error || (
-          <>
-            {source} <span className="fig text-ink">{fmtAmount(bal, DECIMALS[token], frac(token))}</span> {token}.{" "}
-            <button type="button" className="link text-ink-2" onClick={() => onAmount(fmtAmount(bal, DECIMALS[token], frac(token)).replace(/,/g, ""))}>
-              Use all of it
-            </button>
-          </>
-        )}
-      </p>
-    </div>
-  );
-}
-
-function StepMark({ done, active, n }: { done: boolean; active: boolean; n: number }) {
-  return (
-    <span className={`fig grid size-5 shrink-0 place-items-center border text-[12px] ${done ? "border-fix bg-fix text-paper" : active ? "border-magenta text-magenta" : "border-ink-3 text-ink-2"}`}>
-      {done ? (
-        <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
-          <path d="M2 6.5 L5 9 L10 3" fill="none" stroke="currentColor" strokeWidth="1.8" />
-        </svg>
-      ) : active ? (
-        <Spinner className="size-3" />
+          <p className="mono mt-1.5 text-[12px] text-dim">wallet {fmtAmount(b.wallet, DECIMALS[token], token === "qETH" ? 3 : 2)}</p>
+        </>
       ) : (
-        n
+        <>
+          <Skeleton className="mt-4 h-10 w-32 !bg-s2" />
+          <Skeleton className="mt-2 h-4 w-24 !bg-s2" />
+        </>
       )}
-    </span>
+    </div>
   );
 }
 
-function DepositForm({ owner, wallet, onDone }: { owner: Address; wallet?: Record<TokenSymbol, { wallet: bigint; allowance: bigint }>; onDone: () => void }) {
+function MoveCard({ owner, data, onDone }: { owner: Address; data: Balances | null; onDone: () => void }) {
+  const [tab, setTab] = useState<"deposit" | "withdraw">("deposit");
   const [token, setToken] = useState<TokenSymbol>("qUSD");
   const [amount, setAmount] = useState("");
-  const [step, setStep] = useState<null | "approving" | "depositing">(null);
-  const [done, setDone] = useState<DepositStep[]>([]);
-  const { toast } = useFeedback();
+  const [to, setTo] = useState("");
+  const [toOpen, setToOpen] = useState(false);
+  const [step, setStep] = useState<null | "approving" | "depositing" | "signing">(null);
+  const { toast, confirmSign } = useFeedback();
+
+  const dep = tab === "deposit";
   const amt = safeParseUnits(amount, DECIMALS[token]);
-  const bal = wallet?.[token].wallet ?? 0n;
-  const needsApprove = (wallet?.[token].allowance ?? 0n) < (amt || 1n);
-  const err = amount && (!amt || amt === 0n) ? "Enter an amount above zero" : amt && amt > bal ? `Your wallet holds ${fmtAmount(bal, DECIMALS[token], frac(token))} ${token}` : null;
-  const verb = "Deposit";
-  const tail = "from your wallet into the vault.";
-  const source = "Your wallet holds";
+  const t = data?.tokens[token];
+  const bal = (dep ? t?.wallet : t?.internal) ?? 0n;
+  const needsApprove = dep && (t?.allowance ?? 0n) < (amt || 1n);
+  const toErr = !dep && to !== "" && !isAddress(to);
+  const problem = !amt || amt === 0n ? "Enter an amount" : amt > bal ? `Max ${fmtAmount(bal, DECIMALS[token], frac(token))}` : toErr ? "Check address" : null;
 
   const go = async () => {
-    if (!amt || err) return;
-    setDone([]);
-    setStep(needsApprove ? "approving" : "depositing");
+    if (!amt || problem) return;
     try {
-      const r = await ebb.deposit(owner, token, amt, (s) => {
-        setDone((d) => [...d, s]);
-        if (s === "approve") setStep("depositing");
-      });
-      toast({ tone: "ok", title: `Deposited ${amount} ${token}`, body: "Your orders can sell from it now.", txHash: r.txHash });
+      if (dep) {
+        setStep(needsApprove ? "approving" : "depositing");
+        const r = await ebb.deposit(owner, token, amt, (s) => {
+          if (s === "approve") setStep("depositing");
+        });
+        toast({ tone: "ok", title: `Deposited ${amount} ${token}`, txHash: r.txHash });
+      } else {
+        setStep("signing");
+        const dest = ((to || owner) as string).toLowerCase() as Address;
+        const r = await ebb.withdraw(owner, token, amt, dest, confirmSign);
+        toast({ tone: "ok", title: `Withdrew ${amount} ${token}`, body: "ML-DSA-87 · relayed", txHash: r.txHash });
+      }
       setAmount("");
       onDone();
     } catch (e) {
-      toast({ tone: "bad", title: "Deposit failed", body: errMsg(e) });
+      if (!(e instanceof UserRejected)) toast({ tone: "bad", title: dep ? "Deposit failed" : "Withdrawal failed", body: errMsg(e) });
     } finally {
       setStep(null);
     }
   };
 
+  const label =
+    step === "approving" ? "Approving…" : step === "depositing" ? "Depositing…" : step === "signing" ? "Signing…" : amount === "" ? (dep ? "Deposit" : "Withdraw") : (problem ?? (dep ? (needsApprove ? "Approve and deposit" : "Deposit") : "Sign withdrawal"));
+
   return (
-    <section aria-labelledby="dep-h">
-      <SheetHead id="dep-h" title="Deposit" sub="Two ECDSA transactions from your own window" />
-      <div className="mt-4 space-y-4">
-        <AmountSentence verb={verb} tail={tail} token={token} onToken={setToken} amount={amount} onAmount={setAmount} error={err} bal={bal} source={source} />
-        <ol className="space-y-1.5 text-[13.5px]">
-          {(["approve", "deposit"] as const).map((s, i) => {
-            const isDone = done.includes(s);
-            const active = (s === "approve" && step === "approving") || (s === "deposit" && step === "depositing");
-            const skipped = s === "approve" && !needsApprove && !isDone;
-            return (
-              <li key={s} className={`flex items-center gap-2 ${skipped ? "text-ink-3" : "text-ink-2"}`}>
-                <StepMark done={isDone} active={active} n={i + 1} />
-                {s === "approve" ? (skipped ? "Approve: already done" : `Approve ${token} for the settlement`) : "Deposit into your vault"}
-              </li>
-            );
-          })}
-        </ol>
-        <button type="button" className="btn btn-primary w-full" disabled={!amt || !!err || !!step} onClick={go}>
-          {step && <Spinner />}
-          {step === "approving" ? "Approving" : step === "depositing" ? "Depositing" : needsApprove ? "Approve and deposit" : "Deposit"}
+    <div className="card mt-2.5">
+      <Chips
+        label="Action"
+        value={tab}
+        onChange={(v) => {
+          setTab(v);
+          setAmount("");
+        }}
+        options={[
+          { value: "deposit", label: "Deposit" },
+          { value: "withdraw", label: "Withdraw" },
+        ]}
+        className="rounded-[14px] bg-bg p-[5px] [&>button:not([aria-checked=true])]:!bg-transparent"
+      />
+      <div className="lab mt-6 flex items-center justify-between">
+        <label htmlFor="vault-amt">{dep ? "From wallet" : "From vault"}</label>
+        <button
+          type="button"
+          className="mono text-[13px] font-normal text-dim hover:text-mut"
+          onClick={() => setAmount(fmtAmount(bal, DECIMALS[token], frac(token)).replace(/,/g, ""))}
+          data-tip="Use max"
+          data-tip-pos="right"
+        >
+          {fmtAmount(bal, DECIMALS[token], token === "qETH" ? 3 : 2)} {token}
         </button>
-        <p className="text-[12.5px] leading-relaxed text-ink-2">
-          Paid from your connected wallet and credited to {shortHex(owner)}, which needs a proven ML-DSA-87 key. QoreX opens a ten-minute window for each transaction
-          and asks for a second tap, because QoreChain can't simulate contract calls yet.
-        </p>
       </div>
-    </section>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <input
+          id="vault-amt"
+          inputMode="decimal"
+          autoComplete="off"
+          spellCheck={false}
+          value={amount}
+          placeholder="0"
+          onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ""))}
+          className={`big min-w-0 flex-1 bg-transparent outline-none ${bigSize(amount)}`}
+        />
+        <TokenPill token={token} onSwitch={() => setToken(token === "qUSD" ? "qETH" : "qUSD")} />
+      </div>
+      {!dep && (
+        <>
+          <button
+            type="button"
+            onClick={() => setToOpen((v) => !v)}
+            aria-expanded={toOpen}
+            className="mt-5 flex w-full items-center justify-between px-1 font-semibold text-mut hover:text-fg"
+          >
+            To
+            <span className="flex items-center gap-2.5 font-medium text-dim">
+              <span className="mono text-[13px]">{to && isAddress(to) ? shortHex(to, 6, 4) : "you"}</span>
+              <ChevronDown className={`size-3.5 transition-transform ${toOpen ? "rotate-180" : ""}`} strokeWidth={2.5} />
+            </span>
+          </button>
+          {toOpen && (
+            <span className="field rise mt-2.5" data-invalid={toErr}>
+              <input
+                aria-label="Withdraw to"
+                value={to}
+                onChange={(e) => setTo(e.target.value.trim())}
+                placeholder={shortHex(owner, 10, 6)}
+                autoComplete="off"
+                spellCheck={false}
+                className="mono min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+              />
+            </span>
+          )}
+        </>
+      )}
+      <button type="button" className="btn-go mt-5" disabled={!!step || !!problem} onClick={go}>
+        {step && <Spinner className="size-5" />}
+        {label}
+      </button>
+      <p className="mono mt-3 text-center text-[12px] text-dim">{dep ? "ECDSA · approve + deposit" : "ML-DSA-87 · relayed"}</p>
+    </div>
   );
 }
 
-function WithdrawForm({ owner, vault, onDone }: { owner: Address; vault?: Record<TokenSymbol, { internal: bigint }>; onDone: () => void }) {
-  const [token, setToken] = useState<TokenSymbol>("qUSD");
-  const [amount, setAmount] = useState("");
-  const [to, setTo] = useState("");
-  const [busy, setBusy] = useState(false);
+/** Raise the epoch: every order signed under the old one stops filling. Quiet, with a one-line confirm. */
+function CancelAll({ owner, data, onDone }: { owner: Address; data: Balances | null; onDone: () => void }) {
+  const orders = useEbb((s) => s.orders);
   const { toast, confirmSign } = useFeedback();
-  const amt = safeParseUnits(amount, DECIMALS[token]);
-  const bal = vault?.[token].internal ?? 0n;
-  const dest = (to || owner) as Address;
-  const err = amount && (!amt || amt === 0n) ? "Enter an amount above zero" : amt && amt > bal ? `Your vault holds ${fmtAmount(bal, DECIMALS[token], frac(token))} ${token}` : null;
-  const verb = "Withdraw";
-  const tail = "from the vault.";
-  const source = "Your vault holds";
-  const toErr = to && !isAddress(to) ? "Enter a 0x address" : null;
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const open = [...orders.values()].filter((r) => r.order.maker === owner && (r.status === "open" || r.status === "partial")).length;
 
-  const go = async () => {
-    if (!amt || err || toErr) return;
+  const bump = async () => {
     setBusy(true);
     try {
-      const r = await ebb.withdraw(owner, token, amt, dest.toLowerCase() as Address, confirmSign);
-      toast({ tone: "ok", title: `Withdrew ${amount} ${token}`, body: "Signed with ML-DSA-87 and relayed on chain.", txHash: r.txHash });
-      setAmount("");
+      const r = await ebb.bumpEpoch(owner, confirmSign);
+      toast({ tone: "ok", title: "All orders cancelled", body: `epoch ${r.epoch}`, txHash: r.txHash });
+      setConfirm(false);
       onDone();
-    } catch (err2) {
-      if (!(err2 instanceof UserRejected)) toast({ tone: "bad", title: "Withdrawal failed", body: errMsg(err2) });
+    } catch (err) {
+      if (!(err instanceof UserRejected)) toast({ tone: "bad", title: "Not cancelled", body: errMsg(err) });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <section aria-labelledby="wd-h">
-      <SheetHead id="wd-h" title="Withdraw" sub="One ML-DSA-87 signature, relayed for you" />
-      <div className="mt-4 space-y-4">
-        <AmountSentence verb={verb} tail={tail} token={token} onToken={setToken} amount={amount} onAmount={setAmount} error={err} bal={bal} source={source} />
-        <label className="block">
-          <span className="label mb-1.5 block">To</span>
-          <span className="field flex h-11 items-center px-3" data-invalid={!!toErr}>
-            <input
-              value={to}
-              onChange={(e) => setTo(e.target.value.trim())}
-              placeholder={`${owner.slice(0, 10)}… (you)`}
-              autoComplete="off"
-              spellCheck={false}
-              className="hash min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
-            />
+    <div className="mt-5 flex min-h-10 items-center justify-center gap-3 text-[14px]">
+      {confirm ? (
+        <>
+          <span className="font-semibold text-mut">
+            Cancel {open} open order{open === 1 ? "" : "s"}, and any signed copies?
           </span>
-          {toErr && <span className="mt-1 block text-[12.5px] font-semibold text-red">{toErr}</span>}
-        </label>
-        <button type="button" className="btn btn-primary w-full" disabled={!amt || !!err || !!toErr || busy} onClick={go}>
-          {busy && <Spinner />}
-          Sign withdrawal
+          <button type="button" className="btn h-9 !bg-bad-bg !text-bad" onClick={bump} disabled={busy}>
+            {busy && <Spinner className="size-3.5" />}
+            Confirm
+          </button>
+          <button type="button" className="btn h-9 bg-transparent text-mut" onClick={() => setConfirm(false)} disabled={busy}>
+            Back
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="font-semibold text-dim hover:text-fg"
+          onClick={() => setConfirm(true)}
+          data-tip={`Raises your epoch${data ? ` (now ${data.epoch})` : ""}.\nEvery order signed before stops filling.\nNever goes back down.`}
+        >
+          Cancel all orders
         </button>
-        <p className="text-[12.5px] leading-relaxed text-ink-2">A stolen ECDSA key can't do this. The contract accepts only a signature from your registered post-quantum key.</p>
-      </div>
-    </section>
+      )}
+    </div>
   );
 }

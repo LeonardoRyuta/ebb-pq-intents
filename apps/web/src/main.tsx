@@ -1,12 +1,11 @@
-import "@fontsource-variable/overpass";
-import "@fontsource-variable/source-serif-4/opsz.css";
-import "@fontsource-variable/source-serif-4/opsz-italic.css";
+import "@fontsource-variable/bricolage-grotesque/opsz.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
 import "@rainbow-me/rainbowkit/styles.css";
 import "./styles/index.css";
 
-import { RainbowKitProvider, lightTheme } from "@rainbow-me/rainbowkit";
+import { RainbowKitProvider, darkTheme } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
@@ -19,19 +18,18 @@ import { wagmiConfig } from "./wallet/config";
 
 const queryClient = new QueryClient();
 
-// The wallet modal follows the chart-table tokens in styles/index.css.
-const theme = lightTheme({
-  accentColor: "#13283b",
-  accentColorForeground: "#f1f4f2",
-  borderRadius: "none",
+// The wallet modal follows the C tokens in styles/index.css.
+const theme = darkTheme({
+  accentColor: "#d4ff3a",
+  accentColorForeground: "#141a00",
+  borderRadius: "large",
   fontStack: "system",
   overlayBlur: "none",
 });
-theme.colors.modalBackground = "#fafbfa";
-theme.colors.modalBorder = "#13283b";
-theme.colors.modalBackdrop = "rgba(19, 40, 59, 0.35)";
-theme.shadows.dialog = "none";
-theme.fonts.body = '"Overpass Variable", sans-serif';
+theme.colors.modalBackground = "#191919";
+theme.colors.modalBorder = "#262626";
+theme.colors.modalBackdrop = "rgba(0, 0, 0, 0.6)";
+theme.fonts.body = '"Bricolage Grotesque Variable", system-ui, sans-serif';
 
 startEbb();
 

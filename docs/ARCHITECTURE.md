@@ -50,7 +50,7 @@ flowchart TB
 | `@ebb/sdk` | The TS mirror of the formats; signers (`QorexPqcSigner`, `LocalPqcSigner`); `WindowManager`; ABIs generated from Foundry artifacts | Its browser entry never imports the full `@qorechain/sdk` |
 | Relay | Verifies orders off chain against the live key before accepting them; derives a `funded` flag per order; indexes settlement events; streams over SSE; relays signed actions; proxies an LCD allow-list | Liveness only; can censor, can't forge |
 | Solver | Prices orders against the AMM, fills profitable ones, batches, uses the cache, rebalances, renews its window | Untrusted; can't fill below the curve |
-| Web | Trade, order book, vault, Attack console, how-it-works. Mock mode or relay mode | Shows the exact bytes before signing |
+| Web | Trade with the live order book, Vault, Q-Day Drill. Mock mode or relay mode | Shows the exact bytes before signing |
 
 ## 2. Data flows
 
