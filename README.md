@@ -73,7 +73,7 @@ The contract tests ([Foundry](https://getfoundry.sh)):
 
 ```bash
 git submodule update --init --recursive
-cd contracts && forge test                  # 239 tests, fixture mode
+cd contracts && forge test                  # 251 tests, fixture mode
 ```
 
 The live testnet setup (QoreX, relay, solvers), real-signature test mode and redeploying are under [Full setup](#full-setup).
@@ -89,11 +89,11 @@ Predictions for order A from the testnet e2e run ([`deployments/e2e-latest.json`
 | 0 | 3,400.000000 | 400.000000 | start |
 | 30 | 3,266.666667 | 266.666667 | |
 | 45 | 3,200.000000 | 200.000000 | |
-| 50 | 3,177.777778 | 177.777778 | filled here |
+| 50 | 3,177.777778 | 177.777778 | solver1 sends the fill |
 | 60 | 3,133.333334 | 133.333334 | |
 | 90 | 3,000.000000 | 0 | floor, held until the deadline |
 
-These are computed from the SPEC formula below, not read from receipts. qUSD has 6 decimals, so the figures are exact contract units, and every rounding favours the maker. The 50 s row is the one the chain confirms: solver1 logged `decayed 3177777778` against an AMM quote of `3187222339` when it sent the fill ([`0x4897c65f…499e`](https://dashboard.qorechain.io/explorer/tx/0x4897c65fc1c851eaed6dc0496588d1fb4a4bd444e4da5423a056394a0330499e)).
+These are computed from the SPEC formula below, not read from receipts. qUSD has 6 decimals, so the figures are exact contract units, and every rounding favours the maker. The 50 s row matches the e2e log: solver1 computed `decayed 3177777778` against an AMM quote of `3187222339` and sent the fill ([`0x4897c65f…499e`](https://dashboard.qorechain.io/explorer/tx/0x4897c65fc1c851eaed6dc0496588d1fb4a4bd444e4da5423a056394a0330499e)).
 
 ```
 t <= startTime  → startBuyAmount
@@ -181,9 +181,9 @@ Sequence diagrams for every flow are in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Tests and audits
 
-239 Foundry tests pass in two modes: fixtures, and real ML-DSA-87 signing and verification through `vm.ffi`. They include a Q-Day attacker suite (`QDayAttack.t.sol`), invariants, and cross-language vectors that pin the TypeScript SDK to the bytes Solidity builds (`CrossLang.t.sol`).
+251 Foundry tests pass in two modes: fixtures, and real ML-DSA-87 signing and verification through `vm.ffi`. They include a Q-Day attacker suite (`QDayAttack.t.sol`), invariants, and cross-language vectors that pin the TypeScript SDK to the bytes Solidity builds (`CrossLang.t.sol`).
 
-The internal review (an agent that hadn't written the code) found 0 Critical, 0 High, 1 Medium (M-1), 3 Low and 9 Info, all fixed or documented in `45c4b5b`. QCAI stage 1, on the draft at `6d41e84`, scored 85/100, risk MEDIUM, with 5 findings (1 High, 2 Medium, 1 Low, 1 Info); triage is in progress and stage 2 is pending. Both B-1 (a cancel bug we deliberately left in that draft) and M-1 were in the code it read; neither is among its five. Details and the finding-by-finding table: [AUDIT.md](docs/AUDIT.md).
+The internal review (an agent that hadn't written the code) found 0 Critical, 0 High, 1 Medium (M-1), 3 Low and 9 Info, all fixed or documented in `45c4b5b`. QCAI stage 1, on the draft at `6d41e84`, scored 85/100, risk MEDIUM, with 5 findings (1 High, 2 Medium, 1 Low, 1 Info). We checked each one against the code: none needed a source change, and each decision has a test in `QCAI1.t.sol`. Stage 2 is pending. Both B-1 (a cancel bug we deliberately left in that draft) and M-1 were in the code it read; neither is among its five. Details and the finding-by-finding table: [AUDIT.md](docs/AUDIT.md).
 
 ## Full setup
 
