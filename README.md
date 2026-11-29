@@ -262,9 +262,10 @@ In the browser, a maker with no deposit can still sign and post an order. The re
 | Relay port | `EBB_RELAY_PORT=9000 pnpm --filter relay start` (bind address: `EBB_RELAY_HOST`) | `8787` on `127.0.0.1` |
 | Web dev server port | `pnpm --filter web dev -- --port 5180` | `5173` |
 | Relay URL the web app calls | `VITE_RELAY_URL` (see `apps/web/.env.example`) | `/relay` |
+| Dev proxy target for `/relay` | `EBB_RELAY_PROXY=http://localhost:9000` | `http://localhost:8787` |
 | Browser origins the relay allows (CORS) | `EBB_CORS_ORIGINS=http://localhost:5180,http://127.0.0.1:5180` | `http://localhost:5173,http://127.0.0.1:5173` |
 
-The dev server's `/relay` proxy target is **hard-coded** to `http://localhost:8787` in `apps/web/vite.config.ts`. If you move the relay, point the app at it directly, and allow the web origin on the relay:
+The dev server's `/relay` proxy targets `http://localhost:8787`; override it with `EBB_RELAY_PROXY=http://localhost:9000 pnpm --filter web dev` (or point the app at the relay directly with `VITE_RELAY_URL`, and allow the web origin via `EBB_CORS_ORIGINS`).
 
 ```bash
 EBB_RELAY_PORT=9000 EBB_CORS_ORIGINS=http://localhost:5180 pnpm --filter relay start

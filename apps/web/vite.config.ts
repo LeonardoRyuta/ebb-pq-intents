@@ -48,7 +48,7 @@ export default defineConfig({
     proxy: {
       // Relay API (SPEC §5). `/relay/orders` -> `http://localhost:8787/orders`.
       "/relay": {
-        target: "http://localhost:8787",
+        target: process.env.EBB_RELAY_PROXY ?? "http://localhost:8787",
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/relay/, ""),
       },
