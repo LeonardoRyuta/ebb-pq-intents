@@ -1,8 +1,8 @@
 # @ebb/sdk
 
-TypeScript SDK for **Ebb**, a post-quantum Dutch-auction intents exchange on QoreChain's EVM lane (testnet,
-chain 9800 / `qorechain-diana`). The canonical format is [`docs/SPEC.md`](../../docs/SPEC.md). This package
-mirrors it byte for byte, and `contracts/test/fixtures/sdk-vectors.json` pins the two sides together.
+TypeScript SDK for Ebb on QoreChain testnet (chain 9800, `qorechain-diana`). It implements
+[`docs/SPEC.md`](../../docs/SPEC.md) byte for byte, and `contracts/test/fixtures/sdk-vectors.json` checks it
+against the Solidity side.
 
 ## Entry points
 
@@ -46,13 +46,13 @@ signature has been captured yet. See the `TODO(qorex-probe)` in `src/signer.ts`.
 
 ## Credits
 
-All code here is original (MIT). It builds on, and follows the patterns of:
+All code here is original (MIT). It uses, or follows the patterns of:
 
-- the QoreChain SDK kits **`@qorechain/sdk`**, **`@qorechain/evm`** and **`@qorechain/pqc`** (Apache-2.0):
+- the QoreChain SDK kits `@qorechain/sdk`, `@qorechain/evm` and `@qorechain/pqc` (Apache-2.0):
   `openEvmWindowMsg`, `EthNativeSigner`, `fetchEvmWindow`, `ensurePqcRegistered`, `unifiedAccountFromSeed`
   and the window rejection texts that `classifyWindowError` mirrors;
-- the QoreChain **"Build Before Q-Day" workshop** (`qorechain/build-before-qday`, Apache-2.0): the
+- the QoreChain "Build Before Q-Day" workshop (`qorechain/build-before-qday`, Apache-2.0): the
   `scripts/window.ts` open/status flow, the native fee, and the account-from-seed + recovery-code setup;
-- **qoresign `message-signing-v1`** for the signed-message domain;
+- qoresign `message-signing-v1` for the signed-message domain;
 - [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) (MIT) for ML-DSA-87, and
   [viem](https://viem.sh) (MIT).
