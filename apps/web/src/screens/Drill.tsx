@@ -27,6 +27,9 @@ const MODE_TIP: Record<string, string> = {
 /** The first sentence of a note. */
 const firstSentence = (s: string) => s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s;
 const shortError = (e: string) => {
+  // Native-tx refusals carry the whole CometBFT log; show just the codes.
+  const codes = [...e.matchAll(/code (\d+) \(codespace: (\w+)\)/g)].map((m) => m[1]);
+  if (codes.length) return `code ${[...new Set(codes)].join(" / ")} · refused at admission`;
   const s = e.replace(/0x[0-9a-fA-F]{40}/g, (m) => shortHex(m, 6, 4));
   return s.length > 44 ? `${s.slice(0, 42)}…` : s;
 };

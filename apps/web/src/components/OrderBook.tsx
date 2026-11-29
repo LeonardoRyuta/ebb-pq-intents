@@ -187,10 +187,12 @@ function WindowChip() {
   );
 }
 
-const TONE: Record<WindowEvent["status"], string> = { open: "text-mut", renewing: "text-warn", closed: "text-bad" };
+// A closed window is normal: solvers open a fresh one on their next fill.
+const TONE: Record<WindowEvent["status"], string> = { open: "text-mut", renewing: "text-warn", closed: "text-dim" };
 
 function windowLine(w: WindowEvent) {
   const parts = ["solver window"];
+  if (w.status === "closed") return "solver window · opens on next fill";
   if (w.status !== "open") parts.push(w.status);
   if (w.blocksRemaining !== null) parts.push(`${w.blocksRemaining.toLocaleString("en-US")} blocks`);
   if (w.budgetRemaining !== null) parts.push(`${Number(formatUnits(w.budgetRemaining, 18)).toFixed(1)} QOR`);
