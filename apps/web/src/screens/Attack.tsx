@@ -16,6 +16,7 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, reducedMotio
 /** Honest labels for how a result was produced. */
 function modeLabel(r: AttackResult): string {
   if (r.kind === "simulation") return "eth_call (simulated)";
+  if (!r.hash) return "refused at admission (no tx, no fee)";
   return r.outcome === "succeeded" ? "tx (mined)" : "tx (mined, reverted)";
 }
 
@@ -105,9 +106,10 @@ export function AttackScreen() {
       }
       if (stopRef.current) break;
       await wait(260);
-      const ref = r.hash ? `${r.kind === "tx" ? "tx" : "eth_call"} ${shortHex(r.hash, 6, 4)}` : "eth_call";
+      const ref = r.hash ? `${r.kind === "tx" ? "tx" : "eth_call"} ${shortHex(r.hash, 6, 4)}` : r.kind === "tx" ? "at admission, no tx" : "eth_call";
       const gas = r.gasUsed ? `  gas ${r.gasUsed.toLocaleString("en-US")}` : "";
-      if (r.outcome === "refused") print(`  ✗ REFUSED  ${r.error ?? "reverted"}  ${ref}${gas}`, "bad");
+      const err = r.error && r.error.length > 140 ? `${r.error.slice(0, 137)}…` : (r.error ?? "reverted");
+      if (r.outcome === "refused") print(`  ✗ REFUSED  ${err}  ${ref}${gas}`, "bad");
       else if (s.honest) print(`  ✓ FILLED  ${ref}${gas}`, "ok");
       else print(`  ! NOT REFUSED  ${ref}${gas}`, "bad");
       print(`    ${s.why}`, "why");
@@ -244,9 +246,16 @@ function SourceNote({ plan }: { plan: AttackPlan }) {
   return (
     <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 rounded-md border border-ok/35 bg-ok-soft px-2.5 py-1 text-[12.5px] text-foam">
       <ShieldAlert className="size-3.5 text-ok" aria-hidden />
-      Recorded run of scripts/attack.ts on {plan.network}
-      {plan.settlement && <span className="hash text-mist">settlement {shortHex(plan.settlement, 8, 4)}</span>}. This page replays it and
-      sends nothing; every tx hash opens on the explorer.
+      <span>
+        Recorded run of scripts/attack.ts on {plan.network}
+        {plan.settlement && (
+          <>
+            {" "}
+            against <span className="hash text-mist">{shortHex(plan.settlement, 8, 4)}</span>
+          </>
+        )}
+        . This page replays it and sends nothing; every tx hash opens on the explorer.
+      </span>
     </p>
   );
 }
@@ -313,7 +322,7 @@ function Terminal({
             initial={{ opacity: 0, x: -4 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.18 }}
-            className={`whitespace-pre-wrap break-words ${TONE[l.tone]}`}
+            className={`whitespace-pre-wrap [overflow-wrap:anywhere] ${TONE[l.tone]}`}
           >
             {l.text || " "}
           </motion.div>
@@ -352,7 +361,7 @@ function ScenarioCard({
   return (
     <li
       ref={cardRef}
-      className={`relative flex flex-col rounded-xl border bg-deep/90 p-3.5 transition-colors duration-300 ${border} ${
+      className={`relative flex min-w-0 flex-col rounded-xl border bg-deep/90 p-3.5 transition-colors duration-300 ${border} ${
         honest ? "sm:col-span-2 xl:col-span-3" : ""
       } ${state === "idle" ? "opacity-75" : ""}`}
     >
@@ -362,7 +371,9 @@ function ScenarioCard({
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-[14px] font-semibold leading-snug text-foam">{s.title}</h3>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-mist">{s.attempt}</p>
+          <p className="mt-0.5 line-clamp-3 text-[12.5px] leading-snug text-mist [overflow-wrap:anywhere]" title={s.attempt}>
+            {s.attempt}
+          </p>
         </div>
         {state === "active" && <Spinner className="size-4 text-moon" />}
       </div>
@@ -388,7 +399,11 @@ function ScenarioCard({
                   <CircleCheck className="size-3.5" aria-hidden /> SETTLED
                 </span>
               )}
-              {result.error && <code className="hash text-[12.5px] font-medium text-bad">{result.error}</code>}
+              {result.error && (
+                <code className="hash line-clamp-2 min-w-0 text-[12.5px] font-medium text-bad [overflow-wrap:anywhere]" title={result.error}>
+                  {result.error}
+                </code>
+              )}
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px]">
               <span className="text-haze">{modeLabel(result)}</span>
@@ -399,10 +414,10 @@ function ScenarioCard({
                   {shortHex(result.hash, 8, 4)} (sim)
                 </span>
               ) : (
-                <span className="text-haze">no tx (eth_call)</span>
+                <span className="text-haze">{result.kind === "tx" ? "no hash" : "no tx (eth_call)"}</span>
               )}
             </div>
-            <p className="mt-1.5 text-[12.5px] leading-snug text-tide-bright/90">{s.why}</p>
+            <p className="mt-1.5 text-[12.5px] leading-snug text-tide-bright/90 [overflow-wrap:anywhere]">{s.why}</p>
           </motion.div>
         )}
       </AnimatePresence>

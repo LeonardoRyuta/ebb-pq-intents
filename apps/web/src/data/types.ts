@@ -202,19 +202,6 @@ export interface PqcKeyStatus {
   keyHash?: Hex;
 }
 
-/** Ids used by the mock drill. Recorded runs (deployments/attack-latest.json) may use their own ids. */
-export type MockAttackId =
-  | "withdraw"
-  | "forge"
-  | "replayFilled"
-  | "tamperPrice"
-  | "tamperRecipient"
-  | "cancel"
-  | "bumpEpoch"
-  | "crossDeployment"
-  | "solverBelowCurve"
-  | "honestFill";
-
 export interface AttackScenarioInfo {
   id: string;
   title: string;

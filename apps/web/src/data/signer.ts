@@ -109,20 +109,27 @@ export async function loadDemoSigner(
   if (ctx.chainId !== TESTNET_CHAIN_ID || ctx.cosmosChainId !== TESTNET_COSMOS_CHAIN_ID) {
     throw new Error("The demo signer works on QoreChain testnet (9800 / qorechain-diana) only.");
   }
+  if (fileText.length > 64 * 1024) throw new Error("That file is too large to be a demo key file.");
   let json: Record<string, unknown>;
   try {
-    json = JSON.parse(fileText) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(fileText);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("not an object");
+    json = parsed as Record<string, unknown>;
   } catch {
-    throw new Error("That file isn't JSON.");
+    throw new Error("That file isn't a demo key file (expected a JSON object from `ebb account export-demo-key`).");
   }
+  const nested = (typeof json.pqc === "object" && json.pqc !== null ? json.pqc : {}) as Record<string, unknown>;
   if (typeof json.cosmosChainId === "string" && json.cosmosChainId !== TESTNET_COSMOS_CHAIN_ID) {
     throw new Error(`The key file is for ${json.cosmosChainId}, not ${TESTNET_COSMOS_CHAIN_ID}.`);
   }
-  if (typeof json.address !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(json.address)) {
-    throw new Error("address: expected a 0x address");
+  const rawAddress = json.address ?? json.evm;
+  if (typeof rawAddress !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(rawAddress)) {
+    throw new Error("The file has no valid 0x address field.");
   }
-  const address = json.address.toLowerCase() as Address;
-  const secretKey = hexBytes(json.secretKey ?? json.mlDsa87SecretKey, "secretKey");
+  const address = rawAddress.toLowerCase() as Address;
+  const rawKey = json.secretKey ?? json.mlDsa87SecretKey ?? json.pqcSecretKey ?? nested.secretKey;
+  if (rawKey === undefined) throw new Error("The file has no secretKey field.");
+  const secretKey = hexBytes(rawKey, "secretKey");
   if (secretKey.length !== ML_DSA_87_SECRET_KEY_LENGTH) {
     secretKey.fill(0);
     throw new Error(`secretKey must be ${ML_DSA_87_SECRET_KEY_LENGTH} bytes (ML-DSA-87)`);
@@ -130,7 +137,10 @@ export async function loadDemoSigner(
   const signer = new LocalPqcSigner({ address, secretKey, cosmosChainId: ctx.cosmosChainId });
   secretKey.fill(0);
   try {
-    const status = await readKeyStatus(ctx.publicClient, address);
+    const status = await readKeyStatus(ctx.publicClient, address).catch((e: unknown) => {
+      const why = e instanceof Error ? (e as Error & { shortMessage?: string }).shortMessage ?? e.message : String(e);
+      throw new Error(`Couldn't read the registered key for ${address}: ${why.split("\n")[0]}`);
+    });
     if (!status.usable) throw new Error(`${address} has no proven ML-DSA-87 key on chain, so its orders would be refused.`);
     const probe = new TextEncoder().encode(`Ebb demo signer check\naddress:${address}`);
     const sig = await signer.signMessageData(probe);

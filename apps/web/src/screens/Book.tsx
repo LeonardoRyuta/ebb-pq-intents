@@ -205,8 +205,9 @@ function MarketStrip() {
   const open = [...orders.values()].filter(isLive).length;
   const since = (market?.ts ?? 0) / 1000 - 300;
   const recent = fills.filter((f) => f.timestamp >= since);
-  const improve = recent.reduce((acc, f) => acc + (f.floorBuyAmount > 0n ? Number(((f.buyAmount - f.floorBuyAmount) * 10000n) / f.floorBuyAmount) / 100 : 0), 0);
-  const avgImprove = recent.length ? improve / recent.length : 0;
+  const withFloor = recent.filter((f) => f.floorBuyAmount > 0n);
+  const improve = withFloor.reduce((acc, f) => acc + Number(((f.buyAmount - f.floorBuyAmount) * 10000n) / f.floorBuyAmount) / 100, 0);
+  const avgImprove = withFloor.length ? improve / withFloor.length : 0;
 
   const pts = hist.slice(-60).map((h) => Number(h.price) / 1e6);
   const min = Math.min(...pts);
@@ -229,7 +230,7 @@ function MarketStrip() {
       </div>
       <Stat k="Open orders" v={String(open)} sub="all signed with ML-DSA-87" />
       <Stat k="Fills, last 5 min" v={String(recent.length)} sub={`${new Set(recent.map((f) => f.solverName)).size || 0} solvers competing`} />
-      <Stat k="Avg. above floor" v={recent.length ? `+${avgImprove.toFixed(2)}%` : "–"} sub="what the ebb earned makers" tone="ok" />
+      <Stat k="Avg. above floor" v={withFloor.length ? `+${avgImprove.toFixed(2)}%` : "–"} sub="what the ebb earned makers" tone="ok" />
     </div>
   );
 }
@@ -639,16 +640,22 @@ function FillRow({ f, cfg }: { f: FillEvent; cfg: EbbConfig | undefined }) {
   const buy = symOf(f.buyToken, cfg);
   const sd = sell === "qETH" ? 18 : 6;
   const bd = buy === "qETH" ? 18 : 6;
-  const bps = f.floorBuyAmount > 0n ? Number(((f.buyAmount - f.floorBuyAmount) * 10000n) / f.floorBuyAmount) / 100 : 0;
+  // Both come from the on-chain Filled event: buyAmount is what the solver actually paid for sellFill.
+  const bps = f.floorBuyAmount > 0n ? Number(((f.buyAmount - f.floorBuyAmount) * 10000n) / f.floorBuyAmount) / 100 : null;
   const price = sell === "qETH" ? Number(formatUnits(f.buyAmount, bd)) / Number(formatUnits(f.sellFill, sd)) : Number(formatUnits(f.sellFill, sd)) / Number(formatUnits(f.buyAmount, bd));
   return (
     <div className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-[13px]">
       <span className="num font-medium text-foam">
         {fmtAmount(f.sellFill, sd, sell === "qETH" ? 3 : 0)} {sell} → {fmtAmount(f.buyAmount, bd, buy === "qETH" ? 4 : 2)} {buy}
       </span>
-      <span className="num text-right font-semibold text-ok">+{bps.toFixed(2)}%</span>
+      <span className="num text-right font-semibold text-ok" title="Above the floor price for this fill">
+        {bps === null ? "–" : `+${bps.toFixed(2)}%`}
+      </span>
       <span className="text-[12px] text-mist">
-        {f.solverName ?? shortHex(f.filler)} · <span className="num">{price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+        {f.solverName ?? shortHex(f.filler)} ·{" "}
+        <span className="num" title="Price paid, at the block the fill was mined. The curve keeps ebbing while the tx is in flight.">
+          {price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} qUSD/qETH
+        </span>
         {f.cachedApproval && <span className="text-haze"> · cached</span>}
       </span>
       <span className="text-right text-[12px]">
