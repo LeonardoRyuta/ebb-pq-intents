@@ -20,6 +20,8 @@ export interface OrderRow {
   filledSell: bigint;
   /** unix seconds */
   createdAt: number;
+  /** Maker's internal balance covers the unfilled remainder (relay-derived; true when unknown). */
+  funded: boolean;
 }
 
 /** `Filled` event (SPEC §4) plus UI context. */

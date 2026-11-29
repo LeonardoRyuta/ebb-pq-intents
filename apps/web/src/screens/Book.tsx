@@ -278,7 +278,7 @@ function FocusChart({ row, cfg, mine }: { row: OrderRow; cfg: EbbConfig | undefi
           <TokenDot sym={v.buy} />
           <span className="font-semibold">{v.buy}</span>
         </div>
-        <StatusChip status={row.status} />
+        <StatusChip status={row.status} funded={row.funded} />
         {mine && <span className="rounded-full bg-moon-soft px-2 py-0.5 text-xs font-medium text-moon">Your order</span>}
         <span className="hash hidden text-[12.5px] text-haze 2xl:inline">{shortHex(row.orderHash, 10, 6)}</span>
         <div className="ml-auto text-right">
@@ -444,7 +444,7 @@ const OrderTr = memo(function OrderTr({
         <div className="num mt-1 whitespace-nowrap text-[11.5px] text-mist">{timeLeftLabel(phase, toFloor, left)}</div>
       </td>
       <td className="py-2.5 pr-3">
-        <StatusChip status={row.status} />
+        <StatusChip status={row.status} funded={row.funded} />
       </td>
       <td className="py-2.5 pr-5 text-right" onClick={(e) => e.stopPropagation()}>
         {mine && live && (
@@ -497,7 +497,7 @@ function OrderCard({
         </span>
         <span className="text-mist">→ {v.buy}</span>
         <span className="ml-auto">
-          <StatusChip status={row.status} />
+          <StatusChip status={row.status} funded={row.funded} />
         </span>
       </div>
       <button type="button" onClick={onFocus} className="mt-3 block w-full text-left">

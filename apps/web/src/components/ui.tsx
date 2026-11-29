@@ -11,8 +11,11 @@ const STATUS: Record<OrderStatus, { label: string; cls: string; dot: string }> =
   expired: { label: "Expired", cls: "text-haze bg-transparent border-line", dot: "bg-line-strong" },
 };
 
-export function StatusChip({ status }: { status: OrderStatus }) {
-  const s = STATUS[status];
+export function StatusChip({ status, funded = true }: { status: OrderStatus; funded?: boolean }) {
+  const s =
+    !funded && (status === "open" || status === "partial")
+      ? { label: "Awaiting deposit", cls: "text-warn bg-warn-soft border-warn/45", dot: "bg-warn" }
+      : STATUS[status];
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${s.cls}`}>
       <span className={`size-1.5 rounded-full ${s.dot}`} aria-hidden />

@@ -71,6 +71,7 @@ interface RawOrder {
   filledSell: string;
   createdAt: number;
   updatedAt?: number;
+  funded?: boolean;
 }
 
 interface RawFill {
@@ -101,7 +102,7 @@ export class RelayError extends Error {
 export function rowFromRaw(r: RawOrder): OrderRow {
   const filledSell = BigInt(r.filledSell);
   const status: OrderStatus = r.status === "open" && filledSell > 0n ? "partial" : r.status;
-  return { orderHash: lc(r.orderHash), order: orderFromJSON(r.order), signature: r.signature, status, filledSell, createdAt: r.createdAt };
+  return { orderHash: lc(r.orderHash), order: orderFromJSON(r.order), signature: r.signature, status, filledSell, createdAt: r.createdAt, funded: r.funded ?? true };
 }
 
 const SOLVER_LEVEL: Record<string, SolverLogLevel> = {

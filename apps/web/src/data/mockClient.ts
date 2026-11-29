@@ -224,6 +224,7 @@ class MockChain {
       status: "open",
       filledSell: 0n,
       createdAt: order.startTime,
+      funded: true,
     };
     this.orders.set(orderHash, row);
     this.emit({ type: "order", data: { ...row } });
@@ -271,7 +272,7 @@ class MockChain {
 
   addOrderSilent(o: Order): OrderRow {
     const orderHash = hashOrder(o);
-    const row: OrderRow = { orderHash, order: o, signature: fakeMlDsaSig(), status: "open", filledSell: 0n, createdAt: o.startTime };
+    const row: OrderRow = { orderHash, order: o, signature: fakeMlDsaSig(), status: "open", filledSell: 0n, createdAt: o.startTime, funded: true };
     this.orders.set(orderHash, row);
     return row;
   }
