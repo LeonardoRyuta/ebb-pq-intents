@@ -1,7 +1,7 @@
 import type { Address, Hex } from "@ebb/sdk";
 import { hashOrder } from "@ebb/sdk";
 import { afterEach, describe, expect, it } from "vitest";
-import type { SettlementLog } from "../src/chain.js";
+import type { SettlementEvent, SettlementLog } from "../src/chain.js";
 import { CURSOR_KEY, Indexer } from "../src/indexer.js";
 import { frame, SseHub } from "../src/sse.js";
 import { MAKER, makeOrder, NOW, QETH, QUSD, SOLVER_TOKEN, setup, signedBody } from "./helpers.js";
@@ -138,6 +138,97 @@ describe("POST /solver/log", () => {
     expect((await send(`Bearer ${SOLVER_TOKEN}`, ok))?.statusCode).toBe(202);
     expect((await send(`Bearer ${SOLVER_TOKEN}`, { ...ok, kind: "nope" }))?.statusCode).toBe(400);
     expect((await send(`Bearer ${SOLVER_TOKEN}`, { ...ok, solver: "x y" }))?.statusCode).toBe(400);
+  });
+});
+
+describe("funded flag", () => {
+  it("accepts an unfunded order with funded:false and re-evaluates it on Deposited / Filled / Withdrawn", async () => {
+    ctx = await setup();
+    const { chain, store, hub, app } = ctx;
+    const bal = `${MAKER}:${QETH}`;
+    const o = makeOrder(); // sells 1 qETH, partially fillable
+    const res = await app.inject({ method: "POST", url: "/orders", payload: await signedBody(o) });
+    expect(res.statusCode).toBe(201);
+    const h = hashOrder(o);
+    const listed = (await app.inject({ method: "GET", url: "/orders?status=open" })).json() as {
+      funded: boolean;
+    }[];
+    expect(listed[0]?.funded).toBe(false);
+
+    const seen: string[] = [];
+    hub.add({ write: (c) => seen.push(c) > 0, end: () => undefined });
+    const indexer = new Indexer({ chain, store, hub, now: () => NOW, startBlock: 1n });
+    let block = 0n;
+    const at = (log: SettlementEvent): SettlementLog => {
+      block++;
+      return { ...log, blockNumber: block, txHash: tx(100 + Number(block)), logIndex: 0 } as SettlementLog;
+    };
+
+    // the maker deposits 1 qETH → funded
+    chain.balances.set(bal, 10n ** 18n);
+    chain.logs.push(at({ kind: "Deposited", from: MAKER, owner: MAKER, token: QETH, amount: 10n ** 18n }));
+    chain.head = block;
+    await indexer.tick();
+    expect(store.getOrder(h)?.funded).toBe(true);
+    expect(seen.join("")).toContain('"type":"funding"');
+    expect(seen.join("")).toContain('"funded":true');
+
+    // a 0.4 fill leaves 0.6 to fill and 0.6 in balance → still funded
+    chain.balances.set(bal, 6n * 10n ** 17n);
+    chain.logs.push(
+      at({
+        kind: "Filled",
+        orderHash: h,
+        maker: MAKER,
+        filler: FILLER,
+        sellToken: QETH,
+        buyToken: QUSD,
+        sellFill: 4n * 10n ** 17n,
+        buyAmount: 1n,
+        recipient: MAKER,
+      }),
+    );
+    chain.head = block;
+    await indexer.tick();
+    expect(store.getOrder(h)).toMatchObject({ funded: true, filledSell: "400000000000000000" });
+
+    // withdrawing part of it leaves 0.1 < 0.6 → unfunded again
+    chain.balances.set(bal, 10n ** 17n);
+    chain.logs.push(
+      at({ kind: "Withdrawn", maker: MAKER, token: QETH, to: MAKER, amount: 5n * 10n ** 17n, nonce: 0n }),
+    );
+    chain.head = block;
+    await indexer.tick();
+    expect(store.getOrder(h)?.funded).toBe(false);
+    const one = (await app.inject({ method: "GET", url: `/orders/${h}` })).json() as { funded: boolean };
+    expect(one.funded).toBe(false);
+  });
+
+  it("is true at intake when the internal balance covers the remainder", async () => {
+    ctx = await setup();
+    ctx.chain.balances.set(`${MAKER}:${QETH}`, 10n ** 18n);
+    const o = makeOrder();
+    await ctx.app.inject({ method: "POST", url: "/orders", payload: await signedBody(o) });
+    expect(ctx.store.getOrder(hashOrder(o))?.funded).toBe(true);
+  });
+
+  it("migrates an old database without the funded column", async () => {
+    const { DatabaseSync } = await import("node:sqlite");
+    const { mkdtempSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const { RelayStore } = await import("../src/store.js");
+    const path = join(mkdtempSync(join(tmpdir(), "ebb-relay-")), "old.sqlite");
+    const old = new DatabaseSync(path);
+    old.exec(
+      "CREATE TABLE orders (hash TEXT PRIMARY KEY, maker TEXT NOT NULL, epoch INTEGER NOT NULL, deadline INTEGER NOT NULL, sell_amount TEXT NOT NULL, order_json TEXT NOT NULL, signature TEXT NOT NULL, status TEXT NOT NULL, filled_sell TEXT NOT NULL DEFAULT '0', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
+    );
+    old.close();
+    const s = new RelayStore(path);
+    const o = makeOrder();
+    expect(s.insertOrder(hashOrder(o), o, "0x00", NOW, false)).toBe(true);
+    expect(s.getOrder(hashOrder(o))?.funded).toBe(false);
+    s.close();
   });
 });
 

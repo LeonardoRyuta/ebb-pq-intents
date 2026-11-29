@@ -139,7 +139,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         "no settlement address configured: orders cannot be verified",
       );
     const accepted = await v.validateOrder(req.body);
-    if (!deps.store.insertOrder(accepted.orderHash, accepted.order, accepted.signature, now())) {
+    if (
+      !deps.store.insertOrder(accepted.orderHash, accepted.order, accepted.signature, now(), accepted.funded)
+    ) {
       throw new RelayError(409, "Duplicate", `order ${accepted.orderHash} already posted`);
     }
     const rec = deps.store.getOrder(accepted.orderHash);

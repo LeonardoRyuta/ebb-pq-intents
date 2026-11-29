@@ -172,6 +172,33 @@ describe("planFill", () => {
   });
 });
 
+describe("maker balance", () => {
+  it("fill-or-kill needs the whole remainder funded; partial fills are capped at the balance", () => {
+    const head = T0 + 150;
+    expect(planFill({ ...base, order: order(), headTimestamp: head, makerBalance: E18 - 1n })).toEqual({
+      ok: false,
+      reason: "unfunded",
+    });
+    expect(planFill({ ...base, order: order(), headTimestamp: head, makerBalance: E18 }).ok).toBe(true);
+    const partial = order({ partiallyFillable: true });
+    expect(planFill({ ...base, order: partial, headTimestamp: head, makerBalance: 0n })).toEqual({
+      ok: false,
+      reason: "unfunded",
+    });
+    const capped = planFill({ ...base, order: partial, headTimestamp: head, makerBalance: E18 / 3n });
+    expect(capped.ok && capped.sellFill).toBe(E18 / 3n);
+    // inventory can still be the tighter bound
+    const both = planFill({
+      ...base,
+      order: partial,
+      headTimestamp: head,
+      makerBalance: E18 / 2n,
+      available: 300_000_000n,
+    });
+    expect(both.ok && both.sellFill).toBe(E18 / 10n);
+  });
+});
+
 describe("exclusivity", () => {
   const excl = (filler: Address) => order({ exclusiveFiller: filler, exclusivityEnd: T0 + 30 });
 

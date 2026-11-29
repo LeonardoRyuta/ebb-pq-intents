@@ -83,6 +83,11 @@ class FakeMarket implements Market {
   async tokenBalance() {
     return this.balance;
   }
+  /** maker internal balances; default: plenty */
+  makerBalances = new Map<string, bigint>();
+  async makerBalance(maker: Address, token: Address) {
+    return this.makerBalances.get(`${maker}:${token}`) ?? 100n * E18;
+  }
   async allowance() {
     return 2n ** 255n;
   }
@@ -295,6 +300,43 @@ describe("solver tick", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(sender.sent.map((s) => s.to)).toEqual([SETTLEMENT, AMM]);
     expect(sender.sent[1]?.label).toBe("rebalance swap");
+  });
+});
+
+describe("maker funding", () => {
+  it("skips an unfunded fill-or-kill order with a skip/unfunded log", async () => {
+    const { solver, sender, market, logs, setOrders } = setup();
+    const o = order({ partiallyFillable: false });
+    market.makerBalances.set(`${MAKER}:${QETH}`, E18 - 1n);
+    setOrders([book(o)]);
+    const r = await solver.tick();
+    expect(r?.skipped.unfunded).toBe(1);
+    expect(sender.sent).toHaveLength(0);
+    expect(logs.some((l) => l.kind === "skip" && l.details?.reason === "unfunded")).toBe(true);
+  });
+
+  it("caps a partial fill at the maker's balance, and shares that balance across the maker's orders", async () => {
+    const { solver, sender, market, logs, setOrders } = setup();
+    market.makerBalances.set(`${MAKER}:${QETH}`, (E18 * 3n) / 2n); // 1.5 qETH for two 1-qETH orders
+    const a = order();
+    const b = order();
+    setOrders([book(a), book(b)]);
+    await solver.tick();
+    const fills = (
+      decode(sender.sent[0] as TxRequest).args as unknown as [{ order: Order; sellFill: bigint }[]]
+    )[0];
+    expect(fills.map((f) => f.sellFill).sort()).toEqual([E18 / 2n, E18].sort());
+    expect(fills.reduce((s, f) => s + f.sellFill, 0n)).toBe((E18 * 3n) / 2n);
+
+    // nothing left for a third order of the same maker+token
+    market.makerBalances.set(`${MAKER}:${QETH}`, 0n);
+    sender.sent = [];
+    const c = order();
+    setOrders([book(c)]);
+    const r = await solver.tick();
+    expect(r?.skipped.unfunded).toBe(1);
+    expect(sender.sent).toHaveLength(0);
+    expect(logs.some((l) => l.orderHash === hashOrder(c) && l.details?.reason === "unfunded")).toBe(true);
   });
 });
 
