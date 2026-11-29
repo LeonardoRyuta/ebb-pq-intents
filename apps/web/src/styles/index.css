@@ -1,56 +1,52 @@
 @import "tailwindcss";
 
-/* The chart table. See apps/web/DESIGN.md for the reasons behind every value here. */
+/* Ebb, design C ("Bold"). See apps/web/DESIGN.md. */
 @theme {
-  --font-sans: "Overpass Variable", "Overpass", ui-sans-serif, sans-serif;
-  --font-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+  --font-sans: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --color-paper: #f1f4f2;
-  --color-paper-2: #e6ecea;
-  --color-sheet: #fafbfa;
-  --color-ink: #13283b;
-  --color-ink-2: #43576a;
-  --color-ink-3: #516375;
-  --color-shoal: #cfe5ec;
-  --color-shoal-deep: #a9cfdd;
-  --color-grid: #d9e6e6;
-  --color-grid-major: #b9d0d3;
-  --color-rule: #bfcbd0;
-  --color-magenta: #a0196c;
-  --color-magenta-wash: #f4e3ec;
-  --color-buff: #ede3c2;
-  --color-fix: #2d6a3e;
-  --color-fix-wash: #dceadf;
-  --color-ochre: #7a5200;
-  --color-amber: #f5e7b5;
-  --color-red: #b0281f;
-  --color-red-wash: #f6e0dd;
+  --color-bg: #101010;
+  --color-s1: #191919;
+  --color-s2: #222222;
+  --color-s3: #2c2c2c;
+  --color-s4: #383838;
+  --color-line: #262626;
+  --color-fg: #f3f3ef;
+  --color-mut: #a3a39c;
+  --color-dim: #8a8a83;
+  --color-faint: #5c5c57;
+  --color-lime: #d4ff3a;
+  --color-lime-ink: #141a00;
+  --color-lime-dim: #3b4512;
+  --color-warn: #ffb547;
+  --color-warn-bg: #3a2a10;
+  --color-bad: #ff6b5b;
+  --color-bad-bg: #3a1512;
 
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   html {
-    color-scheme: light;
-    background: var(--color-paper);
+    color-scheme: dark;
+    background: var(--color-bg);
   }
   body {
     margin: 0;
-    background: var(--color-paper);
-    color: var(--color-ink);
+    background: var(--color-bg);
+    color: var(--color-fg);
     font-family: var(--font-sans);
     font-size: 15px;
-    line-height: 1.5;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
+    font-variant-numeric: tabular-nums lining-nums;
   }
   ::selection {
-    background: var(--color-buff);
-    color: var(--color-ink);
+    background: var(--color-lime);
+    color: var(--color-lime-ink);
   }
   :focus-visible {
-    outline: 2px solid var(--color-magenta);
+    outline: 2px solid var(--color-lime);
     outline-offset: 2px;
   }
   button {
@@ -64,190 +60,241 @@
   textarea {
     font: inherit;
   }
+  input::placeholder {
+    color: var(--color-faint);
+  }
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-rule) transparent;
+    scrollbar-color: var(--color-s4) transparent;
   }
 }
 
 @layer components {
-  /* Figures: every price, amount and time. Upright for fixed values, .live (italic) for the ebbing one. */
-  .fig {
-    font-family: var(--font-serif);
-    font-variant-numeric: tabular-nums lining-nums;
-    font-feature-settings: "tnum" 1, "lnum" 1;
-    font-optical-sizing: auto;
-  }
-  .fig.live,
-  .live {
-    font-style: italic;
-  }
-  .hash {
+  .mono {
     font-family: var(--font-mono);
-    font-size: 0.86em;
-    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
   }
-  .title {
-    font-family: var(--font-serif);
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.1;
-    font-optical-sizing: auto;
-  }
-  .sub {
-    font-size: 15px;
+  /* The 68px-class hero numeral. */
+  .big {
     font-weight: 700;
-    letter-spacing: -0.005em;
-    color: var(--color-ink);
+    letter-spacing: -0.045em;
+    line-height: 1;
   }
-  .label {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--color-ink-2);
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: var(--color-s1);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-mut);
+    white-space: nowrap;
   }
-  .note {
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--color-ink-2);
+  button.chip:hover {
+    background: var(--color-s2);
+    color: var(--color-fg);
   }
-  /* A double rule, like a chart's neatline. */
-  .neatline {
-    border-bottom: 1px solid var(--color-ink);
-    box-shadow: 0 3px 0 -2px var(--color-ink);
-  }
-
-  .field {
-    background: var(--color-sheet);
-    border: 1px solid var(--color-ink-3);
+  .dot {
+    width: 8px;
+    height: 8px;
     border-radius: 2px;
-    color: var(--color-ink);
+    background: var(--color-lime);
+    flex-shrink: 0;
   }
-  .field:focus-within {
-    border-color: var(--color-ink);
-    box-shadow: inset 0 0 0 1px var(--color-ink);
+  .btn-go {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 66px;
+    border-radius: 18px;
+    background: var(--color-lime);
+    color: var(--color-lime-ink);
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: -0.02em;
+    transition: filter 120ms var(--ease-out-quint), background-color 120ms var(--ease-out-quint);
   }
-  .field[data-invalid="true"] {
-    border-color: var(--color-red);
-    box-shadow: inset 0 0 0 1px var(--color-red);
+  .btn-go:hover:not(:disabled) {
+    filter: brightness(1.06);
   }
-
+  .btn-go:disabled {
+    background: var(--color-s3);
+    color: var(--color-dim);
+  }
+  .btn-go[data-done="true"] {
+    background: var(--color-s3);
+    color: var(--color-lime);
+  }
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    min-height: 40px;
-    padding: 0 1rem;
-    border-radius: 2px;
-    border: 1px solid transparent;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: var(--color-s3);
+    color: var(--color-fg);
     font-weight: 700;
     font-size: 14px;
-    line-height: 1;
-    padding-top: 2px; /* Overpass sits high in its em box */
-    transition:
-      background-color 120ms var(--ease-out-quint),
-      border-color 120ms var(--ease-out-quint),
-      color 120ms var(--ease-out-quint);
+    white-space: nowrap;
+    transition: background-color 120ms var(--ease-out-quint);
   }
-  .btn-primary {
-    background: var(--color-ink);
-    color: var(--color-paper);
-  }
-  .btn-primary:hover:not(:disabled) {
-    background: #20405c;
-  }
-  .btn-quiet {
-    background: transparent;
-    border-color: var(--color-ink-3);
-    color: var(--color-ink);
-  }
-  .btn-quiet:hover:not(:disabled) {
-    background: var(--color-paper-2);
-    border-color: var(--color-ink);
-  }
-  .btn-danger {
-    background: var(--color-sheet);
-    border-color: var(--color-red);
-    color: var(--color-red);
-  }
-  .btn-danger:hover:not(:disabled) {
-    background: var(--color-red-wash);
+  .btn:hover:not(:disabled) {
+    background: var(--color-s4);
   }
   .btn:disabled {
     opacity: 0.5;
   }
-  .link {
-    color: var(--color-ink);
-    text-decoration: underline;
-    text-decoration-color: var(--color-ink-3);
-    text-underline-offset: 3px;
+  .btn-light {
+    background: var(--color-fg);
+    color: var(--color-bg);
   }
-  .link:hover {
-    text-decoration-color: var(--color-ink);
+  .btn-light:hover:not(:disabled) {
+    background: #ffffff;
   }
-
-  /* Tide-table rows */
-  .ledger th {
-    font-size: 12.5px;
+  .btn-lime {
+    background: var(--color-lime);
+    color: var(--color-lime-ink);
+  }
+  .btn-lime:disabled {
+    background: var(--color-s3);
+    color: var(--color-dim);
+    opacity: 1;
+  }
+  .btn-lime:hover:not(:disabled) {
+    background: var(--color-lime);
+    filter: brightness(1.06);
+  }
+  .card {
+    background: var(--color-s1);
+    border-radius: 28px;
+    padding: 28px;
+  }
+  .well {
+    background: var(--color-s2);
+    border-radius: 16px;
+  }
+  .lab {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-mut);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: var(--color-s3);
+    color: var(--color-fg);
+    font-size: 13px;
     font-weight: 700;
-    color: var(--color-ink-2);
-    text-align: left;
-    vertical-align: bottom;
     white-space: nowrap;
   }
-  .ledger td,
-  .ledger th {
-    padding-top: 7px;
-    padding-bottom: 6px;
+  .field {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: var(--color-s3);
+    color: var(--color-fg);
+  }
+  .field:focus-within {
+    box-shadow: inset 0 0 0 1.5px var(--color-mut);
+  }
+  .field[data-invalid="true"] {
+    box-shadow: inset 0 0 0 1.5px var(--color-bad);
   }
 }
 
-/* Chart labels get a paper halo so they stay legible where they cross grid lines, as on printed charts. */
-.halo {
-  paint-order: stroke;
-  stroke: var(--color-sheet);
-  stroke-width: 4px;
-  stroke-linejoin: round;
+/* Tooltips: data-tip on any element. */
+[data-tip]:not(.absolute):not(.fixed) {
+  position: relative;
+}
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 300px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--color-s3);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: pre-line;
+  pointer-events: none;
+}
+[data-tip-pos="right"]:hover::after,
+[data-tip-pos="right"]:focus-visible::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+[data-tip-pos="left"]:hover::after,
+[data-tip-pos="left"]:focus-visible::after {
+  left: 0;
+  transform: none;
 }
 
-/* A row that has just been entered: buff fades back to paper. */
-@keyframes settle {
+/* The ebb's leading block blinks. */
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+.blink {
+  animation: blink 1s steps(2) infinite;
+}
+.blink-slow {
+  animation: blink 1.2s steps(2) infinite;
+}
+/* A fill or result that has just arrived. */
+@keyframes flash {
   from {
-    background-color: var(--color-buff);
+    box-shadow: inset 0 0 0 2px var(--color-lime);
   }
   to {
-    background-color: transparent;
+    box-shadow: inset 0 0 0 2px transparent;
   }
 }
-.settle {
-  animation: settle 1.6s var(--ease-out-quint) both;
+.flash {
+  animation: flash 1.6s var(--ease-out-quint) both;
 }
-/* An outcome stamped into the log. */
-@keyframes stamp {
+@keyframes rise {
   from {
     opacity: 0;
-    transform: scale(1.12);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
 }
-.stamp-in {
-  animation: stamp 180ms var(--ease-out-quint) both;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-.caret {
-  animation: blink 1.1s steps(1) infinite;
+.rise {
+  animation: rise 220ms var(--ease-out-quint) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .settle,
-  .stamp-in,
-  .caret {
+  .blink,
+  .blink-slow,
+  .flash,
+  .rise {
     animation: none;
   }
   *,

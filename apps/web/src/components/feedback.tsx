@@ -37,15 +37,16 @@ interface Pending {
 }
 
 const TOAST_RULE: Record<Toast["tone"], string> = {
-  ok: "border-l-fix",
-  bad: "border-l-red",
-  info: "border-l-ink",
+  ok: "shadow-[inset_3px_0_0_var(--color-lime)]",
+  bad: "shadow-[inset_3px_0_0_var(--color-bad)]",
+  info: "shadow-[inset_3px_0_0_var(--color-mut)]",
 };
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
   const seq = useRef(0);
+  const mock = useEbb((s) => s.config?.mock ?? true);
 
   const toast = useCallback((t: Omit<Toast, "id">) => {
     const id = ++seq.current;
@@ -80,17 +81,17 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className={`pointer-events-auto flex items-start gap-3 border border-ink border-l-[4px] bg-sheet py-3 pl-4 pr-2 ${TOAST_RULE[t.tone]}`}
+              className={`pointer-events-auto flex items-start gap-3 rounded-2xl bg-s2 py-3 pl-4 pr-2 ${TOAST_RULE[t.tone]}`}
             >
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-bold text-ink">{t.title}</p>
-                {t.body && <p className="mt-0.5 text-[13px] text-ink-2 [overflow-wrap:anywhere]">{t.body}</p>}
-                {t.txHash && <TxLink hash={t.txHash} className="mt-1 inline-block text-xs" />}
+                <p className="text-[15px] font-bold">{t.title}</p>
+                {t.body && <p className="mono mt-0.5 text-[12px] text-mut [overflow-wrap:anywhere]">{t.body}</p>}
+                {t.txHash && !mock && <TxLink hash={t.txHash} className="mt-1 text-[12px]" />}
               </div>
               <button
                 type="button"
                 onClick={() => setToasts((xs) => xs.filter((x) => x.id !== t.id))}
-                className="-my-1 grid size-9 shrink-0 place-items-center text-ink-3 hover:text-ink"
+                className="-my-1 grid size-9 shrink-0 place-items-center rounded-[10px] text-dim hover:text-fg"
                 aria-label="Dismiss"
               >
                 <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
@@ -111,6 +112,7 @@ function SignDialog({ pending, onClose }: { pending: Pending | null; onClose: (o
   const cosmos = useEbb((s) => s.config?.cosmosChainId ?? "qorechain-diana");
   const signer = useSignerInfo();
   const demo = signer?.kind === "demo";
+  const mockSrc = useEbb((s) => s.config?.mock ?? false);
   const confirmRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -131,7 +133,7 @@ function SignDialog({ pending, onClose }: { pending: Pending | null; onClose: (o
     <AnimatePresence>
       {pending && (
         <motion.div
-          className="fixed inset-0 z-40 grid place-items-center bg-ink/35 p-4"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -140,28 +142,22 @@ function SignDialog({ pending, onClose }: { pending: Pending | null; onClose: (o
             if (e.target === e.currentTarget) onClose(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="sign-title" className="w-full max-w-[680px] border border-ink bg-paper">
-            <div className="neatline px-6 pb-3 pt-5">
-              <h2 id="sign-title" className="title text-[26px]">
+          <div role="dialog" aria-modal="true" aria-labelledby="sign-title" className="w-full max-w-[520px] rounded-[24px] bg-s1 p-6">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="sign-title" className="text-[22px] font-extrabold tracking-[-0.03em]">
                 {pending.title}
               </h2>
-              <p className="note mt-1">
-                {demo ? "The demo key signs" : "QoreX shows you"} exactly this text, signed with ML-DSA-87. Nothing else is signed.
-              </p>
+              <span className="mono text-[12px] text-dim" data-tip={"The exact bytes signed. The contract rebuilds them\nand checks the 4,627-byte signature with pqcVerify."} data-tip-pos="right">
+                ML-DSA-87 · {mockSrc ? "mock signer" : demo ? "demo key" : "QoreX"}
+              </span>
             </div>
-            <div className="px-6 py-5">
-              <MessageBlock prefix={signedPrefix(cosmos)} data={pending.data} />
-              <p className="note mt-3">
-                The grey first line is the domain prefix QoreX adds. The contract rebuilds the same bytes on chain and checks your 4,627-byte signature
-                with <span className="hash text-ink">pqcVerify</span> against your registered key.
-              </p>
-            </div>
-            <div className="flex justify-end gap-2 border-t border-rule px-6 py-4">
-              <button type="button" className="btn btn-quiet" onClick={() => onClose(false)}>
-                Don't sign
+            <MessageBlock className="mt-4" prefix={signedPrefix(cosmos)} data={pending.data} />
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button type="button" className="btn h-[52px] text-[16px]" onClick={() => onClose(false)}>
+                Cancel
               </button>
-              <button ref={confirmRef} type="button" className="btn btn-primary" onClick={() => onClose(true)}>
-                {demo ? "Sign with demo key" : "Sign with QoreX"}
+              <button ref={confirmRef} type="button" className="btn btn-lime h-[52px] text-[16px]" onClick={() => onClose(true)}>
+                Sign
               </button>
             </div>
           </div>

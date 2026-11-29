@@ -10,13 +10,10 @@
 
 ## What's on it
 
-It is drawn as a page from the app's chart table: chart paper, navy ink, chart magenta for "now" and for refusals, inside a chart border with alternating latitude ticks.
-
-The left half carries the wordmark (a sounding mark over the datum line), the line "Sixteen tries with a stolen key. Nothing moved.", one sentence on what Ebb is, and the drill header: Q-Day drill report, live on testnet, qorechain-diana, 2026-11-28, 23:33 UTC, not a real incident. Under it, the tally from `deployments/attack-latest.json`: 16/16 attacks refused, 0 tokens moved.
-
-The right half is a tide plot of one order in qUSD per qETH: start, the ebb, the floor drawn as chart datum, the AMM line, and the fill marked where the curve meets it. The curve is illustrative, not a recorded order. Below it are three entries from the drill's deck log (attempts 02, 07 and 14) with their real decoded errors.
-
-Ink `#13283b`, magenta `#a0196c`, slate `#43576a`, paper `#fafbfa`, datum water `#b9d0d3`. Type is Source Serif 4 for the wordmark and figures, Overpass for labels, IBM Plex Mono for errors and hashes (all SIL OFL 1.1). The design rationale and references are in `apps/web/DESIGN.md`.
+Design C from the web app (`apps/web/DESIGN.md`): charcoal `#101010`, warm white `#F3F3EF`, lime `#D4FF3A`.
+Left: the `ebb` wordmark with its three stepped blocks, the line "Sixteen tries with a stolen key. Nothing moved.", and the segmented ebb bar with a live-looking price (illustrative, not a recorded order) and the AMM tick.
+Right: "16/16 refused · 0 tokens moved" from `deployments/attack-latest.json`, and "Testnet drill · 2026-11-28 23:33 UTC".
+Type: Bricolage Grotesque and IBM Plex Mono (both SIL OFL 1.1), loaded from Google Fonts.
 
 ## Re-rendering
 

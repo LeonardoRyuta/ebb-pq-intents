@@ -1,6 +1,6 @@
 # Ebb web app
 
-The maker UI and Attack console for Ebb, post-quantum Dutch-auction intents on QoreChain.
+The maker UI for Ebb, post-quantum Dutch-auction intents on QoreChain: **Trade** (`/`, the order card beside the live order book), **Vault** (`/vault`) and **Drill** (`/drill`, the recorded Q-Day drill). Design notes: [DESIGN.md](DESIGN.md); screenshots in [`docs/screenshots/`](docs/screenshots).
 
 ```bash
 pnpm install
@@ -17,8 +17,8 @@ pnpm --filter web typecheck && pnpm --filter web lint && pnpm --filter web test 
 | `VITE_RELAY_URL` | `/relay` | Relay base URL. The dev server proxies `/relay/*` to `http://localhost:8787/*`. |
 | `VITE_WC_PROJECT_ID` | empty | Only needed if WalletConnect wallets are added later. |
 
-Whenever the mock is in use, the header shows an ochre **Mock data** mark at every screen width, and the Attack console says
-its results are simulated (their hashes are shown as "(sim)" and are never linked). Mock-only URL switches: `?key=missing`
+Whenever the mock is in use, the header shows an amber **Mock data** chip at every screen width, and the Drill page says
+its results are simulated (their hashes are shown as "(sim)" and are never linked; mock fills are never linked either). Mock-only URL switches: `?key=missing`
 or `?key=unproven` show the PQC key warning badge.
 
 Addresses come from the relay's `GET /config`, falling back to `deployments/9800.json`. That file and
@@ -42,12 +42,12 @@ Every ML-DSA-87 signature (order, cancel, epoch, withdraw) comes from the signer
   `pqcKeyStatus` reports for that address. It lives in memory only and is wiped on "Forget" and when the page closes.
   It is file-only (no paste box). Never load a key that guards real funds.
 
-## Attack console
+## Drill
 
-In relay mode the console replays `deployments/attack-latest.json`, written by `scripts/attack.ts` against the
-deployment. It sends nothing itself. Each log entry shows how the result was produced, "mined, reverted" or
-"eth_call, simulated", and real tx hashes link to `https://dashboard.qorechain.io/explorer/tx/<hash>`. If an attack in
-the file was not refused, its log entry and the result line say so. Without the file, the console falls back to the mock drill and
+In relay mode the Drill page replays `deployments/attack-latest.json`, written by `scripts/attack.ts` against the
+deployment. It sends nothing itself. Each attempt, expanded, shows how the result was produced ("mined+reverted",
+"eth_call" or "refused at admission"), and real tx hashes link to `https://dashboard.qorechain.io/explorer/tx/<hash>`. If an attack in
+the file was not refused, its row and the hero tally turn red. Without the file, the page falls back to the mock drill and
 labels it as simulated.
 
 ## Architecture
@@ -73,7 +73,7 @@ Built with [Vite](https://vite.dev) (MIT), [React](https://react.dev) (MIT), [wa
 [Motion](https://motion.dev) (MIT), [Tailwind CSS](https://tailwindcss.com) (MIT), [Lucide](https://lucide.dev) icons (ISC),
 [Vitest](https://vitest.dev) (MIT) and, through `@ebb/sdk`, [noble-post-quantum](https://github.com/paulmillr/noble-post-quantum) (MIT).
 
-Fonts: [Overpass](https://github.com/RedHatOfficial/Overpass), [Source Serif 4](https://github.com/adobe-fonts/source-serif) and
-[IBM Plex Mono](https://github.com/IBM/plex) (all SIL OFL 1.1), bundled through [Fontsource](https://fontsource.org) (MIT).
+Fonts: [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (SIL OFL 1.1, Mathieu Triay) and
+[IBM Plex Mono](https://github.com/IBM/plex) (SIL OFL 1.1, IBM), self-hosted through [Fontsource](https://fontsource.org) (MIT).
 
 The app code is MIT, like the rest of the repository.

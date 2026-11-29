@@ -82,7 +82,7 @@ TODO(Leo: voice check): read it aloud once. Change any sentence you wouldn't say
 
 ## Shot list
 
-The web app is the "chart table" design: light chart-paper look. Trade writes the order as a sentence above a tide plot; the Attack console is a deck log; the Order book is a tide table. Labels below are from the redesign branch; check them against the merged UI before recording.
+The web app now uses design C ("Bold", apps/web/DESIGN.md): dark, a swap card beside the live order book on Trade, and the Drill page (`/drill`) in place of the Attack console. The shot list below predates it; map "Attack console" to Drill and "Order book" to the right side of Trade, and check labels against the app before recording.
 
 | # | Shot | Source | Prepare |
 |---|---|---|---|

@@ -1,181 +1,97 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useState } from "react";
-import { POPOVER, useDismiss } from "../lib/useDismiss";
 import { useIsMock, useKeyStatus, useMaker } from "../data/hooks";
-import { SignerMenu } from "./SignerMenu";
 import { useEbb } from "../data/store";
 import type { PqcKeyStatus } from "../data/types";
 import { shortHex } from "../lib/format";
-import { Spinner } from "./ui";
-import { Wordmark } from "./Wordmark";
+import { POPOVER, useDismiss } from "../lib/useDismiss";
 import { ROUTES, type Route } from "../routes";
+import { SignerChip } from "./SignerMenu";
+import { Link } from "./ui";
+import { Wordmark } from "./Wordmark";
 
 export function Header({ route }: { route: Route }) {
   return (
-    <header className="neatline sticky top-0 z-30 bg-paper">
-      <div className="mx-auto flex h-16 max-w-[1520px] items-center gap-6 px-4 sm:px-6 lg:px-8">
-        <a href="#/trade" className="shrink-0" aria-label="Ebb, go to Trade">
-          <Wordmark />
-        </a>
-        <nav aria-label="Main" className="hidden h-full min-w-0 lg:block">
-          <ul className="flex h-full items-stretch gap-5">
-            {ROUTES.map((r) => (
-              <li key={r.id} className="flex">
-                <a
-                  href={`#/${r.id}`}
-                  aria-current={route === r.id ? "page" : undefined}
-                  className="relative inline-flex items-center whitespace-nowrap pt-1 text-[14.5px] font-semibold text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:-bottom-px aria-[current=page]:after:h-[3px] aria-[current=page]:after:bg-ink"
-                >
-                  {r.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="ml-auto flex items-center gap-3">
-          <SourceMark />
-          <Network />
-          <SignerMenu />
-          <KeyBadge />
-          <Connect />
-        </div>
-      </div>
-      <nav aria-label="Main" className="border-t border-rule lg:hidden">
-        <ul className="flex gap-4 overflow-x-auto px-4">
-          {ROUTES.map((r) => (
-            <li key={r.id}>
-              <a
-                href={`#/${r.id}`}
-                aria-current={route === r.id ? "page" : undefined}
-                className="inline-flex h-11 items-center whitespace-nowrap pt-0.5 text-[14px] font-semibold text-ink-2 aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[6px]"
-              >
-                {r.label}
-              </a>
-            </li>
-          ))}
-        </ul>
+    <header className="relative z-30 flex min-h-[72px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-8 lg:gap-x-10">
+      <Link to="/" aria-label="Ebb, Trade" className="shrink-0">
+        <Wordmark />
+      </Link>
+      <nav aria-label="Main" className="flex gap-1.5 rounded-[14px] bg-s1 p-[5px]">
+        {ROUTES.map((r) => (
+          <Link
+            key={r.id}
+            to={r.path}
+            aria-current={route === r.id ? "page" : undefined}
+            className="rounded-[10px] px-3.5 py-2 font-semibold text-mut hover:text-fg aria-[current=page]:bg-s3 aria-[current=page]:text-fg sm:px-[18px]"
+          >
+            {r.label}
+          </Link>
+        ))}
       </nav>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+        <MockChip />
+        <KeyChip />
+        <NetworkChip />
+        <SignerChip />
+        <Connect />
+      </div>
     </header>
   );
 }
 
-/** Always visible while mock data is on screen, at every width: mock data must never pass for real. */
-function SourceMark() {
+/** Always visible while mock data is on screen: mock data must never pass for real. */
+function MockChip() {
   const sourceMock = useIsMock();
   const simulated = useEbb((s) => !!s.simulatedOnScreen);
-  if (sourceMock === null) return null;
-  const mock = sourceMock || simulated;
-  return mock ? (
-    <span
-      className="inline-flex h-8 items-center whitespace-nowrap border border-ochre bg-amber px-2.5 pt-0.5 text-[13px] font-bold text-ochre"
-      title="Simulated in your browser. No relay or chain is behind this data."
-    >
+  if (sourceMock === null || !(sourceMock || simulated)) return null;
+  return (
+    <span className="chip !bg-warn-bg font-bold !text-warn" data-tip={"Simulated in this browser.\nNo relay or chain behind it."}>
+      <span className="dot !bg-warn" aria-hidden />
       Mock data
-    </span>
-  ) : (
-    <span className="hidden items-center gap-1.5 whitespace-nowrap text-[13px] font-bold text-fix sm:inline-flex" title="Data from the relay and QoreChain testnet">
-      <span className="size-2 bg-fix" aria-hidden />
-      Live
     </span>
   );
 }
 
-function Network() {
+function NetworkChip() {
   const cfg = useEbb((s) => s.config);
+  const mock = useIsMock();
   const block = useEbb((s) => s.market?.block ?? s.window?.currentBlock ?? null);
+  const tip = [
+    `${cfg?.cosmosChainId ?? "qorechain-diana"} · chain ${cfg?.chainId ?? 9800}`,
+    block !== null ? `block ${block.toLocaleString("en-US")}${mock ? " (simulated)" : ""}` : "block …",
+  ].join("\n");
   return (
-    <div
-      className="hidden border-l border-rule pl-3 text-[12px] leading-[1.35] text-ink-2 md:block"
-      title={`Cosmos chain ${cfg?.cosmosChainId ?? "qorechain-diana"}, EVM chain id ${cfg?.chainId ?? 9800}`}
-    >
-      <p className="font-semibold text-ink">{cfg?.cosmosChainId ?? "qorechain-diana"}</p>
-      <p className="whitespace-nowrap">
-        chain <span className="fig">{cfg?.chainId ?? 9800}</span>
-        {block !== null && (
-          <span className="hidden xl:inline">
-            , block <span className="fig">{block.toLocaleString("en-US")}</span>
-          </span>
-        )}
-      </p>
-    </div>
+    <span className="chip" data-tip={tip} tabIndex={0}>
+      <span className={`dot ${mock ? "!bg-dim" : "blink-slow"}`} aria-hidden />
+      <span className="hidden sm:inline">QoreChain testnet</span>
+      <span className="sm:hidden">Testnet</span>
+    </span>
   );
 }
 
 const proven = (s: PqcKeyStatus | null) => !!s && s.registered && s.algorithmId === 1 && s.possessionProven && s.pubkeyLength === 2592;
 
-function KeyBadge() {
+/** Shown only when the acting account has no proven ML-DSA-87 key: the contract would refuse its orders. */
+function KeyChip() {
   const { address } = useMaker();
-  const { status, loading } = useKeyStatus(address);
+  const { status } = useKeyStatus(address);
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, setOpen);
-
-  if (!address) return null;
-  if (loading && !status)
-    return (
-      <span className="inline-flex h-9 items-center gap-2 text-[13px] text-ink-2">
-        <Spinner className="size-3.5" /> Checking key
-      </span>
-    );
-
-  const ok = proven(status);
+  if (!address || !status || proven(status)) return null;
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className={`btn h-9 min-h-9 px-3 text-[13px] ${ok ? "btn-quiet" : "border-ochre bg-amber text-ochre"}`}
-      >
-        {ok && (
-          <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
-            <path d="M2 6.5 L5 9 L10 3" fill="none" stroke="var(--color-fix)" strokeWidth="2" />
-          </svg>
-        )}
-        {ok ? "ML-DSA-87 key" : status?.registered ? "Key not proven" : "No PQC key"}
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="chip !bg-warn-bg font-bold !text-warn">
+        {status.registered ? "Key not proven" : "No PQC key"}
       </button>
       {open && (
-        <div className={`${POPOVER} w-[360px]`}>
-          {ok ? (
-            <>
-              <p className="sub">Post-quantum key registered</p>
-              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-y border-rule py-2 text-ink-2">
-                <dt>Algorithm</dt>
-                <dd className="text-ink">ML-DSA-87 (id 1)</dd>
-                <dt>Public key</dt>
-                <dd className="text-ink">
-                  <span className="fig">{status?.pubkeyLength?.toLocaleString("en-US")}</span> bytes
-                </dd>
-                <dt>Possession</dt>
-                <dd className="font-semibold text-fix">Proven on chain</dd>
-                {status?.keyHash && (
-                  <>
-                    <dt>Key hash</dt>
-                    <dd className="hash text-ink">{shortHex(status.keyHash, 8, 6)}</dd>
-                  </>
-                )}
-              </dl>
-              <p className="mt-2 text-ink-2">
-                The contract checks every order, cancel and withdrawal you sign against this key, read from <span className="hash text-ink">pqcKeyStatus</span> in
-                the same block. Raising your epoch on the Vault page cancels all your open orders for good.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="sub">{status?.registered ? "Your key isn't proven yet" : "This account has no ML-DSA-87 key"}</p>
-              <p className="mt-1 text-ink-2">
-                The contract would refuse its orders with <span className="hash text-red">PqcKeyNotProven</span>. To fix it:
-              </p>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-2 marker:font-serif marker:text-ink-3">
-                <li>
-                  In QoreX, use a <span className="text-ink">coin-60 (Ethereum)</span> account on testnet.
-                </li>
-                <li>Send one small native transfer from it. Its first transaction registers the key.</li>
-                <li>
-                  If it still says unproven, choose <span className="text-ink">Repair</span> or <span className="text-ink">Rotate post-quantum key</span> in QoreX.
-                </li>
-              </ol>
-            </>
-          )}
+        <div className={`${POPOVER} w-[320px]`}>
+          <p className="font-bold">Fix in QoreX</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-mut marker:text-dim">
+            <li>Coin-60 account on testnet</li>
+            <li>Send one small native transfer</li>
+            <li>Still unproven: Repair or Rotate key</li>
+          </ol>
+          <p className="mono mt-3 text-[12px] text-dim">PqcKeyNotProven</p>
         </div>
       )}
     </div>
@@ -184,33 +100,33 @@ function KeyBadge() {
 
 function Connect() {
   const { isDemo, address } = useMaker();
+  const mock = useIsMock();
   return (
     <ConnectButton.Custom>
       {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
-        if (!mounted) return <div className="h-9 w-32" aria-hidden />;
+        if (!mounted) return <div className="h-10 w-28" aria-hidden />;
         if (account && chain?.unsupported)
           return (
-            <button type="button" onClick={openChainModal} className="btn btn-danger h-9 min-h-9">
-              Switch to QoreChain testnet
+            <button type="button" onClick={openChainModal} className="chip !bg-bad-bg font-bold !text-bad">
+              Wrong network
             </button>
           );
         if (account)
           return (
-            <button type="button" onClick={openAccountModal} className="btn btn-quiet h-9 min-h-9 px-3">
-              <span className="hash">{shortHex(account.address, 6, 4)}</span>
+            <button type="button" onClick={openAccountModal} className="chip mono !text-fg">
+              {shortHex(account.address, 6, 4)}
             </button>
           );
         return (
-          <div className="flex items-center gap-3">
-            {isDemo && address && (
-              <span className="hidden whitespace-nowrap text-[12.5px] text-ink-2 2xl:inline" title="Mock mode acts as this demo maker until you connect a wallet">
-                Demo maker <span className="hash text-ink">{shortHex(address, 6, 4)}</span>
-              </span>
-            )}
-            <button type="button" onClick={openConnectModal} className="btn btn-primary h-9 min-h-9 px-3.5">
-              Connect wallet
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={openConnectModal}
+            className="btn btn-light h-10 rounded-[12px] px-[22px] text-[15px]"
+            data-tip={mock && isDemo && address ? `Acting as demo maker\n${shortHex(address, 6, 4)}` : undefined}
+            data-tip-pos="right"
+          >
+            Connect
+          </button>
         );
       }}
     </ConnectButton.Custom>

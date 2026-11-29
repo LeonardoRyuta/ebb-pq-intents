@@ -1,20 +1,20 @@
-/** Ebb's mark: the decay curve over chart datum, with the sounding line where it meets the curve. */
-export function Mark({ size = 24 }: { size?: number }) {
+/** The C wordmark: "ebb" and three lime blocks stepping down, the ebb in miniature. */
+export function Mark({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M2 5 H7 L16 15 H22" fill="none" stroke="var(--color-ink)" strokeWidth="2.2" strokeLinejoin="round" />
-      <path d="M2 20.5 H22" stroke="var(--color-ink)" strokeWidth="2.2" />
-      <path d="M11.5 1 V9.4" stroke="var(--color-magenta)" strokeWidth="1.8" />
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden>
+      <rect x="0" y="0" width="6" height="6" rx="1.5" fill="#D4FF3A" />
+      <rect x="7" y="7" width="6" height="6" rx="1.5" fill="#D4FF3A" opacity=".7" />
+      <rect x="14" y="14" width="6" height="6" rx="1.5" fill="#D4FF3A" opacity=".4" />
     </svg>
   );
 }
 
-export function Wordmark({ size = 24 }: { size?: number }) {
+export function Wordmark({ size = 28 }: { size?: number }) {
   return (
-    <span className="inline-flex select-none items-center gap-2" aria-label="Ebb">
-      <Mark size={size} />
-      <span className="title text-ink" style={{ fontSize: size * 1.12, lineHeight: 1 }}>
-        Ebb
+    <span className="inline-flex select-none items-end gap-1.5 font-extrabold leading-none tracking-[-0.05em] text-fg" style={{ fontSize: size }}>
+      ebb
+      <span style={{ marginBottom: size * 0.1 }}>
+        <Mark size={Math.round(size * 0.72)} />
       </span>
     </span>
   );
