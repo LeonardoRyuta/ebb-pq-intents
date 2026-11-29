@@ -10,22 +10,29 @@ Ebb
 
 ## Tagline (under 80 characters)
 
-Pick one:
+Primary:
+
+```
+Sixteen tries with a stolen key. Nothing moved.
+```
+47 characters. The drill result, in the voice of the README. Pair it with the short description, which says what Ebb is.
+
+Alternatives:
 
 ```
 Dutch-auction intents signed with ML-DSA-87; a stolen ECDSA key moves nothing
 ```
-77 characters. Names the mechanism and the guarantee in one line, and the guarantee is the thing the drill tested.
+77 characters. Names the mechanism and the guarantee in one line.
 
 ```
 Intents where the order is ML-DSA-87 and the funds never sit in your wallet
 ```
-75 characters. States both halves of the design, which is the actual insight; it reads less like a security claim and more like an architecture.
+75 characters. States both halves of the design; reads as architecture rather than a security claim.
 
 ```
 Post-quantum intents: 16 Q-Day attacks on testnet, 16 refused, 0 tokens moved
 ```
-77 characters. Leads with evidence instead of description. Strongest for a judge skimming a list; weakest at saying what the product does.
+77 characters. Evidence first, with the product named.
 
 ## Category
 
@@ -36,28 +43,32 @@ quantum_safe_dapp  (Post-Quantum dApp)
 ## Short description (1 to 2 sentences)
 
 ```
-Ebb is an intents exchange on QoreChain where makers sign Dutch-auction orders with ML-DSA-87 in QoreX and solvers fill them through contract-scoped EVM windows. Funds stay in the settlement contract and leave only against an ML-DSA signature checked by pqcVerify, so a maker's stolen ECDSA key moves nothing.
+Ebb is a Dutch-auction intents exchange on QoreChain where the maker's order is signed with ML-DSA-87 and checked on chain by pqcVerify, and funds wait in the settlement contract instead of the wallet. On testnet, an attacker holding a maker's stolen ECDSA key with the maker's EVM window open tried 16 attacks: all 16 were refused and 0 tokens moved.
 ```
 
 ## Long description
 
 ```
-In an intents exchange the maker never sends the trade. A solver does, carrying the maker's signed order, so the signature is the authority over the maker's funds. With ECDSA or EIP-712 orders, Q-Day hands that authority to whoever recovers the key. On QoreChain the classical route also fails honest users: since v3.2.8, ecrecover of a signature from a PQC-registered account returns address(0) unless that account keeps an EVM window open that admits the verifying contract. We confirmed this on testnet.
+Drill report, not a real incident. QoreChain testnet qorechain-diana, 2026-11-28, 23:33 UTC. Tokens moved: 0.
 
-Ebb signs orders with ML-DSA-87 and keeps funds in the settlement contract instead of the maker's wallet. That second part matters: if funds sat in the wallet, a stolen ECDSA key could skip the order book and call transfer. Makers deposit once and then trade only by signing. Tokens leave the contract two ways:
-- Fills, against the maker's ML-DSA-87 order signature, verified by the pqcVerify precompile against the key pqcKeyStatus reports at call time (registered, ML-DSA-87, possession proven). The price comes from the signed curve, every rounding favours the maker, and the recipient is part of the signed hash.
-- Withdrawals, against an ML-DSA-87 signature binding token, amount, recipient, nonce and deadline. Cancels and epoch bumps are ML-DSA-signed the same way. Every message binds the EVM chain id, the settlement address and the Cosmos chain id; anyone may relay, and msg.sender is never an authority.
+What was at stake. Ebb is a Dutch-auction intents exchange. The maker never sends the trade; a solver sends it later, carrying a signature the maker made earlier, so that signature is the maker's whole authority. In Ebb it is ML-DSA-87, checked on chain by the pqcVerify precompile against the key pqcKeyStatus reports at call time. The maker's funds wait in the settlement contract, because in a wallet a stolen ECDSA key would simply call transfer. QoreChain also rules out the classical route: since v3.2.8, ecrecover of a signature from a PQC-registered account returns address(0) unless that account keeps an EVM window open that admits the verifying contract. We confirmed that on testnet.
 
-Orders are Dutch auctions: what the maker receives starts generous and decays linearly to the maker's floor, and competing solvers fill as soon as it is profitable against the market. Partial fills use a verify-once cache bound to keccak256(pubkey), so repeat fills skip the ~91k-gas verify and the 4.6 KB signature, and a key rotation suspends every cached approval. One ML-DSA signature cancels a batch of orders; an epoch bump cancels all of them.
+The attacker. Holds the victim's secp256k1 key and a second stolen solver key; the victim's unscoped EVM window is open. Sixteen attempts, every one after the first a mined, reverted transaction with its hash in the README: withdraw with an ECDSA signature (BadSignatureLength), withdraw or forge an order with the attacker's own registered ML-DSA key (BadPqcSignature: the contract asks the chain for the victim's key), lower the floor or redirect the proceeds of a really signed order (BadPqcSignature: both are inside the signed hash), cancel or wipe the victim's orders, replay on a second deployment, fill below the curve or jump an exclusivity window with the stolen solver key, call transferFrom on the token directly (InsufficientAllowance: the settlement approves nobody). Opening a new window with the stolen key was refused at admission (codes 20 and 21). Result: 16 refused, 0 tokens moved, victim state unchanged, and the honest fill afterwards went through.
 
-QoreChain features used: pqcVerify (0x…0a01) and pqcKeyStatus (0x…0a02) behind strict, gas-capped wrappers that fail closed on mainnet's inactive precompiles; scoped EVM windows (solver: settlement, AMM, tokens; relay: settlement only), opened by hybrid-signed MsgOpenEVMWindow and renewed by a pause, drain, reopen, resync loop; QoreX signArbitrary for wallet-native ML-DSA signing; QoreX RainbowKit.
+What went wrong first. At 23:27 the same drill ran against our first deployment and scored 14 of 16. Ebb would credit a balance to an address with no PQC key, and on QoreChain whoever registers that address first owns it. Our internal review (an agent that had not written the code) found it (M-1); the fix is commit 45c4b5b. The cost: proceeds can no longer go to a fresh cold wallet.
 
-Evidence: a live Q-Day drill on testnet in which an attacker holding a maker's stolen ECDSA key, with the maker's window open, tried 16 attacks. All 16 were refused and 0 tokens moved, each refusal a real transaction. 239 Foundry tests (unit, fuzz, invariant, a Q-Day attacker suite) pass both with fixtures and with real ML-DSA-87 signing and verification through vm.ffi, and cross-language vectors pin the TypeScript SDK to the Solidity bytes. An independent internal review found no Critical or High issues; its Medium (credits to accounts with no PQC key) and Lows were fixed with tests, and the drill went from 14/16 to 16/16. The two-stage QCAI audit is mapped in docs/AUDIT.md.
+How it trades. The maker deposits once, then signs orders in QoreX (signArbitrary). The amount owed falls linearly from start to the maker's floor; competing solvers fill when it beats the AMM, paying gas from EVM windows scoped to the settlement and their tokens. In the testnet run, a 1 qETH order falling from 3,400 to 3,000 qUSD over 90 s was filled about 50 s in, when it stood at 3,177.777778 qUSD by the solver's reckoning. Partial fills reuse a verify-once cache bound to keccak256(pubkey): 103,656 gas instead of 357,478 for the cold fill. Cancels, epoch bumps and withdrawals are ML-DSA-signed and anyone can relay them; msg.sender is never an authority. Every signed message binds the EVM chain id, the settlement address and the Cosmos chain id.
+
+QoreChain features used: pqcVerify (0x…0a01) and pqcKeyStatus (0x…0a02) behind gas-capped wrappers that fail closed (mainnet's precompiles are inactive, so Ebb reverts PqcUnavailable there); scoped EVM windows (solver: settlement, AMM, tokens; relay: settlement only) opened by hybrid-signed MsgOpenEVMWindow; QoreX signArbitrary; QoreX RainbowKit.
+
+Checks: 251 Foundry tests, passing with fixtures and again with real ML-DSA-87 signing and verification through vm.ffi, including a Q-Day attacker suite and invariants; cross-language vectors pin the TypeScript SDK to the Solidity bytes. Internal review: 0 Critical, 0 High, 1 Medium (M-1), 3 Low, all fixed or documented. QCAI stage 1: 85/100, risk MEDIUM, 5 findings, each answered with a test in docs/AUDIT.md; stage 2 pending.
+
+Not protected: funds left in the maker's wallet. In the drill the victim's wallet held 7 qETH and 18,000 qUSD that the stolen key could have taken at any time.
 
 Stack: Solidity 0.8.28 and Foundry; a TypeScript SDK and CLI (viem, @qorechain/sdk, @noble/post-quantum); a Fastify relay; a solver bot; a React, wagmi and RainbowKit web app. MIT.
 ```
 
-Re-check the test count and the QCAI outcome against the final README before pasting.
+Re-check the test count and the QCAI stage-2 outcome against the final README before pasting. If stage 2 is done, replace "stage 2 pending" with its score.
 
 ## Repository URL
 
@@ -136,7 +147,7 @@ Chain:
 - [ ] All tx-sending addresses are listed on the project page, and Check again shows the network features as Verified.
 
 Audit:
-- [ ] The stage-1 QCAI PDF (draft `6d41e84`) is in `docs/audit/`, and its findings are mapped in docs/AUDIT.md.
+- [x] The stage-1 QCAI PDF (draft `6d41e84`) is in `docs/audit/`, and its findings are mapped in docs/AUDIT.md.
 - [ ] The stage-2 QCAI PDF (final code) is in `docs/audit/`, and every stage-1 finding is fixed with a test or explained.
 - [ ] The public audit links are in AUDIT.md.
 - [ ] AUDIT.md explains "Quantum readiness: Not scored".

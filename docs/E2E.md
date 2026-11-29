@@ -151,7 +151,7 @@ After all the attacks, the script checks that the victim's internal balances on 
 | 11a | `deposit(…, freshUnregistered)` | refused tx (succeeded on the pre-IR-1 deployment) | `PqcKeyNotProven(<fresh>)` |
 | 11b | fill an order with an unregistered recipient | refused tx (succeeded as an `eth_call` pre-IR-1, not broadcast) | `PqcKeyNotProven(<recipient>)` |
 
-Result: 16/16 refused, 0 tokens moved (`deployments/attack-latest.json`); 14/16 before the fix (`deployments/attack-2026-11-28T23-27-57Z.json`). When a scenario would succeed, the drill broadcasts it only if that is harmless (11a); otherwise it keeps it as an `eth_call`, so the victim's funds never move. The tx hash of every refusal is linked in the [README](../README.md#evidence-the-q-day-drill-on-testnet).
+Result: 16/16 refused, 0 tokens moved (`deployments/attack-latest.json`); 14/16 before the fix (`deployments/attack-2026-11-28T23-27-57Z.json`). When a scenario would succeed, the drill broadcasts it only if that is harmless (11a); otherwise it keeps it as an `eth_call`, so the victim's funds never move. The tx hash of every refusal is linked in the [README](../README.md#the-drill-all-16-attempts).
 
 ## Cost
 

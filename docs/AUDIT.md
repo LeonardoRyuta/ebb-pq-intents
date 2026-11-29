@@ -1,10 +1,16 @@
 # Ebb audit: two QCAI stages and an internal review
 
+What's at stake: `EbbSettlement` holds makers' trading funds, and the only thing between those funds and an attacker with a stolen ECDSA key is the contract's ML-DSA-87 checks. A bug here is a theft, not a UX problem.
+
+The evidence: an internal review by an agent that hadn't written the code, an automated QCAI audit (stage 1 done and triaged, stage 2 pending), 251 Foundry tests in two modes, and a live drill on testnet. The most serious bug so far is M-1, found by the internal review: the first deployment would credit a balance to an address with no PQC key, which whoever registers that address first would own. None of our own tests had tried it, and the drill against that deployment scored 14/16. After the fix (`45c4b5b`) it scored 16/16. [Below](#m-1-before-and-after-on-testnet) are both runs side by side.
+
+QCAI stage 1 scored the draft 85/100, risk MEDIUM, with 5 findings. That draft (`6d41e84`) still contained both B-1 and M-1; QCAI reported neither. Its five findings are triaged [below](#qcai-stage-1-findings): none needed a code change, and each decision has a test in `contracts/test/QCAI1.t.sol`.
+
 We follow the format of the QoreChain workshop vault's `audit/README.md`: audit the draft, fix every finding with a test, then audit the final code again. Reports live in [`docs/audit/`](audit/).
 
 | Stage | Input | Tool and setting | Report | Score / risk |
 |---|---|---|---|---|
-| Stage 1 (first complete draft) | `contracts/src/EbbSettlement.sol` + libs, flattened at commit `6d41e84` → [`docs/audit/stage1-EbbSettlement.flat.sol`](audit/stage1-EbbSettlement.flat.sol) | dashboard.qorechain.io → AI Audit → "Ethereum (EVM/Solidity)" | TODO(Leo): `docs/audit/stage1-qcai.pdf`, public link TODO | TODO / TODO |
+| Stage 1 (first complete draft) | `contracts/src/EbbSettlement.sol` + libs, flattened at commit `6d41e84` → [`docs/audit/stage1-EbbSettlement.flat.sol`](audit/stage1-EbbSettlement.flat.sol) | dashboard.qorechain.io → AI Audit → "Ethereum (EVM/Solidity)", network Testnet, 2026-11-29 | [`stage1-2026-11-29-qcai.pdf`](audit/stage1-2026-11-29-qcai.pdf), transcript [`stage1-2026-11-29-qcai.md`](audit/stage1-2026-11-29-qcai.md); public link TODO(Leo) | 85/100 / MEDIUM, 5 findings |
 | Internal review #1 (W7, an AI reviewer that did not write the code) | `main` after the stage-1 draft (cross-maker cancel fix and gas caps included) | Line-by-line read, `forge test` in both modes, 7 PoC tests | [`docs/audit/internal-review-1.md`](audit/internal-review-1.md) | 0 Critical, 0 High, 1 Medium, 3 Low, 9 Info. All fixed or documented in `45c4b5b` |
 | Stage 2 (final) | Final `EbbSettlement` + libs, flattened at commit TODO → `docs/audit/stage2-EbbSettlement.flat.sol` | Same setting | TODO(Leo): `docs/audit/stage2-qcai.pdf`, public link TODO | TODO / TODO |
 
@@ -24,8 +30,7 @@ The Source column says where each finding came from: our own review before stage
 |---|---|---|---|---|---|
 | B-1 | Builder self-review (W1), deliberately left in the stage-1 draft | Medium (our rating) | Cancellation was keyed by order hash only, so a maker could sign a CANCEL naming another maker's order hash and freeze it | Per-maker cancellation `isCancelled[maker][hash]`; a fill checks `isCancelled[order.maker][hash]` (`72bd26c`) | `test_cancel_crossMaker_hasNoEffect`, `test_cancel_ownCancelStillWorksAfterCrossMakerAttempt`, `test_cancel_aliceSigCannotBeRelabelledAsBob`, `test_attack_griefCancelWithOwnRegisteredKey` |
 | B-2 | Builder self-review (W1), after R8 | Low (our rating) | A reverting precompile burns all forwarded gas (R8 saw ~4.9M) | Gas caps: `pqcKeyStatus` 100,000; `pqcVerify` `75,000 + 8 × input length`. Out-of-gas surfaces as `PqcUnavailable` (`72bd26c`) | `test_gasCap_verifyBurnerIsBounded`, `test_gasCap_keyStatusBurnerIsBounded`, `test_gasCap_starvedCallRevertsNeverSilentlyFalse` |
-| Q1-1 | QCAI stage 1 | TODO | TODO(Leo): paste the stage-1 findings here, one row each | TODO | TODO |
-| Q1-… | QCAI stage 1 | TODO | TODO | TODO | TODO |
+| Q1-1 … Q1-5 | QCAI stage 1 | 1 High, 2 Medium, 1 Low, 1 Info (QCAI's ratings) | Reentrancy, unchecked underflow, access control, unbounded cancel loop, ERC-20 inheritance; see [QCAI stage 1 findings](#qcai-stage-1-findings) | No source change; each justified | `contracts/test/QCAI1.t.sol` (12 tests) |
 | M-1 | Internal review | Medium | Credits to an address with no PQC key (`deposit(onBehalfOf)`, or a fill's `recipient`) go to whoever registers that account's first PQC key | `deposit` requires `PqcLib.provenKey(onBehalfOf)` before pulling tokens. `fill` requires the recipient's proven key whenever `recipient != maker`, on every fill including cache hits. Reuses `PqcKeyNotProven(account)` (`45c4b5b`) | 9 tests in `InternalReview1.t.sol`: `test_IR1_M1_fillToUnregisteredRecipientReverts`, `…ContractRecipientReverts`, `…UnprovenRecipientReverts`, `…RegisteredRecipientWorks`, `test_IR1_M1_explicitRecipientEqualToMakerNeedsNoExtraCheck`, `test_IR1_M1_depositOnBehalfOfUnregisteredReverts`, `…ContractReverts`, `test_IR1_M1_firstRegistrantCannotClaimAnything`, `test_IR1_M1_recipientKeyCheckedEveryFill_evenOnCacheHit` |
 | L-1 | Internal review | Low | `deposit` does not fail closed when the precompiles are inactive | Fixed by the M-1 change (`45c4b5b`) | `test_IR1_L1_depositFailsClosedOnInactivePrecompiles` |
 | L-2 | Internal review | Low | Rotating back to an old key revives its orders and cached approvals; "rotation = cancel-all" was overstated | Docs only: rotation suspends orders; `bumpEpoch` is the durable cancel-all (SPEC §8, contracts README, `_approve` NatSpec). Misleading test names corrected (`45c4b5b`) | `test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt`, `test_keyRotation_suspendsOrdersWhileNewKeyIsRegistered`, `test_fill_rotateABA_afterReapprovalUnderB_needsFreshVerifyUnderA` |
@@ -40,6 +45,20 @@ The Source column says where each finding came from: our own review before stage
 | I-8 | Internal review | Info | Shared `qorechain-msg-v1` namespace allows phishing for "Ebb …" texts | Plain-text format; the UI and QoreX show the full message. Documented | `test_messageKindsAreDomainSeparated` |
 | I-9 | Internal review | Info | Demo `MiniAMM` spot price is manipulable; LP adds are donations | Demo only; solver-side risk. TWAP is future work | none |
 | Q2-1 | QCAI stage 2 | TODO | TODO(Leo): paste the stage-2 findings, and mark each as fixed / accepted / false positive with a reason | TODO | TODO |
+
+## QCAI stage 1 findings
+
+Run on 2026-11-29 against the flattened draft at `6d41e84` (sha256 prefix `6e5e9dd1ad79f36d`, 48,009 bytes). Result: security score 85/100, risk MEDIUM, quantum safe "Not scored" (see [below](#quantum-readiness-not-scored)). Findings as transcribed from the report panel ([`stage1-2026-11-29-qcai.md`](audit/stage1-2026-11-29-qcai.md)); the severity is QCAI's.
+
+| # | QCAI severity | Finding (QCAI's words, shortened) | Decision / Test |
+|---|---|---|---|
+| Q1-1 | High | Potential reentrancy via external calls: the transient-storage guard is there, but `_pull` performs external transfers that could be exploited | Not a bug; no code change. One transient-storage lock is shared by `deposit`, `fill`, `fillBatch`, `cancel`, `bumpEpoch` and `withdraw`, so a token that re-enters during a pull or payout gets `Reentrancy()`. Fills change all state before any token call. `deposit` credits after its pull because it measures what arrived, and the lock covers that window. Tests: `test_QCAI1_1_reentryFromFillPull_everyEntrypointRefused`, `test_QCAI1_1_reentryFromDepositPull_everyEntrypointRefused`, `test_QCAI1_1_reentryFromPayouts_everyEntrypointRefused` |
+| Q1-2 | Medium | Potential underflow in balance updates in `_settle`, where `unchecked` is used | Not a bug; no code change. The `unchecked` subtraction runs only after `if (makerSellBalance < sellFill) revert InsufficientBalance()`, with only precompile staticcalls in between, under the lock. `withdraw` is the same. Tests: `test_QCAI1_2_fillOneAboveBalance_revertsInsufficientBalance`, `test_QCAI1_2_fillExactBalance_leavesZero`, `testFuzz_QCAI1_2_fillDebitNeverUnderflows`, `testFuzz_QCAI1_2_withdrawDebitNeverUnderflows` |
+| Q1-3 | Medium | Missing access control on critical functions: `deposit` and `withdraw` have no access control beyond the reentrancy guard | By design; no code change. Authority is the maker's ML-DSA-87 signature against the key the chain reports, not `msg.sender`. Anyone can relay a withdraw, but funds move only with a valid signature and only to the signed `to`. `deposit` only adds funds, and credits only addresses with a proven key (M-1). Tests: `test_QCAI1_3_anyRelayerCanSubmitValidWithdraw_fundsGoToSignedTo`, `test_QCAI1_3_withdrawWithoutValidMakerSigRefused_evenFromMaker`, `test_QCAI1_3_depositIsPermissionlessButCreditsOnlyProvenKeys` |
+| Q1-4 | Low | Unbounded loop in `cancel` over the order-hash array | Accepted; no code change. The loop runs over the caller's own calldata and writes only the signer's own slots, the submitter pays for it, and it can't affect anyone else. The 30M per-tx gas cap bounds it: measured about 24.6k gas per hash (100 hashes: 2.66M, 500: 12.5M), so roughly 1,200 hashes fit in one tx. Test: `test_QCAI1_4_cancelGasIsLinearAndPaidByCaller_otherUsersUnaffected` |
+| Q1-5 | Info | ERC-20 compliance: uses a SafeTransfer library, but doesn't explicitly inherit an ERC-20 interface | Noted; no code change. The settlement isn't a token. It uses low-level `SafeTransfer` on purpose, because typed `IERC20` calls revert on USDT-style tokens that return nothing. Test: `test_QCAI1_5_lowLevelCallsSupportNoReturnTokens` |
+
+Not reported by stage 1, though present in the input: B-1 (cross-maker cancel, which we left in the draft on purpose) and M-1 (credits to unregistered addresses). None of the five led to a source change, so the testnet deployment is unchanged. Stage 2 will run on the final code.
 
 ## M-1 before and after, on testnet
 
@@ -61,7 +80,7 @@ IR-1 also flagged three weaknesses in the tests themselves, all addressed in `45
 - The invariant handler no longer re-signs on rotation, and a price invariant was added. We mutation-tested it: `invariant_noForbiddenAcceptance` fails if the cache ignores the key hash.
 - The partial-fill fuzz now explores real multi-fill sequences: `testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve`.
 
-After the fixes there are 239 tests, all passing in fixture mode and in real-ML-DSA ffi mode.
+After the fixes there were 239 tests. With the QCAI stage-1 tests (`QCAI1.t.sol`) there are 251, all passing in fixture mode and in real-ML-DSA ffi mode.
 
 ## "Quantum readiness: Not scored"
 

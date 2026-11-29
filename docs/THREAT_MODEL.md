@@ -1,6 +1,10 @@
 # Ebb threat model
 
-Scope: `contracts/src/**` (the settlement and its libraries), plus the relay, solver and web app wherever they affect safety. Network: QoreChain testnet `qorechain-diana`, EVM chain id 9800. Test names refer to `contracts/test/**` after the IR-1 fixes (merge `5c54789`: 239 tests, all passing in fixture mode and in the real-ML-DSA ffi mode).
+What's at stake: the makers' internal balances in `EbbSettlement`, and the integrity of their signed orders. The attacker we design for has the maker's secp256k1 key, which is what Q-Day hands out.
+
+The evidence: the attacker-by-attacker analysis below, each with the contract code that enforces it and the tests that prove it, and a live drill on testnet in which an attacker with the victim's stolen key and open window was refused 16 times out of 16. The drill against our first deployment scored 14/16. That gap is M-1, the first-registrant problem in [§3.1](#the-first-registrant-problem-ir-1-m-1-fixed-in-45c4b5b): our model had assumed every credited address already held a PQC key, and nothing enforced it. Read that subsection first if you read only one.
+
+Scope: `contracts/src/**` (the settlement and its libraries), plus the relay, solver and web app wherever they affect safety. Network: QoreChain testnet `qorechain-diana`, EVM chain id 9800. Test names refer to `contracts/test/**` after the IR-1 fixes (merge `5c54789`) and the QCAI stage-1 tests (`QCAI1.t.sol`): 251 tests, all passing in fixture mode and in the real-ML-DSA ffi mode.
 
 ## The premise
 
@@ -13,7 +17,7 @@ So Ebb holds the funds. Every token that leaves `EbbSettlement` leaves by one of
 
 `msg.sender` is never an authority, and `_pull` only ever pulls from `msg.sender`.
 
-The live drill (`pnpm --filter ebb-scripts attack`) runs the attacks in §3.1 and §3.2 against the deployed contracts, with the victim's stolen secp256k1 key and the victim's unscoped window live. It refused 16 of 16 and moved 0 tokens (`deployments/attack-latest.json`); every scenario except 0 is a mined, reverted tx. The per-scenario table with tx links is in the [README](../README.md#evidence-the-q-day-drill-on-testnet), and the scenario definitions are in [E2E.md](E2E.md#the-q-day-drill-attack). Afterwards the honest fill of the victim's exclusive order succeeded ([`0x9d0073fb…e9ee`](https://dashboard.qorechain.io/explorer/tx/0x9d0073fbd8d6a84dc54140d0f2a75d6ec4c54e79d881e3d1297e41c5a538e9ee), 323,917 gas), and the victim's balances, withdraw nonce, epoch and cancel flags were unchanged on both deployments (`victimStateUnchanged: true`). Before the M-1 fix the same drill scored 14/16 (`deployments/attack-2026-11-28T23-27-57Z.json`); see [AUDIT.md](AUDIT.md#m-1-before-and-after-on-testnet).
+The live drill (`pnpm --filter ebb-scripts attack`) runs the attacks in §3.1 and §3.2 against the deployed contracts, with the victim's stolen secp256k1 key and the victim's unscoped window live. It refused 16 of 16 and moved 0 tokens (`deployments/attack-latest.json`); every scenario except 0 is a mined, reverted tx. The per-scenario table with tx links is in the [README](../README.md#the-drill-all-16-attempts), and the scenario definitions are in [E2E.md](E2E.md#the-q-day-drill-attack). Afterwards the honest fill of the victim's exclusive order succeeded ([`0x9d0073fb…e9ee`](https://dashboard.qorechain.io/explorer/tx/0x9d0073fbd8d6a84dc54140d0f2a75d6ec4c54e79d881e3d1297e41c5a538e9ee), 323,917 gas), and the victim's balances, withdraw nonce, epoch and cancel flags were unchanged on both deployments (`victimStateUnchanged: true`). Before the M-1 fix the same drill scored 14/16 (`deployments/attack-2026-11-28T23-27-57Z.json`); see [AUDIT.md](AUDIT.md#m-1-before-and-after-on-testnet).
 
 ## 1. Assets
 
