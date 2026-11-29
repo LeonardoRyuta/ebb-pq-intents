@@ -20,7 +20,8 @@ export type SkipReason =
   | "unknown-token"
   | "bad"
   | "pending"
-  | "cancelled";
+  | "cancelled"
+  | "unfunded";
 
 export interface PlanInput {
   order: Order;
@@ -32,6 +33,11 @@ export interface PlanInput {
   inclusionDelaySec: number;
   /** Buy-token the solver can pay right now: min(balance, allowance to settlement) minus reservations. */
   available: bigint;
+  /**
+   * The maker's internal `balanceOf(maker, sellToken)` in the settlement, minus what this tick already
+   * reserved. The contract reverts `InsufficientBalance` above it. Omit to skip the check.
+   */
+  makerBalance?: bigint;
 }
 
 export type FillPlan =
@@ -56,9 +62,14 @@ export function planFill(p: PlanInput): FillPlan {
   if (!canFill(order, p.solver, tEarliest)) return { ok: false, reason: "exclusive" };
   const remaining = fillableAmount(order, p.filledSell);
   if (remaining === 0n) return { ok: false, reason: "filled" };
+  let sellFill = remaining;
+  if (p.makerBalance !== undefined && p.makerBalance < sellFill) {
+    // fill-or-kill needs the whole order funded; a partial fill takes at most what the maker holds
+    if (!order.partiallyFillable || p.makerBalance <= 0n) return { ok: false, reason: "unfunded" };
+    sellFill = p.makerBalance;
+  }
   if (p.available <= 0n) return { ok: false, reason: "no-inventory" };
 
-  let sellFill = remaining;
   if (order.partiallyFillable) {
     // owed(f) = ceil(f × decayed / sellAmount) <= available  ⇐  f <= floor(available × sellAmount / decayed)
     const owedFull = buyOwed(order, order.sellAmount, tEarliest);

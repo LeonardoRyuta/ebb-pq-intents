@@ -124,6 +124,8 @@ export class Solver {
   #wake = false;
   #headNumber = 0n;
   #lastIdleAt = Number.NEGATIVE_INFINITY;
+  /** `${orderHash}:${reason}` → when that skip was last logged (throttle). */
+  readonly #lastSkipLog = new Map<string, number>();
 
   constructor(cfg: SolverConfig, deps: SolverDeps) {
     this.cfg = cfg;
@@ -247,6 +249,16 @@ export class Solver {
     }
     const gasPrice = await market.gasPrice();
     const keyHashes = new Map<Address, Hex | undefined>();
+    // maker:sellToken → internal balance still unreserved this tick (fills debit it; above it they revert)
+    const makerLeft = new Map<string, bigint>();
+    const makerKey = (o: BookOrder["order"]) => `${o.maker}:${o.sellToken}`;
+    const quoteCtx = (b: BookOrder, avail: bigint) => ({
+      headTs: head.timestamp,
+      avail,
+      gasPrice,
+      keyHashes,
+      makerLeft: makerLeft.get(makerKey(b.order)),
+    });
 
     const quoted: Quoted[] = [];
     for (const b of orders) {
@@ -263,7 +275,10 @@ export class Solver {
         skip("unknown-token");
         continue;
       }
-      const q = await this.#quote(b, head.timestamp, available.get(o.buyToken) ?? 0n, gasPrice, keyHashes);
+      if (!makerLeft.has(makerKey(o))) {
+        makerLeft.set(makerKey(o), await market.makerBalance(o.maker, o.sellToken));
+      }
+      const q = await this.#quote(b, quoteCtx(b, available.get(o.buyToken) ?? 0n));
       if ("reason" in q) {
         skip(q.reason);
         continue;
@@ -276,18 +291,24 @@ export class Solver {
     const chosen: Quoted[] = [];
     for (const q of quoted) {
       const left = available.get(q.book.order.buyToken) ?? 0n;
+      const mk = makerKey(q.book.order);
+      const makerHas = makerLeft.get(mk) ?? 0n;
       let pick: Quoted | undefined = q;
-      if (q.owedMax > left) {
+      if (q.owedMax > left || q.fill.sellFill > makerHas) {
+        // an earlier pick used up our inventory or the maker's balance: re-plan a partial fill against the rest
         const re = q.book.order.partiallyFillable
-          ? await this.#quote(q.book, head.timestamp, left, gasPrice, keyHashes)
+          ? await this.#quote(q.book, quoteCtx(q.book, left))
           : undefined;
         pick = re && !("reason" in re) ? re : undefined;
       }
       if (!pick) {
-        skip("no-inventory");
+        const reason: SkipReason = q.fill.sellFill > makerHas ? "unfunded" : "no-inventory";
+        skip(reason);
+        this.#logSkip(q.book.orderHash, reason);
         continue;
       }
       available.set(pick.book.order.buyToken, left - pick.owedMax);
+      makerLeft.set(mk, makerHas - pick.fill.sellFill);
       chosen.push(pick);
     }
     report.profitable = chosen.length;
@@ -345,11 +366,16 @@ export class Solver {
 
   async #quote(
     b: BookOrder,
-    headTs: number,
-    avail: bigint,
-    gasPrice: bigint,
-    keyHashes: Map<Address, Hex | undefined>,
+    ctx: {
+      headTs: number;
+      avail: bigint;
+      gasPrice: bigint;
+      keyHashes: Map<Address, Hex | undefined>;
+      /** The maker's unreserved internal balance of the sell token, if known. */
+      makerLeft: bigint | undefined;
+    },
   ): Promise<Quoted | { reason: SkipReason }> {
+    const { headTs, avail, gasPrice, keyHashes } = ctx;
     const o = b.order;
     const [state, cancelled] = await Promise.all([
       this.#d.market.orderState(b.orderHash),
@@ -363,6 +389,7 @@ export class Solver {
       headTimestamp: headTs,
       inclusionDelaySec: this.cfg.inclusionDelaySec,
       available: avail,
+      ...(ctx.makerLeft !== undefined ? { makerBalance: ctx.makerLeft } : {}),
     });
     if (!plan.ok) {
       this.#logSkip(b.orderHash, plan.reason);
@@ -413,9 +440,11 @@ export class Solver {
 
   #logSkip(hash: Hex, reason: SkipReason): void {
     const now = (this.#d.now ?? Date.now)();
-    const last = this.#lastQuoteLog.get(hash);
-    if (last && now - last.at < 10_000) return;
-    this.#lastQuoteLog.set(hash, { at: now, bps: Number.NaN });
+    const key = `${hash}:${reason}`;
+    const last = this.#lastSkipLog.get(key);
+    if (last !== undefined && now - last < 10_000) return;
+    if (this.#lastSkipLog.size > 5000) this.#lastSkipLog.clear();
+    this.#lastSkipLog.set(key, now);
     this.#emit("skip", { orderHash: hash, details: { reason } });
   }
 

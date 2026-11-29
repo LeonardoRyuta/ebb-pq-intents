@@ -6,7 +6,7 @@
  *
  * Also sweeps open orders past their deadline to `expired` on every tick.
  */
-import type { Hex } from "@ebb/sdk";
+import { type Address, type Hex, ZERO_ADDRESS } from "@ebb/sdk";
 import type { RelayChain, SettlementLog } from "./chain.js";
 import type { SseHub } from "./sse.js";
 import type { RelayStore } from "./store.js";
@@ -43,6 +43,8 @@ export class Indexer {
   #head: bigint | undefined;
   #lastTickAt: number | undefined;
   #lastError: string | undefined;
+  /** "maker:token" pairs whose internal balance changed since the last funding refresh. */
+  readonly #dirty = new Set<string>();
 
   constructor(o: IndexerOptions) {
     this.#o = o;
@@ -117,7 +119,43 @@ export class Indexer {
         this.#o.store.setMeta(CURSOR_KEY, to.toString());
       });
       cursor = to;
+      await this.refreshFunding();
     }
+  }
+
+  /**
+   * Re-evaluate the derived `funded` flag of the open orders of every (maker, token) whose internal balance a
+   * log touched (Deposited, Withdrawn, Filled for both sides). Reads the balance at the head; an order is
+   * funded when that balance covers its own unfilled remainder. A failed read keeps the old flag and stays
+   * queued for the next tick.
+   */
+  async refreshFunding(): Promise<void> {
+    const pairs = [...this.#dirty];
+    for (const key of pairs) {
+      const [maker, token] = key.split(":") as [Address, Address];
+      const orders = this.#o.store.openOrdersSelling(maker, token);
+      if (orders.length === 0) {
+        this.#dirty.delete(key);
+        continue;
+      }
+      let balance: bigint;
+      try {
+        balance = await this.#o.chain.balanceOf(maker, token);
+      } catch (e) {
+        this.#o.log?.("indexer.balance", { maker, token, error: (e as Error).message });
+        continue;
+      }
+      this.#dirty.delete(key);
+      const now = this.#o.now();
+      for (const o of orders) {
+        const rec = this.#o.store.setFunded(o.orderHash, balance >= o.remaining, now);
+        if (rec) this.#o.hub.broadcast("order", { type: "funding", ...rec });
+      }
+    }
+  }
+
+  #touch(owner: Address, token: Address): void {
+    this.#dirty.add(`${owner.toLowerCase()}:${token.toLowerCase()}`);
   }
 
   /** Apply one log (idempotent: a log id is applied at most once). Exposed for tests. */
@@ -144,6 +182,8 @@ export class Indexer {
         now,
       );
       if (!out) return;
+      this.#touch(log.maker, log.sellToken);
+      this.#touch(log.recipient === ZERO_ADDRESS ? log.maker : log.recipient, log.buyToken);
       hub.broadcast("fill", {
         ...out.fill,
         filledSell: out.order?.filledSell,
@@ -176,6 +216,7 @@ export class Indexer {
         });
         return;
       case "Deposited":
+        this.#touch(log.owner, log.token);
         hub.broadcast("deposit", {
           ...base,
           from: log.from,
@@ -185,6 +226,7 @@ export class Indexer {
         });
         return;
       case "Withdrawn":
+        this.#touch(log.maker, log.token);
         hub.broadcast("withdraw", {
           ...base,
           maker: log.maker,

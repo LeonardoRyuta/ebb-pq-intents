@@ -59,6 +59,8 @@ export interface AcceptedOrder {
   orderHash: Hex;
   order: Order;
   signature: Hex;
+  /** The maker's internal sell-token balance covers the unfilled remainder (advisory; not a rejection). */
+  funded: boolean;
 }
 
 export interface CancelRequest {
@@ -190,9 +192,10 @@ export class Validator {
       throw badRequest(`epoch ${order.epoch} is ahead of the maker's on-chain epoch ${epoch}`, "FutureEpoch");
     }
 
-    const [state, cancelled] = await Promise.all([
+    const [state, cancelled, balance] = await Promise.all([
       chainRead("orderState", () => this.#d.chain.orderState(orderHash)),
       chainRead("isCancelled", () => this.#d.chain.isCancelled(order.maker, orderHash)),
+      chainRead("balanceOf", () => this.#d.chain.balanceOf(order.maker, order.sellToken)),
     ]);
     if (cancelled) throw badRequest("order is cancelled on chain", "OrderCancelled");
     if (state.filledSell >= order.sellAmount || (!order.partiallyFillable && state.filledSell > 0n)) {
@@ -202,7 +205,9 @@ export class Validator {
     await this.#verifyWithKey(order.maker, (pk) => verifyOrderSignature(this.#ctx(pk), order, signature), {
       cached: true,
     });
-    return { orderHash, order, signature };
+    // Accepted even if unfunded: the maker may deposit right after posting. The indexer keeps it current.
+    const funded = balance >= order.sellAmount - state.filledSell;
+    return { orderHash, order, signature, funded };
   }
 
   /** `POST /relay/cancel`. */

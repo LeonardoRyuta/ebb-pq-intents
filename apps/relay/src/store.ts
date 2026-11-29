@@ -24,6 +24,11 @@ export interface OrderRecord {
   createdAt: number;
   /** Unix seconds of the last status or fill change. */
   updatedAt: number;
+  /**
+   * Derived, advisory: the maker's internal `balanceOf(maker, sellToken)` covers the unfilled remainder.
+   * Orders are accepted unfunded (the maker may deposit right after) and solvers skip them until funded.
+   */
+  funded: boolean;
 }
 
 export interface FillRecord {
@@ -48,6 +53,7 @@ interface OrderRow {
   filled_sell: string;
   created_at: number;
   updated_at: number;
+  funded: number;
 }
 
 const SCHEMA = `
@@ -62,7 +68,8 @@ CREATE TABLE IF NOT EXISTS orders (
   status      TEXT NOT NULL,
   filled_sell TEXT NOT NULL DEFAULT '0',
   created_at  INTEGER NOT NULL,
-  updated_at  INTEGER NOT NULL
+  updated_at  INTEGER NOT NULL,
+  funded      INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS orders_maker ON orders(maker);
@@ -106,6 +113,11 @@ export class RelayStore {
     this.#db = new DatabaseSync(path);
     this.#db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;");
     this.#db.exec(SCHEMA);
+    // migration: databases created before the `funded` column
+    const cols = this.#db.prepare("PRAGMA table_info(orders)").all() as { name: string }[];
+    if (!cols.some((c) => c.name === "funded")) {
+      this.#db.exec("ALTER TABLE orders ADD COLUMN funded INTEGER NOT NULL DEFAULT 1");
+    }
   }
 
   close(): void {
@@ -132,12 +144,12 @@ export class RelayStore {
   }
 
   /** Insert a new open order. Returns false if the hash already exists (no overwrite). */
-  insertOrder(hash: Hex, order: Order, signature: Hex, now: number): boolean {
+  insertOrder(hash: Hex, order: Order, signature: Hex, now: number, funded = true): boolean {
     const res = this.#db
       .prepare(
         `INSERT OR IGNORE INTO orders
-           (hash, maker, epoch, deadline, sell_amount, order_json, signature, status, filled_sell, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'open', '0', ?, ?)`,
+           (hash, maker, epoch, deadline, sell_amount, order_json, signature, status, filled_sell, created_at, updated_at, funded)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'open', '0', ?, ?, ?)`,
       )
       .run(
         hash,
@@ -149,8 +161,42 @@ export class RelayStore {
         signature,
         now,
         now,
+        funded ? 1 : 0,
       );
     return Number(res.changes) === 1;
+  }
+
+  /** Open orders of `maker` selling `sellToken`, with what is left unfilled (for the funding check). */
+  openOrdersSelling(
+    maker: Address,
+    sellToken: Address,
+  ): { orderHash: Hex; remaining: bigint; funded: boolean }[] {
+    const rows = this.#db
+      .prepare(
+        "SELECT hash, order_json, sell_amount, filled_sell, funded FROM orders WHERE maker = ? AND status = 'open'",
+      )
+      .all(maker) as {
+      hash: Hex;
+      order_json: string;
+      sell_amount: string;
+      filled_sell: string;
+      funded: number;
+    }[];
+    return rows
+      .filter((r) => (JSON.parse(r.order_json) as OrderJSON).sellToken === sellToken)
+      .map((r) => ({
+        orderHash: r.hash,
+        remaining: BigInt(r.sell_amount) - BigInt(r.filled_sell),
+        funded: r.funded === 1,
+      }));
+  }
+
+  /** Set the derived `funded` flag. Returns the record if it changed. */
+  setFunded(hash: Hex, funded: boolean, now: number): OrderRecord | undefined {
+    const res = this.#db
+      .prepare("UPDATE orders SET funded = ?, updated_at = ? WHERE hash = ? AND funded != ?")
+      .run(funded ? 1 : 0, now, hash, funded ? 1 : 0);
+    return Number(res.changes) === 1 ? this.getOrder(hash) : undefined;
   }
 
   getOrder(hash: Hex): OrderRecord | undefined {
@@ -334,5 +380,6 @@ function toRecord(row: OrderRow): OrderRecord {
     filledSell: row.filled_sell,
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
+    funded: Number(row.funded ?? 1) === 1,
   };
 }

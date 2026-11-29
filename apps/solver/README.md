@@ -51,6 +51,10 @@ Each block (~1.45 s), and immediately when SSE pushes an `order`/`fill`/`cancel`
    - **Exclusivity:** skip if another filler is exclusive at the earliest possible inclusion time
      (`head.timestamp + 1`).
    - **Expiry.**
+   - **Maker funding:** it reads the maker's internal `balanceOf(maker, sellToken)`; a fill above it would
+     revert `InsufficientBalance`. A fill-or-kill order the balance doesn't cover is skipped with
+     `skip / unfunded`; a partial fill is capped at the balance. The balance is shared across one maker's
+     orders within a tick.
    - **Partial-fill policy:** take the whole remainder if affordable; for a `partiallyFillable` order take
      the max affordable, `floor(available × sellAmount / decayed)`; a fill-or-kill order is taken only in
      full.

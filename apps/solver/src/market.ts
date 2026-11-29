@@ -25,6 +25,8 @@ export interface Market {
   /** `keccak256(pubkey)` of the maker's usable key, or undefined (not registered / not proven). */
   keyHash(maker: Address): Promise<Hex | undefined>;
   tokenBalance(token: Address, owner: Address): Promise<bigint>;
+  /** The maker's internal settlement balance `balanceOf(maker, token)`: what a fill can debit. */
+  makerBalance(maker: Address, token: Address): Promise<bigint>;
   allowance(token: Address, owner: Address, spender: Address): Promise<bigint>;
   /** MiniAMM `getAmountOut(tokenIn, amountIn)`. */
   ammOut(tokenIn: Address, amountIn: bigint): Promise<bigint>;
@@ -59,6 +61,10 @@ export class ViemMarket implements Market {
   async keyHash(maker: Address): Promise<Hex | undefined> {
     const st = await readKeyStatus(this.#c, maker);
     return st.usable ? st.keyHash : undefined;
+  }
+
+  makerBalance(maker: Address, token: Address): Promise<bigint> {
+    return this.#settlement.balanceOf(maker, token);
   }
 
   tokenBalance(token: Address, owner: Address): Promise<bigint> {
