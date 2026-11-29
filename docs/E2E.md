@@ -155,7 +155,7 @@ Result: 16/16 refused, 0 tokens moved (`deployments/attack-latest.json`); 14/16 
 
 ## Cost
 
-All runs on 2026-11-28 (two deploys, three e2e runs, two attack runs), in QOR:
+All runs on 2026-11-28 (two deploys, the e2e runs (two are recorded in `deployments/`), two attack runs), in QOR:
 
 | Account | Start | Now | Notes |
 |---|---|---|---|
