@@ -1,11 +1,12 @@
-import "@fontsource-variable/schibsted-grotesk";
+import "@fontsource-variable/overpass";
+import "@fontsource-variable/source-serif-4/opsz.css";
+import "@fontsource-variable/source-serif-4/opsz-italic.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
-import "@fontsource/ibm-plex-mono/600.css";
 import "@rainbow-me/rainbowkit/styles.css";
 import "./styles/index.css";
 
-import { RainbowKitProvider, darkTheme } from "@rainbow-me/rainbowkit";
+import { RainbowKitProvider, lightTheme } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
@@ -18,16 +19,19 @@ import { wagmiConfig } from "./wallet/config";
 
 const queryClient = new QueryClient();
 
-const theme = darkTheme({
-  accentColor: "#f2c660",
-  accentColorForeground: "#1b1505",
-  borderRadius: "medium",
+// The wallet modal follows the chart-table tokens in styles/index.css.
+const theme = lightTheme({
+  accentColor: "#13283b",
+  accentColorForeground: "#f1f4f2",
+  borderRadius: "none",
   fontStack: "system",
-  overlayBlur: "small",
+  overlayBlur: "none",
 });
-theme.colors.modalBackground = "#0a1320";
-theme.colors.modalBorder = "#1c2b42";
-theme.fonts.body = '"Schibsted Grotesk Variable", system-ui, sans-serif';
+theme.colors.modalBackground = "#fafbfa";
+theme.colors.modalBorder = "#13283b";
+theme.colors.modalBackdrop = "rgba(19, 40, 59, 0.35)";
+theme.shadows.dialog = "none";
+theme.fonts.body = '"Overpass Variable", sans-serif';
 
 startEbb();
 

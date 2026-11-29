@@ -1,24 +1,41 @@
-import { AnimatePresence, motion } from "motion/react";
-import { CircleCheck, FlaskConical, KeyRound, Play, RotateCcw, ShieldAlert, ShieldX, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Skeleton, Spinner, TxLink } from "../components/ui";
 import { ebb } from "../data/client";
+import { RECORDED_ATTACK } from "../data/deployments";
 import { setSimulatedOnScreen, useEbb } from "../data/store";
 import type { AttackPlan, AttackResult, AttackScenarioInfo } from "../data/types";
 import { shortHex } from "../lib/format";
-import { pulseFrom } from "../lib/pulse";
 
-type Line = { id: number; text: string; tone: "cmd" | "dim" | "bad" | "ok" | "why" | "head" };
+type Tone = "cmd" | "dim" | "refused" | "bad" | "ok" | "why" | "head";
+type Line = { id: number; text: string; tone: Tone; entry?: string };
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, reducedMotion() ? Math.min(ms, 60) : ms));
 
 /** Honest labels for how a result was produced. */
 function modeLabel(r: AttackResult): string {
-  if (r.kind === "simulation") return "eth_call (simulated)";
-  if (!r.hash) return "refused at admission (no tx, no fee)";
-  return r.outcome === "succeeded" ? "tx (mined)" : "tx (mined, reverted)";
+  if (r.kind === "simulation") return "eth_call, simulated";
+  if (!r.hash) return "refused at admission: no tx, no fee";
+  return r.outcome === "succeeded" ? "mined" : "mined, reverted";
 }
+
+/** The first sentence of a note; the rest stays behind the disclosure. */
+const firstSentence = (s: string) => {
+  const m = s.match(/^.*?[.!?](?=\s|$)/);
+  return m ? m[0] : s;
+};
+
+/** The decoded error as it fits a log column: addresses shortened, long node messages cut. Full text stays in the tooltip. */
+const shortError = (e: string) => {
+  const s = e.replace(/0x[0-9a-fA-F]{40}/g, (m) => shortHex(m, 6, 4));
+  return s.length > 54 ? `${s.slice(0, 52)}…` : s;
+};
+
+const utc = (iso: string) => {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}, ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
+};
 
 export function AttackScreen() {
   const ready = useEbb((s) => s.status === "ready");
@@ -31,7 +48,8 @@ export function AttackScreen() {
   const stopRef = useRef(false);
   const seq = useRef(0);
   const termRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const rowRefs = useRef<Record<string, HTMLElement | null>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -70,8 +88,11 @@ export function AttackScreen() {
   const gotThrough = attackResults.filter((r) => r.outcome === "succeeded").length;
   const moved = attackResults.reduce((a, r) => a + r.tokensMoved, 0n);
   const recorded = plan?.source === "recorded";
+  const honest = plan?.scenarios.find((s) => s.honest);
+  const honestResult = honest ? results[honest.id] : undefined;
+  const indexOf = (id: string | null) => (id && plan ? plan.scenarios.findIndex((s) => s.id === id) : -1);
 
-  const print = (text: string, tone: Line["tone"]) => setLines((ls) => [...ls, { id: ++seq.current, text, tone }]);
+  const print = (text: string, tone: Tone, entry?: string) => setLines((ls) => [...ls, { id: ++seq.current, text, tone, entry }]);
 
   const run = async () => {
     if (!plan) return;
@@ -80,28 +101,26 @@ export function AttackScreen() {
     setLines([]);
     setPhase("running");
     print(
-      recorded
-        ? `# replaying the recorded drill against ${plan.settlement ? shortHex(plan.settlement, 8, 4) : "the settlement"} on ${plan.network}`
-        : "# simulated drill (mock data, nothing is sent)",
+      recorded ? `# replay of the recorded run against ${plan.settlement ? shortHex(plan.settlement, 8, 4) : "the settlement"}, ${plan.network}` : "# simulated drill, mock data, nothing is sent",
       "head",
     );
-    if (plan.victim) print(`# attacker holds the maker's secp256k1 key: ${shortHex(plan.victim, 6, 4)}`, "head");
+    if (plan.victim) print(`# attacker holds the secp256k1 key of ${shortHex(plan.victim, 6, 4)}`, "head");
     await wait(500);
 
     for (const s of plan.scenarios) {
       if (stopRef.current) break;
       setActive(s.id);
-      cardRefs.current[s.id]?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+      rowRefs.current[s.id]?.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
       let r: AttackResult;
       try {
         r = await ebb.runAttack(s.id);
       } catch (e) {
-        print(`  ! ${e instanceof Error ? e.message : String(e)}`, "bad");
+        print(`  ! ${e instanceof Error ? e.message : String(e)}`, "bad", s.id);
         continue;
       }
       for (const [i, t] of r.trace.entries()) {
         if (stopRef.current) break;
-        print(t, i === 0 ? "cmd" : "dim");
+        print(t, i === 0 ? "cmd" : "dim", s.id);
         await wait(150);
       }
       if (stopRef.current) break;
@@ -109,19 +128,15 @@ export function AttackScreen() {
       const ref = r.hash ? `${r.kind === "tx" ? "tx" : "eth_call"} ${shortHex(r.hash, 6, 4)}` : r.kind === "tx" ? "at admission, no tx" : "eth_call";
       const gas = r.gasUsed ? `  gas ${r.gasUsed.toLocaleString("en-US")}` : "";
       const err = r.error && r.error.length > 140 ? `${r.error.slice(0, 137)}…` : (r.error ?? "reverted");
-      if (r.outcome === "refused") print(`  ✗ REFUSED  ${err}  ${ref}${gas}`, "bad");
-      else if (s.honest) print(`  ✓ FILLED  ${ref}${gas}`, "ok");
-      else print(`  ! NOT REFUSED  ${ref}${gas}`, "bad");
-      print(`    ${s.why}`, "why");
+      if (r.outcome === "refused") print(`  ✗ REFUSED  ${err}  ${ref}${gas}`, "refused", s.id);
+      else if (s.honest) print(`  ✓ FILLED  ${ref}${gas}`, "ok", s.id);
+      else print(`  ! NOT REFUSED  ${ref}${gas}`, "bad", s.id);
       setResults((x) => ({ ...x, [s.id]: r }));
-      pulseFrom(cardRefs.current[s.id], r.outcome === "refused" ? "refuse" : "fill");
       await wait(s.honest ? 300 : 520);
     }
     setActive(null);
-    if (!stopRef.current) {
-      print("", "dim");
-      setPhase("done");
-    } else {
+    if (!stopRef.current) setPhase("done");
+    else {
       print("# drill stopped", "head");
       setPhase("idle");
     }
@@ -129,298 +144,347 @@ export function AttackScreen() {
 
   useEffect(() => {
     if (phase !== "done") return;
-    print(`# ${refused}/${total} attacks refused · ${moved.toString()} tokens moved`, gotThrough ? "bad" : "ok");
+    print(`# ${refused}/${total} attacks refused, ${moved.toString()} tokens moved`, gotThrough ? "bad" : "ok");
+    requestAnimationFrame(() => summaryRef.current?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  const runLabel = phase === "done" ? "Run it again" : recorded ? "Replay the recorded run" : "Run the drill";
+  const ranAt = recorded && RECORDED_ATTACK?.ranAt ? utc(RECORDED_ATTACK.ranAt) : null;
+  const recordedMoved = recorded ? (RECORDED_ATTACK?.summary.tokensMoved ?? null) : null;
+
   return (
-    <div className="flex flex-col gap-5">
-      <section className="panel relative overflow-hidden" aria-labelledby="drill-h">
-        <div className="grid items-center gap-5 px-5 py-4 lg:grid-cols-[1.25fr_1fr_auto] lg:px-6">
-          <div>
-            <h1 id="drill-h" className="text-[26px] font-bold leading-tight tracking-[-0.03em]">
+    <div className="flex flex-col gap-7">
+      <section aria-labelledby="drill-h" className="neatline pb-5">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+          <div className="min-w-0">
+            <h1 id="drill-h" className="title text-[40px]">
               Q-Day drill
             </h1>
-            <p className="mt-1 max-w-[58ch] text-[14px] text-mist">
-              Assume a quantum computer has recovered this maker's ECDSA key, and the attacker has an open window. Watch what the contract lets
-              through.
-            </p>
-            {plan && <SourceNote plan={plan} />}
+            <p className="mt-1 text-[15px] font-semibold text-ink">{recorded ? "Drill report, not a real incident." : "Simulated drill, not a real incident."}</p>
           </div>
-          <div className="rounded-xl border border-bad/30 bg-bad-soft/60 px-4 py-3">
-            <p className="flex items-center gap-2 text-[13px] font-semibold text-foam">
-              <KeyRound className="size-4 text-bad" aria-hidden /> Stolen ECDSA key
-            </p>
-            <dl className="hash mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px]">
-              <dt className="text-mist">curve</dt>
-              <dd className="text-foam">secp256k1</dd>
-              <dt className="text-mist">victim</dt>
-              <dd className="text-foam">{plan?.victim ? shortHex(plan.victim, 8, 6) : "–"}</dd>
-              <dt className="text-mist">secret</dt>
-              <dd className="tracking-[0.2em] text-bad" aria-label="masked">●●●●●●●●●●●●</dd>
-              <dt className="text-mist">window</dt>
-              <dd className="text-foam">open · any calldata</dd>
-            </dl>
-          </div>
-          <div className="flex flex-col items-stretch gap-3 lg:items-end">
-            <Score refused={refused} total={total} moved={moved} />
-            {phase === "running" ? (
-              <button type="button" className="btn btn-ghost h-12 px-5" onClick={() => (stopRef.current = true)}>
-                <Square className="size-4" aria-hidden /> Stop
-              </button>
-            ) : (
-              <button type="button" className="btn btn-primary h-12 px-6 text-[15px]" onClick={run} disabled={!plan}>
-                {phase === "done" ? <RotateCcw className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-                {phase === "done" ? "Run it again" : recorded ? "Replay recorded drill" : "Run Q-Day drill"}
-              </button>
-            )}
-          </div>
+          {phase === "running" ? (
+            <button type="button" className="btn btn-quiet h-12 px-5" onClick={() => (stopRef.current = true)}>
+              Stop the replay
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary h-12 px-6 text-[15px]" onClick={run} disabled={!plan}>
+              {runLabel}
+            </button>
+          )}
         </div>
+
+        <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-2 border-y border-rule py-3 text-[14px] sm:grid-cols-3 xl:grid-cols-6">
+          <Fact k="Network" v={plan?.network ?? "…"} mono />
+          <Fact k="Recorded" v={ranAt ?? (plan?.source === "mock" ? "not recorded, mock data" : "…")} />
+          <Fact k="Status" v={recorded ? "closed" : plan ? "simulated in this browser" : "…"} />
+          <Fact k="Attempts" v={total ? `${total}, plus 1 control fill` : "…"} />
+          <Fact k="Tokens moved" v={recordedMoved ?? (plan ? "0, simulated" : "…")} strong />
+          <Fact k="Settlement" v={plan?.settlement ? shortHex(plan.settlement, 8, 6) : "…"} mono />
+        </dl>
+
+        <p className="mt-3 max-w-[96ch] text-[14.5px] leading-relaxed text-ink-2">
+          The attacker holds the victim's secp256k1 private key, which is what Q-Day hands out, and a second stolen key belonging to a solver. The victim has
+          left an unscoped EVM window open. That is the worst case we could arrange.{" "}
+          {recorded && "This page replays the recorded run of scripts/attack.ts and sends nothing; every tx hash opens on the explorer."}
+        </p>
+        {plan?.source === "mock" && (
+          <p className="mt-3 border-l-[4px] border-ochre bg-amber px-3 py-2 text-[13.5px] font-semibold text-ochre">
+            Mock data. This drill runs in your browser: nothing is sent, and its hashes are random and link nowhere.
+          </p>
+        )}
       </section>
 
-      {planError && <p className="panel px-5 py-4 text-sm text-bad">Couldn't load the drill: {planError}</p>}
+      {planError && (
+        <p className="border-l-[4px] border-red pl-4 text-[14px] text-ink">
+          The drill didn't load: <span className="font-semibold text-red">{planError}</span>
+        </p>
+      )}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
-        <div className="lg:sticky lg:top-24 lg:self-start">
-          <Terminal lines={lines} termRef={termRef} running={phase === "running"} recorded={recorded} />
-        </div>
-        <div className="flex flex-col gap-3">
-          <AnimatePresence>
-            {phase === "done" && (
-              <motion.div
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border px-5 py-4 ${
-                  gotThrough ? "border-bad/45 bg-bad-soft" : "border-ok/35 bg-ok-soft"
-                }`}
-                role="status"
-              >
-                <p className="num text-[24px] font-bold tracking-[-0.025em] text-foam">
-                  {refused}/{total} attacks refused <span className="text-mist">·</span> {moved.toString()} tokens moved
-                </p>
-                <p className="text-[13.5px] text-mist">
-                  {gotThrough
-                    ? `${gotThrough} attack${gotThrough === 1 ? "" : "s"} were not refused. See the cards below.`
-                    : "The honest fill still settled. Post-quantum signatures guard every exit; the ECDSA key alone moves nothing."}
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-12">
+        <section aria-labelledby="log-h" className="min-w-0">
+          <div className={`${ROW} border-b border-ink pb-2 text-[12.5px] font-bold text-ink-2`}>
+            <span id="log-h">No.</span>
+            <span>Attempt</span>
+            <span>Outcome</span>
+            <span className="hidden 2xl:block">Tx</span>
+          </div>
           {!plan && !planError ? (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className="h-28" />
+            <div className="space-y-px pt-2">
+              {Array.from({ length: 8 }, (_, i) => (
+                <Skeleton key={i} className="h-12" />
               ))}
             </div>
           ) : (
-            <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ol>
               {plan?.scenarios.map((s, i) => (
-                <ScenarioCard
+                <LogEntry
                   key={s.id}
                   index={i + 1}
                   s={s}
                   result={results[s.id]}
                   active={active === s.id}
-                  cardRef={(el) => {
-                    cardRefs.current[s.id] = el;
+                  rowRef={(el) => {
+                    rowRefs.current[s.id] = el;
                   }}
                 />
               ))}
             </ol>
           )}
+          {phase === "done" && (
+            <div ref={summaryRef} className="neatline stamp-in scroll-mb-8 border-t border-ink pb-4 pt-4" role="status">
+              <p className="title text-[28px]">
+                Result: {refused} of {total} refused, {moved.toString()} tokens moved.
+              </p>
+              <p className="mt-1 text-[14.5px] text-ink-2">
+                {gotThrough
+                  ? `${gotThrough} attempt${gotThrough === 1 ? " was" : "s were"} not refused. They are marked in red above.`
+                  : honestResult?.outcome === "succeeded"
+                    ? "Victim state unchanged. The control fill, signed by the maker's ML-DSA-87 key, settled on the curve."
+                    : "Victim state unchanged."}
+              </p>
+            </div>
+          )}
+        </section>
+
+        <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+          <Tally refused={refused} total={total} moved={moved} gotThrough={gotThrough} />
+          <Console
+            lines={lines}
+            termRef={termRef}
+            phase={phase}
+            active={active}
+            activeIndex={indexOf(active)}
+            count={plan?.scenarios.length ?? 0}
+            title={active ? plan?.scenarios.find((s) => s.id === active)?.title : undefined}
+            recorded={recorded}
+            runLabel={runLabel}
+            numberOf={(id) => String(indexOf(id) + 1).padStart(2, "0")}
+          />
         </div>
       </div>
     </div>
   );
 }
 
-function SourceNote({ plan }: { plan: AttackPlan }) {
-  if (plan.source === "mock")
-    return (
-      <p className="mt-2 inline-flex items-center gap-2 rounded-md border border-warn/40 bg-warn-soft px-2.5 py-1 text-[12.5px] font-medium text-warn">
-        <FlaskConical className="size-3.5" aria-hidden />
-        Simulated in your browser (mock data). Hashes are random and link nowhere.
-      </p>
-    );
+const ROW = "grid grid-cols-[34px_minmax(0,1fr)_minmax(170px,250px)] gap-x-4 2xl:grid-cols-[38px_minmax(0,1fr)_minmax(200px,260px)_140px]";
+
+function Fact({ k, v, mono, strong }: { k: string; v: string; mono?: boolean; strong?: boolean }) {
   return (
-    <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 rounded-md border border-ok/35 bg-ok-soft px-2.5 py-1 text-[12.5px] text-foam">
-      <ShieldAlert className="size-3.5 text-ok" aria-hidden />
-      <span>
-        Recorded run of scripts/attack.ts on {plan.network}
-        {plan.settlement && (
-          <>
-            {" "}
-            against <span className="hash text-mist">{shortHex(plan.settlement, 8, 4)}</span>
-          </>
-        )}
-        . This page replays it and sends nothing; every tx hash opens on the explorer.
-      </span>
-    </p>
+    <div className="min-w-0">
+      <dt className="text-[12.5px] text-ink-2">{k}</dt>
+      <dd className={`truncate ${mono ? "hash text-ink" : strong ? "fig text-[18px] font-semibold leading-tight text-ink" : "text-ink"}`}>{v}</dd>
+    </div>
   );
 }
 
-function Score({ refused, total, moved }: { refused: number; total: number; moved: bigint }) {
+function Tally({ refused, total, moved, gotThrough }: { refused: number; total: number; moved: bigint; gotThrough: number }) {
   return (
-    <div className="flex items-center gap-5" aria-live="polite">
-      <div className="text-right">
-        <p className="num text-[28px] font-bold leading-none tracking-[-0.03em]">
-          <motion.span key={refused} initial={{ opacity: 0.3, y: -6 }} animate={{ opacity: 1, y: 0 }} className="inline-block text-bad">
+    <div className="flex items-end gap-8 border-b border-ink pb-3" aria-live="polite">
+      <div>
+        <p className="fig text-[56px] font-semibold leading-[0.9] text-ink">
+          <span key={refused} className={`inline-block ${refused ? "stamp-in text-magenta" : ""}`}>
             {refused}
-          </motion.span>
-          <span className="text-haze">/{total}</span>
+          </span>
+          <span className="text-ink-3">/{total || "16"}</span>
         </p>
-        <p className="mt-1 text-[12px] text-mist">refused</p>
+        <p className="mt-1.5 text-[13px] font-semibold text-ink-2">refused</p>
       </div>
-      <div className="h-10 w-px bg-line" />
-      <div className="text-right">
-        <p className="num text-[28px] font-bold leading-none tracking-[-0.03em] text-foam">{moved.toString()}</p>
-        <p className="mt-1 text-[12px] text-mist">tokens moved</p>
+      <div className="border-l border-rule pl-8">
+        <p className={`fig text-[56px] font-semibold leading-[0.9] ${gotThrough ? "text-red" : "text-ink"}`}>{moved.toString()}</p>
+        <p className="mt-1.5 text-[13px] font-semibold text-ink-2">tokens moved</p>
       </div>
     </div>
   );
 }
 
-const TONE: Record<Line["tone"], string> = {
-  head: "text-haze",
-  cmd: "text-foam",
-  dim: "text-mist",
-  bad: "text-bad font-semibold",
-  ok: "text-ok font-semibold",
-  why: "text-tide-bright/90",
+const TONE: Record<Tone, string> = {
+  head: "text-ink-3",
+  cmd: "text-ink font-medium",
+  dim: "text-ink-2",
+  refused: "text-magenta font-medium",
+  bad: "text-red font-medium",
+  ok: "text-fix font-medium",
+  why: "text-ink-3",
 };
 
-function Terminal({
+/**
+ * The attacker's side of the log. At rest it shows one line. During a replay it prints the current entry's
+ * transcript in full, in step with the highlighted log entry, and folds finished entries to their result line.
+ */
+function Console({
   lines,
   termRef,
-  running,
+  phase,
+  active,
+  activeIndex,
+  count,
+  title,
   recorded,
+  runLabel,
+  numberOf,
 }: {
+  numberOf: (id: string) => string;
   lines: Line[];
   termRef: React.RefObject<HTMLDivElement | null>;
-  running: boolean;
+  phase: "idle" | "running" | "done";
+  active: string | null;
+  activeIndex: number;
+  count: number;
+  title?: string;
   recorded: boolean;
+  runLabel: string;
 }) {
+  const last = lines.at(-1);
+  const resting = phase !== "running";
+  const shown = lines.filter((l) => !l.entry || l.entry === active || l.tone === "refused" || l.tone === "ok" || l.tone === "bad");
+
   return (
-    <section className="overflow-hidden rounded-[var(--radius-panel)] border border-line bg-[#03070d]/95 shadow-[0_30px_80px_-40px_rgb(0_0_0/0.9)]" aria-label="Attacker terminal">
-      <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-        <span className="size-2.5 rounded-full bg-bad/70" aria-hidden />
-        <span className="size-2.5 rounded-full bg-warn/60" aria-hidden />
-        <span className="size-2.5 rounded-full bg-ok/50" aria-hidden />
-        <span className="hash ml-2 text-[12px] text-mist">attacker@q-day — scripts/attack.ts{recorded ? " (recorded)" : " (simulated)"}</span>
+    <section className="border border-ink-3 bg-sheet" aria-label="Attacker's console">
+      <div className="flex items-baseline justify-between gap-2 border-b border-ink-3 px-4 py-2">
+        <span className="text-[13px] font-bold text-ink">Attacker's console</span>
+        <span className="hash whitespace-nowrap text-[11.5px] text-ink-2">attack.ts, {recorded ? "recorded" : "simulated"}</span>
       </div>
-      <div ref={termRef} className="hash h-[min(62vh,520px)] overflow-y-auto px-4 py-3 text-[12.5px] leading-[1.7]" role="log" aria-live="polite">
-        {lines.length === 0 && (
-          <p className="text-mist">
-            Press <span className="text-moon">{recorded ? "Replay recorded drill" : "Run Q-Day drill"}</span>. The attacker tries every way it has to
-            move the maker's funds or orders.
-          </p>
-        )}
-        {lines.map((l) => (
-          <motion.div
-            key={l.id}
-            initial={{ opacity: 0, x: -4 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.18 }}
-            className={`whitespace-pre-wrap [overflow-wrap:anywhere] ${TONE[l.tone]}`}
-          >
-            {l.text || " "}
-          </motion.div>
-        ))}
-        {running && <span className="caret inline-block h-[1.1em] w-[0.55em] translate-y-[3px] bg-moon" aria-hidden />}
-      </div>
+      {phase === "running" && activeIndex >= 0 && (
+        <p className="border-b border-rule bg-magenta-wash px-4 py-1.5 text-[12.5px] text-ink">
+          <span className="fig font-semibold text-magenta">{String(activeIndex + 1).padStart(2, "0")}</span> of {count}: {title}
+        </p>
+      )}
+      {resting ? (
+        <p className={`hash px-4 py-3 text-[12px] leading-[1.6] ${last ? TONE[last.tone] : "text-ink-2"}`}>
+          {last ? last.text.trim() : `Ready. Press ${runLabel}; the transcript plays here in step with the log.`}
+        </p>
+      ) : (
+        <div ref={termRef} className="hash h-[min(46vh,420px)] overflow-y-auto px-4 py-3 text-[12px] leading-[1.65]" role="log" aria-live="polite">
+          {shown.map((l) => {
+            const current = l.entry && l.entry === active;
+            // Finished entries fold to one numbered result line.
+            if (l.entry && !current)
+              return (
+                <div key={l.id} className={`truncate ${TONE[l.tone]}`} title={l.text.trim()}>
+                  <span className="text-ink-3">{numberOf(l.entry)} </span>
+                  {l.text.trim()}
+                </div>
+              );
+            return (
+              <div key={l.id} className={`whitespace-pre-wrap [overflow-wrap:anywhere] ${TONE[l.tone]} ${current ? "-mx-4 bg-magenta-wash/60 px-4" : ""}`}>
+                {l.text || " "}
+              </div>
+            );
+          })}
+          <span className="caret inline-block h-[1.1em] w-[0.55em] translate-y-[3px] bg-ink" aria-hidden />
+        </div>
+      )}
     </section>
   );
 }
 
-function ScenarioCard({
+function LogEntry({
   index,
   s,
   result,
   active,
-  cardRef,
+  rowRef,
 }: {
   index: number;
   s: AttackScenarioInfo;
   result?: AttackResult;
   active: boolean;
-  cardRef: (el: HTMLElement | null) => void;
+  rowRef: (el: HTMLElement | null) => void;
 }) {
   const honest = !!s.honest;
   const leaked = !!result && !honest && result.outcome === "succeeded";
-  const state = result ? result.outcome : active ? "active" : "idle";
-  const border = leaked
-    ? "border-bad"
-    : state === "refused"
-      ? "border-bad/40"
-      : state === "succeeded"
-        ? "border-ok/45"
-        : state === "active"
-          ? "border-moon/60"
-          : "border-line";
+  const pending = !result && !active;
+  const short = firstSentence(s.why);
+  const [open, setOpen] = useState(false);
   return (
     <li
-      ref={cardRef}
-      className={`relative flex min-w-0 flex-col rounded-xl border bg-deep/90 p-3.5 transition-colors duration-300 ${border} ${
-        honest ? "sm:col-span-2 xl:col-span-3" : ""
-      } ${state === "idle" ? "opacity-75" : ""}`}
+      ref={rowRef}
+      className={`${ROW} scroll-my-24 border-b py-2.5 ${honest ? "border-t-2 border-b-ink border-t-ink" : "border-rule"} ${
+        active ? "bg-magenta-wash shadow-[inset_3px_0_0_var(--color-magenta)]" : ""
+      } ${leaked ? "bg-red-wash" : ""}`}
     >
-      <div className="flex items-start gap-3">
-        <span className={`num mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border text-[11.5px] font-semibold ${honest ? "border-ok/40 text-ok" : "border-line-strong text-mist"}`}>
-          {honest ? "✓" : index}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-[14px] font-semibold leading-snug text-foam">{s.title}</h3>
-          <p className="mt-0.5 line-clamp-3 text-[12.5px] leading-snug text-mist [overflow-wrap:anywhere]" title={s.attempt}>
-            {s.attempt}
-          </p>
-        </div>
-        {state === "active" && <Spinner className="size-4 text-moon" />}
-      </div>
-      <AnimatePresence initial={false}>
-        {result && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
+      {honest ? (
+        <svg viewBox="0 0 16 16" className="ml-1 mt-1 size-4" role="img" aria-label="Control">
+          <circle cx="8" cy="8" r="6" fill="none" stroke="var(--color-fix)" strokeWidth="1.8" />
+          <circle cx="8" cy="8" r="1.8" fill="var(--color-fix)" />
+        </svg>
+      ) : (
+        <span className={`fig pl-1 text-[17px] leading-[1.4] ${pending ? "text-ink-3" : "text-ink"}`}>{String(index).padStart(2, "0")}</span>
+      )}
+      <div className="min-w-0">
+        <div className="flex items-baseline gap-3">
+          <h3 className={`min-w-0 flex-1 text-[15px] font-bold leading-snug ${pending ? "text-ink-2" : "text-ink"}`}>
+            {honest && <span className="mr-1.5 text-fix">Control:</span>}
+            {s.title}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="shrink-0 text-[12px] text-ink-3 underline decoration-dotted underline-offset-2 hover:text-ink"
           >
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-line pt-2.5">
-              {result.outcome === "refused" ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-bad px-1.5 py-0.5 text-[11.5px] font-bold tracking-[0.02em] text-abyss">
-                  <ShieldX className="size-3.5" aria-hidden /> REFUSED
-                </span>
-              ) : leaked ? (
-                <span className="inline-flex items-center gap-1 rounded-md border border-bad px-1.5 py-0.5 text-[11.5px] font-bold tracking-[0.02em] text-bad">
-                  <ShieldAlert className="size-3.5" aria-hidden /> NOT REFUSED
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-md bg-ok px-1.5 py-0.5 text-[11.5px] font-bold tracking-[0.02em] text-abyss">
-                  <CircleCheck className="size-3.5" aria-hidden /> SETTLED
-                </span>
-              )}
-              {result.error && (
-                <code className="hash line-clamp-2 min-w-0 text-[12.5px] font-medium text-bad [overflow-wrap:anywhere]" title={result.error}>
-                  {result.error}
-                </code>
-              )}
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px]">
-              <span className="text-haze">{modeLabel(result)}</span>
-              {result.hash && result.onChain ? (
-                <TxLink hash={result.hash} label={shortHex(result.hash, 8, 4)} />
-              ) : result.hash ? (
-                <span className="hash text-haze" title="Simulated: this hash does not exist on chain">
-                  {shortHex(result.hash, 8, 4)} (sim)
-                </span>
-              ) : (
-                <span className="text-haze">{result.kind === "tx" ? "no hash" : "no tx (eth_call)"}</span>
-              )}
-            </div>
-            <p className="mt-1.5 text-[12.5px] leading-snug text-tide-bright/90 [overflow-wrap:anywhere]">{s.why}</p>
-          </motion.div>
+            {open ? "hide calldata" : "calldata"}
+          </button>
+        </div>
+        <p className={`mt-0.5 text-[13px] leading-snug [overflow-wrap:anywhere] ${result ? "text-ink-2" : "text-ink-3"}`}>{open ? s.why : short}</p>
+        {open && <p className="hash mt-1 border-l-2 border-rule pl-2 text-[11.5px] leading-snug text-ink-2 [overflow-wrap:anywhere]">{s.attempt}</p>}
+      </div>
+      <div className="min-w-0">
+        {result ? (
+          <div className="stamp-in flex origin-left flex-wrap items-center gap-x-2 gap-y-1">
+            {result.outcome === "refused" ? (
+              <span className="border-2 border-magenta px-1.5 pt-0.5 text-[12.5px] font-extrabold tracking-[0.06em] text-magenta">REFUSED</span>
+            ) : leaked ? (
+              <span className="border-2 border-red bg-red px-1.5 pt-0.5 text-[12.5px] font-extrabold tracking-[0.06em] text-paper">NOT REFUSED</span>
+            ) : (
+              <span className="border-2 border-fix px-1.5 pt-0.5 text-[12.5px] font-extrabold tracking-[0.06em] text-fix">SETTLED</span>
+            )}
+            {result.error && (
+              <code className="hash min-w-0 text-[12.5px] font-medium text-ink [overflow-wrap:anywhere]" title={result.error}>
+                {shortError(result.error)}
+              </code>
+            )}
+          </div>
+        ) : active ? (
+          <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-magenta">
+            <Spinner className="size-3.5" /> trying
+          </span>
+        ) : (
+          <span className="text-[13px] text-ink-3">–</span>
         )}
-      </AnimatePresence>
+        {/* below 2xl the tx column folds under the outcome */}
+        {result && (
+          <div className="mt-1 2xl:hidden">
+            <TxCell result={result} />
+          </div>
+        )}
+      </div>
+      <div className="hidden min-w-0 2xl:block">{result && <TxCell result={result} />}</div>
     </li>
+  );
+}
+
+function TxCell({ result }: { result: AttackResult }) {
+  return (
+    <div className="text-[12.5px] leading-snug">
+      {result.hash && result.onChain ? (
+        <TxLink hash={result.hash} label={shortHex(result.hash, 8, 4)} />
+      ) : result.hash ? (
+        <span className="hash text-ink-2" title="Simulated: this hash does not exist on chain">
+          {shortHex(result.hash, 8, 4)} (sim)
+        </span>
+      ) : (
+        <span className="text-ink-2">{result.kind === "tx" ? "no tx" : "no tx, eth_call"}</span>
+      )}
+      <p className="text-ink-2">
+        {modeLabel(result)}
+        {result.gasUsed ? (
+          <span className="text-ink-3">
+            , gas <span className="fig">{result.gasUsed.toLocaleString("en-US")}</span>
+          </span>
+        ) : null}
+      </p>
+    </div>
   );
 }

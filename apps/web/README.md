@@ -17,7 +17,7 @@ pnpm --filter web typecheck && pnpm --filter web lint && pnpm --filter web test 
 | `VITE_RELAY_URL` | `/relay` | Relay base URL. The dev server proxies `/relay/*` to `http://localhost:8787/*`. |
 | `VITE_WC_PROJECT_ID` | empty | Only needed if WalletConnect wallets are added later. |
 
-Whenever the mock is in use, the header shows an amber **mock data** pill at every screen width, and the Attack console says
+Whenever the mock is in use, the header shows an ochre **Mock data** mark at every screen width, and the Attack console says
 its results are simulated (their hashes are shown as "(sim)" and are never linked). Mock-only URL switches: `?key=missing`
 or `?key=unproven` show the PQC key warning badge.
 
@@ -45,9 +45,9 @@ Every ML-DSA-87 signature (order, cancel, epoch, withdraw) comes from the signer
 ## Attack console
 
 In relay mode the console replays `deployments/attack-latest.json`, written by `scripts/attack.ts` against the
-deployment. It sends nothing itself. Each card shows how the result was produced, "tx (mined, reverted)" or
-"eth_call (simulated)", and real tx hashes link to `https://dashboard.qorechain.io/explorer/tx/<hash>`. If an attack in
-the file was not refused, the card and the summary say so. Without the file, the console falls back to the mock drill and
+deployment. It sends nothing itself. Each log entry shows how the result was produced, "mined, reverted" or
+"eth_call, simulated", and real tx hashes link to `https://dashboard.qorechain.io/explorer/tx/<hash>`. If an attack in
+the file was not refused, its log entry and the result line say so. Without the file, the console falls back to the mock drill and
 labels it as simulated.
 
 ## Architecture
@@ -73,7 +73,7 @@ Built with [Vite](https://vite.dev) (MIT), [React](https://react.dev) (MIT), [wa
 [Motion](https://motion.dev) (MIT), [Tailwind CSS](https://tailwindcss.com) (MIT), [Lucide](https://lucide.dev) icons (ISC),
 [Vitest](https://vitest.dev) (MIT) and, through `@ebb/sdk`, [noble-post-quantum](https://github.com/paulmillr/noble-post-quantum) (MIT).
 
-Fonts: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (SIL OFL 1.1) and
-[IBM Plex Mono](https://github.com/IBM/plex) (SIL OFL 1.1), bundled through [Fontsource](https://fontsource.org) (MIT).
+Fonts: [Overpass](https://github.com/RedHatOfficial/Overpass), [Source Serif 4](https://github.com/adobe-fonts/source-serif) and
+[IBM Plex Mono](https://github.com/IBM/plex) (all SIL OFL 1.1), bundled through [Fontsource](https://fontsource.org) (MIT).
 
 The app code is MIT, like the rest of the repository.

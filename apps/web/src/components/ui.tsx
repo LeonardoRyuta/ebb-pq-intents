@@ -1,27 +1,28 @@
-import { ArrowUpRight, Check, Copy, LoaderCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import type { OrderStatus, TokenSymbol } from "../data/types";
+import type { OrderStatus } from "../data/types";
 import { EXPLORER_TX, shortHex } from "../lib/format";
 
-const STATUS: Record<OrderStatus, { label: string; cls: string; dot: string }> = {
-  open: { label: "Open", cls: "text-tide-bright bg-tide/12 border-tide/30", dot: "bg-tide-bright" },
-  partial: { label: "Partially filled", cls: "text-moon bg-moon-soft border-moon/30", dot: "bg-moon" },
-  filled: { label: "Filled", cls: "text-ok bg-ok-soft border-ok/30", dot: "bg-ok" },
-  cancelled: { label: "Cancelled", cls: "text-mist bg-reef border-line-strong", dot: "bg-haze" },
-  expired: { label: "Expired", cls: "text-haze bg-transparent border-line", dot: "bg-line-strong" },
+const STATUS: Record<OrderStatus, { label: string; cls: string }> = {
+  open: { label: "Open", cls: "text-ink" },
+  partial: { label: "Part filled", cls: "text-ink" },
+  filled: { label: "Filled", cls: "text-fix" },
+  cancelled: { label: "Cancelled", cls: "text-ink-3" },
+  expired: { label: "Expired", cls: "text-ink-3" },
 };
 
+/** Order status as a plain word. Only "awaiting deposit" gets a tint, because it needs the maker to act. */
 export function StatusChip({ status, funded = true }: { status: OrderStatus; funded?: boolean }) {
-  const s =
-    !funded && (status === "open" || status === "partial")
-      ? { label: "Awaiting deposit", cls: "text-warn bg-warn-soft border-warn/45", dot: "bg-warn" }
-      : STATUS[status];
-  return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${s.cls}`}>
-      <span className={`size-1.5 rounded-full ${s.dot}`} aria-hidden />
-      {s.label}
-    </span>
-  );
+  if (!funded && (status === "open" || status === "partial"))
+    return (
+      <span
+        className="inline-block whitespace-nowrap bg-amber px-1.5 pt-0.5 text-[12.5px] font-bold text-ochre"
+        title="The maker's vault doesn't cover the rest of this order, so solvers skip it until they deposit."
+      >
+        Awaiting deposit
+      </span>
+    );
+  const s = STATUS[status];
+  return <span className={`whitespace-nowrap text-[13px] font-semibold ${s.cls}`}>{s.label}</span>;
 }
 
 export function TxLink({ hash, label, className = "" }: { hash: string; label?: string; className?: string }) {
@@ -30,11 +31,10 @@ export function TxLink({ hash, label, className = "" }: { hash: string; label?: 
       href={EXPLORER_TX(hash)}
       target="_blank"
       rel="noreferrer"
-      className={`hash inline-flex items-center gap-1 text-mist underline decoration-line-strong underline-offset-4 transition-colors hover:text-foam hover:decoration-mist ${className}`}
-      title={`Open ${hash} in the QoreChain Dashboard explorer (set the header to Testnet)`}
+      className={`hash link whitespace-nowrap text-ink ${className}`}
+      title={`Open ${hash} in the QoreChain Dashboard explorer (set it to Testnet)`}
     >
       {label ?? shortHex(hash, 8, 6)}
-      <ArrowUpRight className="size-3.5" aria-hidden />
     </a>
   );
 }
@@ -50,59 +50,53 @@ export function CopyHash({ value, head = 8, tail = 6 }: { value: string; head?: 
           setTimeout(() => setDone(false), 1200);
         });
       }}
-      className="hash inline-flex items-center gap-1.5 rounded px-1 text-mist hover:text-foam"
+      className="hash inline-flex items-center gap-1.5 text-ink-2 hover:text-ink"
       aria-label={`Copy ${value}`}
       title={value}
     >
       {shortHex(value, head, tail)}
-      {done ? <Check className="size-3.5 text-ok" aria-hidden /> : <Copy className="size-3 opacity-60" aria-hidden />}
+      <span className="font-sans text-[11px] text-ink-3">{done ? "copied" : "copy"}</span>
     </button>
   );
 }
 
-const TOKEN_TINT: Record<TokenSymbol, string> = {
-  qUSD: "bg-[#2a9d78]",
-  qETH: "bg-[#7c8cf0]",
-};
-
-export function TokenDot({ sym, className = "size-4" }: { sym: TokenSymbol; className?: string }) {
+export function Spinner({ className = "size-4" }: { className?: string }) {
   return (
-    <span
-      aria-hidden
-      className={`inline-grid shrink-0 place-items-center rounded-full text-[9px] font-bold text-abyss ${TOKEN_TINT[sym]} ${className}`}
-    >
-      {sym === "qUSD" ? "$" : "Ξ"}
-    </span>
+    <svg viewBox="0 0 16 16" className={`animate-spin motion-reduce:animate-none ${className}`} aria-hidden>
+      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
+      <path d="M8 2 a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
   );
 }
 
-export function Spinner({ className = "size-4" }: { className?: string }) {
-  return <LoaderCircle className={`animate-spin motion-reduce:animate-none ${className}`} aria-hidden />;
-}
-
+/** Loading placeholder: faint ruled lines where the figures will be. */
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-md bg-reef/70 motion-reduce:animate-none ${className}`} aria-hidden />;
+  return <div className={`animate-pulse bg-paper-2 motion-reduce:animate-none ${className}`} aria-hidden />;
 }
 
-export function PanelHead({ title, aside, sub }: { title: ReactNode; aside?: ReactNode; sub?: ReactNode }) {
+/** A section heading on a sheet: the title, an optional note, and controls on the right, over a hairline. */
+export function SheetHead({ title, aside, sub, id, as = "h2" }: { title: ReactNode; aside?: ReactNode; sub?: ReactNode; id?: string; as?: "h1" | "h2" }) {
+  const H = as;
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-3.5">
+    <div className="flex items-end justify-between gap-4 border-b border-ink pb-2">
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foam">{title}</h2>
-        {sub && <p className="mt-0.5 text-[13px] text-mist">{sub}</p>}
+        <H id={id} className="sub">
+          {title}
+        </H>
+        {sub && <p className="note mt-0.5">{sub}</p>}
       </div>
       {aside && <div className="flex shrink-0 items-center gap-2">{aside}</div>}
     </div>
   );
 }
 
-/** A read-only block showing the exact ASCII the wallet will display. */
+/** The exact ASCII the wallet will display, as a printed slip. */
 export function MessageBlock({ prefix, data, className = "" }: { prefix?: string; data: string; className?: string }) {
   return (
     <pre
-      className={`hash whitespace-pre-wrap break-all rounded-[var(--radius-control)] border border-line bg-abyss/80 px-4 py-3 text-[12.5px] leading-[1.7] text-foam ${className}`}
+      className={`hash whitespace-pre-wrap break-all border border-ink-3 bg-sheet px-4 py-3 text-[12.5px] leading-[1.75] text-ink ${className}`}
     >
-      {prefix && <span className="text-haze">{prefix}</span>}
+      {prefix && <span className="text-ink-3">{prefix}</span>}
       {prefix && "\n"}
       {data.split("\n").map((line, i) => {
         const idx = line.indexOf(":");
@@ -110,11 +104,11 @@ export function MessageBlock({ prefix, data, className = "" }: { prefix?: string
           <span key={i} className="block">
             {idx > 0 && i > 0 ? (
               <>
-                <span className="text-mist">{line.slice(0, idx + 1)}</span>
-                <span className="text-foam">{line.slice(idx + 1)}</span>
+                <span className="text-ink-2">{line.slice(0, idx + 1)}</span>
+                <span className="text-ink">{line.slice(idx + 1)}</span>
               </>
             ) : (
-              <span className="font-semibold text-moon">{line}</span>
+              <span className="font-medium text-ink">{line}</span>
             )}
           </span>
         );

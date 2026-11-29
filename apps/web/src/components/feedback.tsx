@@ -1,10 +1,9 @@
 import { AnimatePresence, motion } from "motion/react";
-import { CircleAlert, CircleCheck, ShieldCheck, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ConfirmSign } from "../data/EbbClient";
+import { useSignerInfo } from "../data/signer";
 import { useEbb } from "../data/store";
 import { signedPrefix } from "../lib/ebb";
-import { pulseFrom } from "../lib/pulse";
 import { MessageBlock, TxLink } from "./ui";
 
 // ------------------------------------------------------------------ toasts
@@ -24,6 +23,7 @@ interface FeedbackCtx {
 
 const Ctx = createContext<FeedbackCtx | null>(null);
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useFeedback(): FeedbackCtx {
   const c = useContext(Ctx);
   if (!c) throw new Error("useFeedback outside FeedbackProvider");
@@ -35,6 +35,12 @@ interface Pending {
   title: string;
   resolve: (ok: boolean) => void;
 }
+
+const TOAST_RULE: Record<Toast["tone"], string> = {
+  ok: "border-l-fix",
+  bad: "border-l-red",
+  info: "border-l-ink",
+};
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -70,31 +76,26 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             <motion.div
               key={t.id}
               layout
-              initial={{ opacity: 0, y: 12, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 24 }}
-              transition={{ type: "spring", stiffness: 420, damping: 34 }}
-              className="pointer-events-auto flex items-start gap-3 rounded-xl border border-line-strong bg-deep/95 px-4 py-3 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.7)] backdrop-blur"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              className={`pointer-events-auto flex items-start gap-3 border border-ink border-l-[4px] bg-sheet py-3 pl-4 pr-2 ${TOAST_RULE[t.tone]}`}
             >
-              {t.tone === "ok" ? (
-                <CircleCheck className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
-              ) : t.tone === "bad" ? (
-                <CircleAlert className="mt-0.5 size-4 shrink-0 text-bad" aria-hidden />
-              ) : (
-                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-moon" aria-hidden />
-              )}
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foam">{t.title}</p>
-                {t.body && <p className="mt-0.5 text-[13px] text-mist">{t.body}</p>}
-                {t.txHash && <TxLink hash={t.txHash} className="mt-1 text-xs" />}
+                <p className="text-[14px] font-bold text-ink">{t.title}</p>
+                {t.body && <p className="mt-0.5 text-[13px] text-ink-2 [overflow-wrap:anywhere]">{t.body}</p>}
+                {t.txHash && <TxLink hash={t.txHash} className="mt-1 inline-block text-xs" />}
               </div>
               <button
                 type="button"
                 onClick={() => setToasts((xs) => xs.filter((x) => x.id !== t.id))}
-                className="-m-2 grid size-9 place-items-center rounded-md text-haze hover:text-foam"
+                className="-my-1 grid size-9 shrink-0 place-items-center text-ink-3 hover:text-ink"
                 aria-label="Dismiss"
               >
-                <X className="size-4" aria-hidden />
+                <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+                  <path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" strokeWidth="1.6" />
+                </svg>
               </button>
             </motion.div>
           ))}
@@ -108,6 +109,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
 function SignDialog({ pending, onClose }: { pending: Pending | null; onClose: (ok: boolean) => void }) {
   const cosmos = useEbb((s) => s.config?.cosmosChainId ?? "qorechain-diana");
+  const signer = useSignerInfo();
+  const demo = signer?.kind === "demo";
   const confirmRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -128,58 +131,40 @@ function SignDialog({ pending, onClose }: { pending: Pending | null; onClose: (o
     <AnimatePresence>
       {pending && (
         <motion.div
-          className="fixed inset-0 z-40 grid place-items-center bg-abyss/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-40 grid place-items-center bg-ink/35 p-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
+          transition={{ duration: 0.14 }}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) onClose(false);
           }}
         >
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sign-title"
-            className="panel w-full max-w-[680px] overflow-hidden"
-            initial={{ opacity: 0, y: 14, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
-          >
-            <div className="border-b border-line px-6 py-4">
-              <h2 id="sign-title" className="text-lg font-semibold tracking-[-0.015em]">
+          <div role="dialog" aria-modal="true" aria-labelledby="sign-title" className="w-full max-w-[680px] border border-ink bg-paper">
+            <div className="neatline px-6 pb-3 pt-5">
+              <h2 id="sign-title" className="title text-[26px]">
                 {pending.title}
               </h2>
-              <p className="mt-1 text-sm text-mist">
-                QoreX will show this exact text and sign it with your ML-DSA-87 key. Nothing else is signed.
+              <p className="note mt-1">
+                {demo ? "The demo key signs" : "QoreX shows you"} exactly this text, signed with ML-DSA-87. Nothing else is signed.
               </p>
             </div>
             <div className="px-6 py-5">
               <MessageBlock prefix={signedPrefix(cosmos)} data={pending.data} />
-              <p className="mt-3 text-[13px] text-mist">
-                The grey line is the domain prefix QoreX adds. The contract rebuilds the same bytes on chain and checks them
-                with <span className="hash text-foam">pqcVerify</span> against your registered key.
+              <p className="note mt-3">
+                The grey first line is the domain prefix QoreX adds. The contract rebuilds the same bytes on chain and checks your 4,627-byte signature
+                with <span className="hash text-ink">pqcVerify</span> against your registered key.
               </p>
             </div>
-            <div className="flex justify-end gap-2 border-t border-line bg-abyss/40 px-6 py-4">
-              <button type="button" className="btn btn-ghost" onClick={() => onClose(false)}>
-                Not now
+            <div className="flex justify-end gap-2 border-t border-rule px-6 py-4">
+              <button type="button" className="btn btn-quiet" onClick={() => onClose(false)}>
+                Don't sign
               </button>
-              <button
-                ref={confirmRef}
-                type="button"
-                className="btn btn-primary"
-                onClick={(e) => {
-                  pulseFrom(e.currentTarget, "sign");
-                  onClose(true);
-                }}
-              >
-                <ShieldCheck className="size-4" aria-hidden />
-                Sign with QoreX
+              <button ref={confirmRef} type="button" className="btn btn-primary" onClick={() => onClose(true)}>
+                {demo ? "Sign with demo key" : "Sign with QoreX"}
               </button>
             </div>
-          </motion.div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

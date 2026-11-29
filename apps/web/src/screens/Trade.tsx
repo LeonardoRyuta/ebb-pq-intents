@@ -1,10 +1,10 @@
-import { ArrowDownUp, ChevronDown, Pause, Play, ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatUnits, isAddress } from "viem";
-import { AmountField, Segmented, Switch } from "../components/controls";
+import { Blank, Switch, SwapWord } from "../components/controls";
 import { useFeedback } from "../components/feedback";
 import { TideChart } from "../components/TideChart";
-import { MessageBlock, PanelHead, Spinner, TokenDot } from "../components/ui";
+import { MessageBlock, SheetHead, Spinner } from "../components/ui";
 import { UserRejected } from "../data/EbbClient";
 import { ebb } from "../data/client";
 import { useBalances, useIsMock, useKeyStatus, useMaker } from "../data/hooks";
@@ -12,20 +12,19 @@ import { useSignerInfo } from "../data/signer";
 import { useEbb } from "../data/store";
 import type { Address, OrderDraft, PreparedOrder, TokenSymbol } from "../data/types";
 import { fmtAmount, fmtDuration, safeParseUnits } from "../lib/format";
-import { pulseFrom } from "../lib/pulse";
 import { DECIMALS } from "../lib/tokens";
 
 const DECAY_OPTIONS = [
-  { value: 60, label: "1m" },
-  { value: 120, label: "2m" },
-  { value: 300, label: "5m" },
-  { value: 900, label: "15m" },
+  { value: 60, label: "1 minute" },
+  { value: 120, label: "2 minutes" },
+  { value: 300, label: "5 minutes" },
+  { value: 900, label: "15 minutes" },
 ];
 const EXT_OPTIONS = [
-  { value: 0, label: "None" },
-  { value: 120, label: "+2m" },
-  { value: 600, label: "+10m" },
-  { value: 3600, label: "+1h" },
+  { value: 0, label: "then closes" },
+  { value: 120, label: "then stays open 2 more minutes" },
+  { value: 600, label: "then stays open 10 more minutes" },
+  { value: 3600, label: "then stays open an hour more" },
 ];
 
 const E18 = 10n ** 18n;
@@ -36,8 +35,12 @@ function buyFor(sell: TokenSymbol, sellAmount: bigint, price: bigint): bigint {
   return sell === "qETH" ? (sellAmount * price) / E18 : (sellAmount * E18) / price;
 }
 
-const priceStr = (p: bigint | undefined, f: number) => (p ? (Number(p) / 1e6 * f).toFixed(2) : "");
+const priceStr = (p: bigint | undefined, f: number) => (p ? ((Number(p) / 1e6) * f).toFixed(2) : "");
 
+/**
+ * The order is written, not filled in: one sentence with blanks, the way an instruction is entered in a
+ * harbour-master's book. Under it, the tide plot of exactly that sentence.
+ */
 export function TradeScreen() {
   const market = useEbb((s) => s.market?.price);
   const { address } = useMaker();
@@ -101,8 +104,8 @@ export function TradeScreen() {
             : "The ceiling must be at or above the start price"
           : null,
     start: !pStart || pStart === 0n ? "Enter a start price" : null,
-    exclusive: exclusiveValid ? null : "Enter a 0x address or leave empty",
-    recipient: recipientValid ? null : "Enter a 0x address or leave empty",
+    exclusive: exclusiveValid ? null : "Enter a 0x address, or leave it empty",
+    recipient: recipientValid ? null : "Enter a 0x address, or leave it empty",
   };
   const valid = Object.values(errors).every((e) => !e) && endBuy > 0n;
   const keyOk = !!key && key.registered && key.possessionProven && key.algorithmId === 1;
@@ -138,9 +141,8 @@ export function TradeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, address]);
 
-  const onSign = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const onSign = async () => {
     if (!draft || !address) return;
-    const btn = e.currentTarget;
     try {
       setBusy("preparing");
       const p = await ebb.prepareOrder(address, draft);
@@ -148,10 +150,8 @@ export function TradeScreen() {
       const ok = await confirmSign(p.data, "Sign this order");
       if (!ok) throw new UserRejected();
       setBusy("signing");
-      const res = await ebb.signAndPostOrder(address, p);
-      pulseFrom(btn, "sign");
-      toast({ tone: "ok", title: "Order signed and posted", body: `It's live in the book. Price starts ebbing now.`, txHash: undefined });
-      void res;
+      await ebb.signAndPostOrder(address, p);
+      toast({ tone: "ok", title: "Order posted", body: "Signed with ML-DSA-87 and in the book. Its price is falling from now." });
       setTimeout(() => (window.location.hash = "#/book"), 900);
     } catch (err) {
       if (!(err instanceof UserRejected)) toast({ tone: "bad", title: "Order not posted", body: err instanceof Error ? err.message : String(err) });
@@ -160,141 +160,141 @@ export function TradeScreen() {
     }
   };
 
+  const demo = signer?.kind === "demo";
+  const sellFrac = sell === "qETH" ? 4 : 2;
+  const short = !!balances && !!sellAmount && sellAmount > vault;
+  const shownErrors = [amount && errors.amount, startP && errors.start, floorP && errors.floor].filter(Boolean) as string[];
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(380px,440px)_1fr] xl:gap-6">
-      <section className="panel" aria-labelledby="new-order">
-        <div className="border-b border-line px-5 py-4">
-          <h1 id="new-order" className="text-[22px] font-bold tracking-[-0.025em]">
-            New order
-          </h1>
-          <p className="mt-0.5 text-[13.5px] text-mist">Your price starts high and ebbs toward your floor until a solver fills it.</p>
-        </div>
-        <form
-          className="space-y-4 px-5 py-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-          }}
-        >
-          <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-            <AmountField
-              label={`Sell`}
-              value={amount}
-              onChange={setAmount}
-              error={amount && errors.amount}
-              hint={
-                balances
-                  ? sellAmount && sellAmount > vault
-                    ? `Vault holds ${fmtAmount(vault, DECIMALS[sell], sell === "qETH" ? 4 : 2)} ${sell}. Deposit more or it can't fill.`
-                    : `Vault balance ${fmtAmount(vault, DECIMALS[sell], sell === "qETH" ? 4 : 2)} ${sell}`
-                  : undefined
-              }
-              suffix={
-                <span className="inline-flex items-center gap-1.5 font-medium text-foam">
-                  <TokenDot sym={sell} /> {sell}
-                </span>
-              }
-            />
-            <button type="button" onClick={flip} className="btn btn-ghost mb-[1px] h-11 w-11 px-0" aria-label={`Sell ${buy} instead`} title="Swap sides">
-              <ArrowDownUp className="size-4" aria-hidden />
-            </button>
-          </div>
-          <p className="-mt-1 flex items-center gap-1.5 text-[13px] text-mist">
-            for <TokenDot sym={buy} className="size-3.5" /> <span className="font-medium text-foam">{buy}</span>
-            {market && (
-              <span className="ml-auto num text-haze">
-                AMM {fmtAmount(market, 6, 2)} qUSD/qETH
-              </span>
-            )}
+    <div className="flex flex-col gap-9">
+      <section aria-labelledby="new-order">
+        <h1 id="new-order" className="label">
+          New order
+        </h1>
+        <p className="title mt-2 max-w-[38em] text-[30px] font-medium leading-[1.75] text-ink-2 xl:text-[34px]">
+          Sell <Blank label="Amount to sell" value={amount} onChange={setAmount} invalid={!!(amount && errors.amount)} />{" "}
+          <SwapWord value={sell} other={buy} onSwap={flip} label="Token to sell" />{" "}
+          for <span className="text-ink">{buy}</span>, starting at <Blank label="Start price, qUSD per qETH" value={startP} onChange={setStartP} invalid={!!(startP && errors.start)} />{" "}
+          and {sell === "qETH" ? "falling to a floor of" : "rising to a ceiling of"}{" "}
+          <Blank label={sell === "qETH" ? "Floor price, qUSD per qETH" : "Ceiling price, qUSD per qETH"} value={floorP} onChange={setFloorP} invalid={!!(floorP && errors.floor)} />{" "}
+          qUSD per qETH over <Choice label="Time to reach the floor" value={decay} options={DECAY_OPTIONS} onChange={setDecay} />,{" "}
+          <Choice label="Time open at the floor" value={ext} options={EXT_OPTIONS} onChange={setExt} />.
+        </p>
+        {shownErrors.length > 0 && (
+          <p className="mt-2 text-[14px] font-semibold text-red" role="alert">
+            {shownErrors.join(". ")}.
           </p>
+        )}
+        <p className="mt-2 text-[14.5px] text-ink-2">
+          {balances && (
+            <span className={short ? "font-semibold text-ochre" : ""}>
+              Your vault has {short ? "only " : ""}
+              <span className="fig">{fmtAmount(vault, DECIMALS[sell], sellFrac)}</span> {sell}
+              {short ? ", so it can't fill until you deposit more. " : ". "}
+            </span>
+          )}
+          {market && (
+            <>
+              The AMM pays <span className="fig text-ink">{fmtAmount(market, 6, 2)}</span> qUSD per qETH right now.
+            </>
+          )}
+        </p>
+      </section>
 
-          <div className="grid grid-cols-2 gap-3">
-            <AmountField label="Start price" value={startP} onChange={setStartP} suffix="qUSD" error={startP && errors.start} />
-            <AmountField
-              label={sell === "qETH" ? "Floor price" : "Ceiling price"}
-              value={floorP}
-              onChange={setFloorP}
-              suffix="qUSD"
-              error={floorP && errors.floor}
-            />
-          </div>
+      <CurvePreview sell={sell} buy={buy} startBuy={startBuy} endBuy={endBuy} decay={decay} ext={ext} sellAmount={sellAmount ?? 0n} market={market} amount={amount} />
 
-          <div className="grid grid-cols-2 gap-3">
-            <Segmented label="Decay to floor" value={decay} options={DECAY_OPTIONS} onChange={setDecay} />
-            <Segmented label="Floor stays open" value={ext} options={EXT_OPTIONS} onChange={setExt} />
-          </div>
+      <div className="grid gap-10 border-t border-ink pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(260px,320px)] xl:gap-12">
+        <div className="space-y-4">
           <Switch
             checked={partial}
             onChange={setPartial}
             label="Allow partial fills"
-            description="Solvers can take part now and the rest later. Repeat fills skip the signature check."
+            description="Solvers can fill part now and the rest later. Only the first fill verifies the signature."
           />
-
-          <div className="rounded-[var(--radius-control)] border border-line">
+          <div className="border-y border-rule">
             <button
               type="button"
               onClick={() => setAdvanced((v) => !v)}
               aria-expanded={advanced}
-              className="flex h-10 w-full items-center justify-between px-3 text-sm font-medium text-mist hover:text-foam"
+              className="flex h-10 w-full items-center justify-between pt-0.5 text-[13.5px] font-semibold text-ink-2 hover:text-ink"
             >
-              Advanced: exclusive filler, recipient
+              Exclusive filler and recipient
               <ChevronDown className={`size-4 transition-transform ${advanced ? "rotate-180" : ""}`} aria-hidden />
             </button>
             {advanced && (
-              <div className="space-y-3 border-t border-line px-3 py-3">
+              <div className="space-y-3 pb-4 pt-1">
                 <div className="grid grid-cols-[1fr_96px] gap-2">
                   <TextField label="Exclusive filler" value={exclusive} onChange={setExclusive} placeholder="0x… (anyone if empty)" error={errors.exclusive} />
-                  <TextField label="For (s)" value={exclusiveSecs} onChange={(v) => setExclusiveSecs(v.replace(/\D/g, ""))} placeholder="15" inputMode="numeric" />
+                  <TextField label="For seconds" value={exclusiveSecs} onChange={(v) => setExclusiveSecs(v.replace(/\D/g, ""))} placeholder="15" inputMode="numeric" />
                 </div>
                 <TextField label="Recipient" value={recipient} onChange={setRecipient} placeholder="0x… (you if empty)" error={errors.recipient} />
               </div>
             )}
           </div>
+        </div>
 
-          <div className="space-y-2 pt-1">
-            <button
-              type="button"
-              disabled={!valid || !!busy || !address || (mock === false && !signer)}
-              onClick={onSign}
-              className="btn btn-primary h-12 w-full text-[15px]"
-            >
-              {busy ? <Spinner /> : <ShieldCheck className="size-4.5" aria-hidden />}
-              {busy === "signing"
-                ? signer?.kind === "demo"
-                  ? "Signing with the demo key…"
-                  : "Waiting for QoreX…"
-                : busy === "preparing"
-                  ? "Preparing…"
-                  : signer?.kind === "demo"
-                    ? "Sign with demo key (ML-DSA-87)"
-                    : "Sign with QoreX (ML-DSA-87)"}
-            </button>
-            {mock === false && !signer && (
-              <p className="text-[12.5px] text-mist">Choose a signer in the header first: QoreX, or the demo signer for a testnet key.</p>
-            )}
-            {!keyOk && key && (
-              <p className="text-[12.5px] text-warn">This account has no proven ML-DSA-87 key, so the relay will refuse the order. See the key badge above.</p>
-            )}
-          </div>
-        </form>
-      </section>
-
-      <div className="flex min-w-0 flex-col gap-5 xl:gap-6">
-        <CurvePreview sell={sell} buy={buy} startBuy={startBuy} endBuy={endBuy} decay={decay} ext={ext} sellAmount={sellAmount ?? 0n} market={market} />
-        <section className="panel" aria-labelledby="msg-h">
-          <PanelHead
-            title={<span id="msg-h">What QoreX will show you</span>}
-            sub="The order hash commits to every field. Times are stamped when you press sign."
-          />
-          <div className="px-5 py-4">
-            {prepared && draft ? (
-              <MessageBlock prefix={prepared.prefix} data={prepared.data} />
-            ) : (
-              <p className="text-sm text-mist">Fill in the order to see the message.</p>
-            )}
+        <section aria-labelledby="msg-h" className="min-w-0">
+          <SheetHead id="msg-h" title="What you'll sign" sub="The order hash commits to every field. Times are stamped when you press sign." />
+          <div className="mt-3">
+            {prepared && draft ? <MessageBlock prefix={prepared.prefix} data={prepared.data} /> : <p className="note py-3">Complete the sentence above to see the message.</p>}
           </div>
         </section>
+
+        <div className="space-y-2">
+          <button
+            type="button"
+            disabled={!valid || !!busy || !address || (mock === false && !signer)}
+            onClick={onSign}
+            className="btn btn-primary h-12 w-full text-[15px]"
+          >
+            {busy && <Spinner />}
+            {busy === "signing"
+              ? demo
+                ? "Signing with the demo key"
+                : "Waiting for QoreX"
+              : busy === "preparing"
+                ? "Preparing the order"
+                : demo
+                  ? "Sign with the demo key"
+                  : "Sign with QoreX"}
+          </button>
+          <p className="text-[12.5px] text-ink-2">Signed with ML-DSA-87. The 4,627-byte signature is checked on chain by pqcVerify.</p>
+          {mock === false && !signer && <p className="text-[12.5px] font-semibold text-magenta">Choose a signer in the header first: QoreX, or the demo key on testnet.</p>}
+          {!keyOk && key && (
+            <p className="text-[12.5px] font-semibold text-ochre">
+              This account has no proven ML-DSA-87 key, so the relay would refuse the order. The key menu in the header says how to fix it.
+            </p>
+          )}
+        </div>
       </div>
     </div>
+  );
+}
+
+/** A choice in the order sentence, written as a native select so it works with every input method. */
+function Choice<T extends number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const id = useId();
+  const current = options.find((o) => o.value === value)?.label ?? "";
+  return (
+    <span className="relative inline-block">
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value) as T)}
+        style={{ width: `${current.length * 0.47 + 1.2}em` }}
+        className="cursor-pointer appearance-none border-b-2 border-ink-3 bg-transparent pr-[0.9em] text-ink outline-none hover:border-ink focus:border-ink focus:bg-sheet"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-0 top-1/2 size-[0.5em] -translate-y-1/2 text-ink-3" aria-hidden />
+    </span>
   );
 }
 
@@ -324,10 +324,10 @@ function TextField({
           inputMode={inputMode}
           autoComplete="off"
           spellCheck={false}
-          className="hash min-w-0 flex-1 bg-transparent text-[13px] text-foam outline-none placeholder:text-haze"
+          className="hash min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
         />
       </span>
-      {error && <span className="mt-1 block text-[12.5px] text-bad">{error}</span>}
+      {error && <span className="mt-1 block text-[12.5px] font-semibold text-red">{error}</span>}
     </label>
   );
 }
@@ -341,6 +341,7 @@ function CurvePreview({
   ext,
   sellAmount,
   market,
+  amount,
 }: {
   sell: TokenSymbol;
   buy: TokenSymbol;
@@ -350,13 +351,14 @@ function CurvePreview({
   ext: number;
   sellAmount: bigint;
   market?: bigint;
+  amount: string;
 }) {
   const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [playing, setPlaying] = useState(!reduced);
   const [t0] = useState(() => Math.floor(Date.now() / 1000));
   const [phase, setPhase] = useState(0);
   const total = decay + ext;
-  const lead = Math.max(4, total * 0.06);
+  const lead = Math.max(3, total * 0.05);
 
   useEffect(() => {
     if (!playing) return;
@@ -372,68 +374,67 @@ function CurvePreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing]);
 
+  // Totals of the buy token for the whole order (secondary line), and the plotted unit: qUSD per qETH.
   const bd = DECIMALS[buy];
   const sNum = Number(formatUnits(startBuy, bd));
   const eNum = Number(formatUnits(endBuy, bd));
-  const mkt =
-    market && sellAmount > 0n
-      ? Number(formatUnits(sell === "qETH" ? (sellAmount * market) / E18 : (sellAmount * E18) / market, bd))
-      : undefined;
+  const sellNum = Number(formatUnits(sellAmount, DECIMALS[sell]));
+  const perQeth = (buyTotal: number) => (sell === "qETH" ? buyTotal / sellNum : sellNum / buyTotal);
+  const buyAt = (t: number) => sNum + (eNum - sNum) * Math.min(1, Math.max(0, (t - t0) / decay));
+  const mkt = market ? Number(market) / 1e6 : undefined;
   const nowMs = (t0 - lead + phase * (total + lead)) * 1000;
-  const frac = buy === "qETH" ? 4 : 2;
-  const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: frac, maximumFractionDigits: frac });
-  const perSec = decay > 0 ? (sNum - eNum) / decay : 0;
-  const ready = startBuy > 0n && endBuy > 0n;
+  const totFrac = buy === "qETH" ? 4 : 2;
+  const fmtTotal = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: totFrac, maximumFractionDigits: totFrac });
+  const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ready = startBuy > 0n && endBuy > 0n && sellNum > 0;
 
   return (
-    <section className="panel overflow-hidden" aria-labelledby="curve-h">
-      <PanelHead
-        title={<span id="curve-h">The ebb</span>}
-        sub={`What you receive for the full ${sell} amount, from signing to deadline`}
+    <section aria-labelledby="curve-h">
+      <SheetHead
+        id="curve-h"
+        title="The ebb"
+        sub={
+          ready ? (
+            <>
+              Price in qUSD per qETH. In total, {amount || "0"} {sell} buys <span className="fig text-ink">{fmtTotal(sNum)}</span> {buy} at the start and{" "}
+              <span className="fig font-semibold text-ink">{fmtTotal(eNum)}</span> {buy} at the {sell === "qETH" ? "floor" : "ceiling"}. Fillable for{" "}
+              {fmtDuration(total)}. Preview only; nothing is posted until you sign.
+            </>
+          ) : (
+            "Preview only; nothing is posted until you sign."
+          )
+        }
         aside={
-          <button
-            type="button"
-            className="btn btn-ghost h-9 min-h-9 px-3 text-[13px]"
-            onClick={() => setPlaying((v) => !v)}
-            aria-pressed={playing}
-          >
-            {playing ? <Pause className="size-3.5" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
-            {playing ? "Pause" : "Play the ebb"}
+          <button type="button" className="btn btn-quiet h-9 min-h-9 px-3 text-[13px]" onClick={() => setPlaying((v) => !v)} aria-pressed={playing}>
+            {playing ? "Pause" : "Play"}
           </button>
         }
       />
-      <div className="px-3 pt-3 sm:px-5">
+      <div className="mt-4">
         {ready ? (
           <TideChart
-            start={sNum}
-            floor={eNum}
+            start={perQeth(sNum)}
+            floor={perQeth(eNum)}
+            valueAt={(t) => perQeth(buyAt(t))}
+            reversed={sell === "qUSD"}
+            axisLabel="qUSD per qETH"
             startTime={t0}
             endTime={t0 + decay}
             deadline={t0 + total}
             nowMs={nowMs}
             market={mkt}
-            unit={buy}
-            nowLabel={phase <= 0.001 ? "now" : `+${fmtDuration(Math.max(0, nowMs / 1000 - t0))}`}
+            unit="qUSD"
+            nowLabel={phase <= 0.001 ? "signed" : `at +${fmtDuration(Math.max(0, nowMs / 1000 - t0))}`}
             format={fmt}
-            height={288}
+            viewWidth={1060}
+            height={300}
           />
         ) : (
-          <div className="grid h-[240px] place-items-center text-sm text-mist">Enter amounts and prices to draw the curve.</div>
+          <div className="grid h-[300px] place-items-center border border-dashed border-ink-3 bg-sheet text-[14px] text-ink-2">
+            Write an amount and both prices in the sentence above to plot the curve.
+          </div>
         )}
       </div>
-      <dl className="grid grid-cols-2 gap-px border-t border-line bg-line sm:grid-cols-4">
-        {[
-          { k: "At the start", v: ready ? `${fmt(sNum)} ${buy}` : "–" },
-          { k: sell === "qETH" ? "At the floor" : "At the ceiling", v: ready ? `${fmt(eNum)} ${buy}` : "–" },
-          { k: "Ebbs by", v: ready ? `${perSec.toLocaleString("en-US", { maximumFractionDigits: buy === "qETH" ? 6 : 3 })} ${buy}/s` : "–" },
-          { k: "Fillable for", v: fmtDuration(total) },
-        ].map((x) => (
-          <div key={x.k} className="bg-deep px-5 py-3">
-            <dt className="text-[12.5px] text-mist">{x.k}</dt>
-            <dd className="num mt-0.5 text-[15px] font-semibold text-foam">{x.v}</dd>
-          </div>
-        ))}
-      </dl>
     </section>
   );
 }

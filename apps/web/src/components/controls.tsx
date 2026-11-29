@@ -19,7 +19,7 @@ export function Segmented<T extends string | number>({
       <span id={id} className={hideLabel ? "sr-only" : "label mb-1.5 block"}>
         {label}
       </span>
-      <div className="flex rounded-[var(--radius-control)] border border-line bg-shoal p-0.5">
+      <div className="flex divide-x divide-ink-3 border border-ink-3 bg-sheet">
         {options.map((o) => {
           const active = o.value === value;
           return (
@@ -29,8 +29,8 @@ export function Segmented<T extends string | number>({
               role="radio"
               aria-checked={active}
               onClick={() => onChange(o.value)}
-              className={`num h-9 flex-1 rounded-[6px] px-2 text-[13px] font-medium transition-colors ${
-                active ? "bg-reef text-foam shadow-[inset_0_0_0_1px_var(--color-line-strong)]" : "text-mist hover:text-foam"
+              className={`h-9 flex-1 px-2 pt-0.5 text-[13.5px] font-semibold transition-colors ${
+                active ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2 hover:text-ink"
               }`}
             >
               {o.label}
@@ -39,6 +39,54 @@ export function Segmented<T extends string | number>({
         })}
       </div>
     </div>
+  );
+}
+
+/** A blank in a written sentence: an underlined figure that grows with what's written in it. */
+export function Blank({
+  label,
+  value,
+  onChange,
+  invalid,
+  describedBy,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  invalid?: boolean;
+  describedBy?: string;
+}) {
+  return (
+    <input
+      aria-label={label}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+      inputMode="decimal"
+      autoComplete="off"
+      spellCheck={false}
+      value={value}
+      placeholder="0.00"
+      onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
+      style={{ width: `${Math.max(3, value.length) + 0.6}ch` }}
+      className={`fig -mb-1 inline-block border-b-2 bg-transparent px-0.5 text-center font-semibold text-ink outline-none placeholder:text-ink-3 focus:bg-sheet ${
+        invalid ? "border-red" : "border-ink-3 focus:border-ink"
+      }`}
+    />
+  );
+}
+
+/** A word in a sentence that swaps to its alternative when pressed, e.g. the token. */
+export function SwapWord({ value, other, onSwap, label }: { value: string; other: string; onSwap: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onSwap}
+      className="text-ink underline decoration-ink-3 decoration-dotted decoration-2 underline-offset-[6px] hover:decoration-ink"
+      title={`${label}: switch to ${other}`}
+      aria-label={`${label}: ${value}. Switch to ${other}`}
+    >
+      {value}
+    </button>
   );
 }
 
@@ -55,29 +103,27 @@ export function Switch({
 }) {
   const id = useId();
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div>
-        <label htmlFor={id} className="text-sm font-medium text-foam">
-          {label}
-        </label>
-        {description && <p className="text-[13px] text-mist">{description}</p>}
-      </div>
+    <div className="flex items-start gap-3">
       <button
         id={id}
         type="button"
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors ${
-          checked ? "border-moon/60 bg-moon/85" : "border-line-strong bg-shoal"
-        }`}
+        className={`mt-px grid size-5 shrink-0 place-items-center border ${checked ? "border-ink bg-ink" : "border-ink-3 bg-sheet"}`}
       >
-        <span
-          className={`inline-block size-4.5 rounded-full shadow transition-transform duration-200 ${
-            checked ? "translate-x-[19px] bg-moon-ink" : "translate-x-[3px] bg-mist"
-          }`}
-        />
+        {checked && (
+          <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+            <path d="M2 6.5 L5 9 L10 3" fill="none" stroke="var(--color-paper)" strokeWidth="1.8" />
+          </svg>
+        )}
       </button>
+      <div>
+        <label htmlFor={id} className="cursor-pointer text-[14px] font-semibold text-ink">
+          {label}
+        </label>
+        {description && <p className="note">{description}</p>}
+      </div>
     </div>
   );
 }
@@ -119,13 +165,13 @@ export function AmountField({
           onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
           aria-invalid={!!error}
           aria-describedby={error || hint ? `${fid}-d` : undefined}
-          className="num min-w-0 flex-1 bg-transparent text-[16px] font-medium text-foam outline-none placeholder:text-haze"
+          className="fig min-w-0 flex-1 bg-transparent text-[18px] font-medium text-ink outline-none placeholder:text-ink-3"
           placeholder="0.00"
         />
-        {suffix && <span className="shrink-0 text-sm text-mist">{suffix}</span>}
+        {suffix && <span className="shrink-0 text-[13px] font-semibold text-ink-2">{suffix}</span>}
       </div>
       {(error || hint) && (
-        <p id={`${fid}-d`} className={`mt-1 text-[12.5px] ${error ? "text-bad" : "text-mist"}`}>
+        <p id={`${fid}-d`} className={`mt-1 text-[12.5px] ${error ? "font-semibold text-red" : "text-ink-2"}`}>
           {error ?? hint}
         </p>
       )}
