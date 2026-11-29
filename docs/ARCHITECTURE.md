@@ -1,6 +1,6 @@
 # Ebb architecture
 
-The canonical formats (the order struct, hashing, message bytes and relay API) are in [SPEC.md](SPEC.md). This document covers how the parts fit together.
+How the parts of Ebb fit together. The formats themselves (order struct, hashing, message bytes, relay API) are defined in [SPEC.md](SPEC.md).
 
 ## 1. Components
 
@@ -128,7 +128,7 @@ sequenceDiagram
   Note over M,S: Cancel-all: bumpEpoch(maker, newEpoch, sig) with an EPOCH message.<br/>newEpoch > makerEpoch, so every older-epoch order fails with StaleEpoch.
 ```
 
-The maker opens no window. Anyone, the maker included, may submit the same signed cancel directly.
+The maker opens no window. Anyone, the maker included, can submit the same signed cancel directly.
 
 ### 2.3 Withdraw
 
@@ -185,7 +185,9 @@ The relay uses the same `WindowedSender`, with `allowedTargets = [settlement]`, 
 
 ### 2.5 Unfunded orders ("Awaiting deposit")
 
-The relay accepts a correctly signed order even if the maker hasn't deposited yet, because the maker may deposit right after posting. For each order it derives `funded = balanceOf(maker, sellToken) ≥ unfilled remainder`, comparing each order on its own rather than summing across the maker's orders. It re-evaluates the flag on every `Deposited`, `Withdrawn` and `Filled` log that touches that maker and token, and broadcasts each change as SSE `event: order` with `type: "funding"`. `GET /orders` returns `funded`. Solvers skip unfunded orders, so they never waste a tx on a fill that would revert `InsufficientBalance`. The web order book shows them with an **"Awaiting deposit"** chip. The contract enforces the balance at fill time regardless, so the flag is an optimisation, not a security check.
+The relay accepts a correctly signed order even if the maker hasn't deposited, because the deposit may come right after. For each order it derives `funded = balanceOf(maker, sellToken) ≥ unfilled remainder`, comparing each order on its own rather than summing across the maker's orders. The flag is re-evaluated on every `Deposited`, `Withdrawn` and `Filled` log that touches that maker and token, and each change goes out as SSE `event: order` with `type: "funding"`. `GET /orders` returns it, solvers skip unfunded orders so they don't waste a tx on a fill that would revert `InsufficientBalance`, and the web order book shows an "Awaiting deposit" chip.
+
+The contract checks the balance at fill time regardless. The flag saves solvers gas; it is not a security check.
 
 ## 3. Storage
 
@@ -212,10 +214,10 @@ The relay accepts a correctly signed order even if the maker hasn't deposited ye
 | `EpochBumped(maker, epoch)` | `bumpEpoch` | maker | Relay: cancels the maker's open orders with `epoch < e` |
 | `Withdrawn(maker, token, to, amount, nonce)` | `withdraw` | maker, token, to | Relay, UI |
 
-Errors are all named, with no revert strings. The list is in [SPEC §4](SPEC.md), plus `InvalidCosmosChainId` from the constructor.
+All errors are named custom errors, with no revert strings. They are listed in [SPEC §4](SPEC.md), plus `InvalidCosmosChainId` from the constructor.
 
 ## 5. Off-chain state
 
-- **Relay** (SQLite): orders with `status ∈ {open, filled, cancelled, expired}`, `filledSell` and a derived `funded` flag; fills keyed by `(txHash, logIndex)`; a `seen_logs` table; an indexer cursor. Each chunk of logs and its cursor are written in one transaction, so a crash can't double-count. QoreChain has instant finality, so no confirmation depth is needed.
-- **Solver**: in memory only. Parked orders (`--bad-blocks`), the local nonce, the window snapshot.
-- **Keys**: `~/.config/ebb/<name>.env` (mode 600) for CLI, relay and solver accounts. Makers using the web app keep keys in QoreX only. No secrets are in the repo; the gitleaks pre-commit hook and CI job enforce this.
+- Relay (SQLite): orders with `status ∈ {open, filled, cancelled, expired}`, `filledSell` and a derived `funded` flag; fills keyed by `(txHash, logIndex)`; a `seen_logs` table; an indexer cursor. Each chunk of logs and its cursor are written in one transaction, so a crash can't double-count. QoreChain has instant finality, so no confirmation depth is needed.
+- Solver: in memory only. Parked orders (`--bad-blocks`), the local nonce, the window snapshot.
+- Keys: `~/.config/ebb/<name>.env` (mode 600) for CLI, relay and solver accounts. Makers using the web app keep keys in QoreX only. The gitleaks pre-commit hook and CI job keep secrets out of the repo.
