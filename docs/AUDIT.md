@@ -1,12 +1,12 @@
-# Ebb audit: two-stage QCAI plus an independent internal review
+# Ebb audit: two QCAI stages and an internal review
 
-This follows the format of the QoreChain workshop vault's `audit/README.md`: audit the draft, fix every finding with a test, then re-audit the final code. Reports live in [`docs/audit/`](audit/).
+We follow the format of the QoreChain workshop vault's `audit/README.md`: audit the draft, fix every finding with a test, then audit the final code again. Reports live in [`docs/audit/`](audit/).
 
 | Stage | Input | Tool and setting | Report | Score / risk |
 |---|---|---|---|---|
-| **Stage 1** (first complete draft) | `contracts/src/EbbSettlement.sol` + libs, flattened at commit **`6d41e84`** → [`docs/audit/stage1-EbbSettlement.flat.sol`](audit/stage1-EbbSettlement.flat.sol) | dashboard.qorechain.io → AI Audit → **"Ethereum (EVM/Solidity)"** | TODO(Leo): `docs/audit/stage1-qcai.pdf`, public link TODO | TODO / TODO |
-| **Internal review #1** (W7, independent AI reviewer, did not write the code) | `main` after the stage-1 draft (cross-maker cancel fix and gas caps included) | Manual line-by-line read, `forge test` in both modes, 7 PoC tests | [`docs/audit/internal-review-1.md`](audit/internal-review-1.md) | 0 Critical, 0 High, 1 Medium, 3 Low, 9 Info. All fixed or documented in `45c4b5b` |
-| **Stage 2** (final) | Final `EbbSettlement` + libs, flattened at commit TODO → `docs/audit/stage2-EbbSettlement.flat.sol` | Same setting | TODO(Leo): `docs/audit/stage2-qcai.pdf`, public link TODO | TODO / TODO |
+| Stage 1 (first complete draft) | `contracts/src/EbbSettlement.sol` + libs, flattened at commit `6d41e84` → [`docs/audit/stage1-EbbSettlement.flat.sol`](audit/stage1-EbbSettlement.flat.sol) | dashboard.qorechain.io → AI Audit → "Ethereum (EVM/Solidity)" | TODO(Leo): `docs/audit/stage1-qcai.pdf`, public link TODO | TODO / TODO |
+| Internal review #1 (W7, an AI reviewer that did not write the code) | `main` after the stage-1 draft (cross-maker cancel fix and gas caps included) | Line-by-line read, `forge test` in both modes, 7 PoC tests | [`docs/audit/internal-review-1.md`](audit/internal-review-1.md) | 0 Critical, 0 High, 1 Medium, 3 Low, 9 Info. All fixed or documented in `45c4b5b` |
+| Stage 2 (final) | Final `EbbSettlement` + libs, flattened at commit TODO → `docs/audit/stage2-EbbSettlement.flat.sol` | Same setting | TODO(Leo): `docs/audit/stage2-qcai.pdf`, public link TODO | TODO / TODO |
 
 To reproduce the audit input:
 
@@ -14,61 +14,64 @@ To reproduce the audit input:
 cd contracts && forge flatten src/EbbSettlement.sol -o ../docs/audit/stage2-EbbSettlement.flat.sol
 ```
 
-Paste the output into the AI Audit page. The "QoreChain" setting is for CosmWasm/Rust; Solidity uses "Ethereum (EVM/Solidity)" (R7).
+Paste the output into the AI Audit page. The "QoreChain" setting is for CosmWasm/Rust; Solidity goes under "Ethereum (EVM/Solidity)" (R7).
 
 ## Findings and fixes
 
-The **Source** column says where each finding came from: QCAI stage 1, the internal review (IR-1), the builder's own review before stage 1, or QCAI stage 2. Zero findings is not required. What matters is that every finding is fixed and tested, or accepted with a reason.
+The Source column says where each finding came from: our own review before stage 1 (B), QCAI stage 1 (Q1), the internal review (IR-1) or QCAI stage 2 (Q2). The goal is not zero findings. It is that every finding is either fixed with a test or accepted with a reason.
 
 | # | Source | Severity | Finding | Fix (commit) | Test |
 |---|---|---|---|---|---|
-| B-1 | Builder self-review (W1), present in the stage-1 draft on purpose | Medium (our rating) | Cancellation was keyed by order hash only, so a maker could sign a CANCEL naming *another* maker's order hash and freeze it | Per-maker cancellation `isCancelled[maker][hash]`; a fill checks `isCancelled[order.maker][hash]` (`72bd26c`) | `test_cancel_crossMaker_hasNoEffect`, `test_cancel_ownCancelStillWorksAfterCrossMakerAttempt`, `test_cancel_aliceSigCannotBeRelabelledAsBob`, `test_attack_griefCancelWithOwnRegisteredKey` |
+| B-1 | Builder self-review (W1), deliberately left in the stage-1 draft | Medium (our rating) | Cancellation was keyed by order hash only, so a maker could sign a CANCEL naming another maker's order hash and freeze it | Per-maker cancellation `isCancelled[maker][hash]`; a fill checks `isCancelled[order.maker][hash]` (`72bd26c`) | `test_cancel_crossMaker_hasNoEffect`, `test_cancel_ownCancelStillWorksAfterCrossMakerAttempt`, `test_cancel_aliceSigCannotBeRelabelledAsBob`, `test_attack_griefCancelWithOwnRegisteredKey` |
 | B-2 | Builder self-review (W1), after R8 | Low (our rating) | A reverting precompile burns all forwarded gas (R8 saw ~4.9M) | Gas caps: `pqcKeyStatus` 100,000; `pqcVerify` `75,000 + 8 × input length`. Out-of-gas surfaces as `PqcUnavailable` (`72bd26c`) | `test_gasCap_verifyBurnerIsBounded`, `test_gasCap_keyStatusBurnerIsBounded`, `test_gasCap_starvedCallRevertsNeverSilentlyFalse` |
 | Q1-1 | QCAI stage 1 | TODO | TODO(Leo): paste the stage-1 findings here, one row each | TODO | TODO |
 | Q1-… | QCAI stage 1 | TODO | TODO | TODO | TODO |
 | M-1 | Internal review | Medium | Credits to an address with no PQC key (`deposit(onBehalfOf)`, or a fill's `recipient`) go to whoever registers that account's first PQC key | `deposit` requires `PqcLib.provenKey(onBehalfOf)` before pulling tokens. `fill` requires the recipient's proven key whenever `recipient != maker`, on every fill including cache hits. Reuses `PqcKeyNotProven(account)` (`45c4b5b`) | 9 tests in `InternalReview1.t.sol`: `test_IR1_M1_fillToUnregisteredRecipientReverts`, `…ContractRecipientReverts`, `…UnprovenRecipientReverts`, `…RegisteredRecipientWorks`, `test_IR1_M1_explicitRecipientEqualToMakerNeedsNoExtraCheck`, `test_IR1_M1_depositOnBehalfOfUnregisteredReverts`, `…ContractReverts`, `test_IR1_M1_firstRegistrantCannotClaimAnything`, `test_IR1_M1_recipientKeyCheckedEveryFill_evenOnCacheHit` |
 | L-1 | Internal review | Low | `deposit` does not fail closed when the precompiles are inactive | Fixed by the M-1 change (`45c4b5b`) | `test_IR1_L1_depositFailsClosedOnInactivePrecompiles` |
-| L-2 | Internal review | Low | Rotating back to an old key revives its orders and cached approvals; "rotation = cancel-all" was overstated | Docs only: rotation **suspends** orders; `bumpEpoch` is the durable cancel-all (SPEC §8, contracts README, `_approve` NatSpec). Misleading test names corrected (`45c4b5b`) | `test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt`, `test_keyRotation_suspendsOrdersWhileNewKeyIsRegistered`, `test_fill_rotateABA_afterReapprovalUnderB_needsFreshVerifyUnderA` |
+| L-2 | Internal review | Low | Rotating back to an old key revives its orders and cached approvals; "rotation = cancel-all" was overstated | Docs only: rotation suspends orders; `bumpEpoch` is the durable cancel-all (SPEC §8, contracts README, `_approve` NatSpec). Misleading test names corrected (`45c4b5b`) | `test_IR1_L2_rotateBackRevivesCachedApproval_bumpEpochKillsIt`, `test_keyRotation_suspendsOrdersWhileNewKeyIsRegistered`, `test_fill_rotateABA_afterReapprovalUnderB_needsFreshVerifyUnderA` |
 | L-3 | Internal review | Low | Funds credited to `address(this)` are locked forever | `onBehalfOf == settlement` or `recipient == settlement` reverts `ZeroAddress` (`45c4b5b`) | `test_IR1_L3_depositOnBehalfOfSettlementReverts`, `test_IR1_L3_fillWithSettlementRecipientReverts` |
 | I-1 | Internal review | Info | `fillBatch` is all-or-nothing, so a maker can grief a solver's batch | Accepted (SPEC design). NatSpec tells solvers to simulate first (`45c4b5b`). The solver estimates first and splits failing batches (`apps/solver`) | `test_IR1_I1_fillBatchSameOrderTwiceSecondOnCache`; solver unit tests ("splitting a reverting batch") |
 | I-2 | Internal review | Info | Dust-splitting a fill can't underpay (sum of ceilings ≥ ceiling of sum) | No change | `testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve`, `testFuzz_buyOwed_ceilsInMakersFavour` |
 | I-3 | Internal review | Info | Rebasing and reflection tokens break exact backing | Unsupported, documented (contracts README, THREAT_MODEL §3.11) | `invariant_balancesBackedExactly` (standard tokens) |
-| I-4 | Internal review | Info | Read-only reentrancy on views during a fill | Documented (contracts README trust section, THREAT_MODEL §4) | — |
+| I-4 | Internal review | Info | Read-only reentrancy on views during a fill | Documented (contracts README trust section, THREAT_MODEL §4) | none |
 | I-5 | Internal review | Info | `deposit` writes state after the external call, contrary to a "CEI" comment | Comment corrected (`45c4b5b`) | `test_reentrancy_viaDepositAndWithdraw_blocked` |
 | I-6 | Internal review | Info | `Cancelled` / `OrderApproved` emission semantics for indexers | Documented in the contracts README. The relay indexer keys cancels on `(maker, hash)` and checks `order.maker` | Relay tests ("per-maker cancel") |
 | I-7 | Internal review | Info | No escape hatch if the maker's key stops qualifying | By design (no admin), documented in the contracts README trust section | `test_key_cachedOrderStopsWhenKeyUnproven` |
 | I-8 | Internal review | Info | Shared `qorechain-msg-v1` namespace allows phishing for "Ebb …" texts | Plain-text format; the UI and QoreX show the full message. Documented | `test_messageKindsAreDomainSeparated` |
-| I-9 | Internal review | Info | Demo `MiniAMM` spot price is manipulable; LP adds are donations | Demo only; solver-side risk. TWAP is future work | — |
+| I-9 | Internal review | Info | Demo `MiniAMM` spot price is manipulable; LP adds are donations | Demo only; solver-side risk. TWAP is future work | none |
 | Q2-1 | QCAI stage 2 | TODO | TODO(Leo): paste the stage-2 findings, and mark each as fixed / accepted / false positive with a reason | TODO | TODO |
 
-### M-1 before and after, on testnet
+## M-1 before and after, on testnet
 
-The live Q-Day drill ran against both deployments, with the same attacker, the same victim and the same scenarios:
+M-1 is the finding that mattered. QoreChain lets the first PQC key registration for an account win. Our first deployment would credit an internal balance to any address: a deposit's `onBehalfOf`, or a fill's `recipient`. If that address had never registered a PQC key, whoever registered one for it first would own the credit, and a Q-Day attacker holding that address's ECDSA key can register first. Our suite never tried an unregistered or contract `recipient` or `onBehalfOf`, so nothing caught it; the reviewer listed exactly those as missing negative tests.
+
+The fix is in `45c4b5b`: every credited address must already hold a proven key, checked with `PqcLib.provenKey` before tokens move. We redeployed and ran the same drill against both deployments, with the same attacker, victim and scenarios:
 
 | Scenario | Pre-IR-1 deployment (`c03f3e7`, settlement `0x4f87…3d32`), 23:27 UTC | IR-1 deployment (`4997f8c`, settlement `0x0c2d…5955`), 23:33 UTC |
 |---|---|---|
-| 11a `deposit(qUSD, 1 qUSD, <fresh unregistered address>)` from the victim's EOA | **SUCCEEDED**, [`0x62b60924…b60e`](https://dashboard.qorechain.io/explorer/tx/0x62b60924e955ff3d88d022b11088056878758df77acf3b53f4cfd1a8c182b60e): 1 qUSD credited to an address with no PQC key (`unregisteredCredit: 1000000`) | **REFUSED** `PqcKeyNotProven(<fresh>)`, [`0x11ce7e2f…8b99`](https://dashboard.qorechain.io/explorer/tx/0x11ce7e2f59b61afbec7a1daf5e2bd630f7ea7cf6b15c21b7dd80109525768b99) |
-| 11b solver fills a victim-signed order whose `recipient` has no PQC key | **SUCCEEDED** as an `eth_call` (not broadcast, so the victim's funds never moved) | **REFUSED** `PqcKeyNotProven(<recipient>)`, [`0xc0a82d38…fcf9`](https://dashboard.qorechain.io/explorer/tx/0xc0a82d38b7d546d05af1c5bb565414add104f4e5529da3d0729f13b641d0fcf9) |
-| Total | 14/16 refused | **16/16 refused, 0 tokens moved** |
+| 11a `deposit(qUSD, 1 qUSD, <fresh unregistered address>)` from the victim's EOA | Succeeded, [`0x62b60924…b60e`](https://dashboard.qorechain.io/explorer/tx/0x62b60924e955ff3d88d022b11088056878758df77acf3b53f4cfd1a8c182b60e): 1 qUSD credited to an address with no PQC key (`unregisteredCredit: 1000000`) | Refused, `PqcKeyNotProven(<fresh>)`, [`0x11ce7e2f…8b99`](https://dashboard.qorechain.io/explorer/tx/0x11ce7e2f59b61afbec7a1daf5e2bd630f7ea7cf6b15c21b7dd80109525768b99) |
+| 11b solver fills a victim-signed order whose `recipient` has no PQC key | Succeeded as an `eth_call` (not broadcast, so the victim's funds never moved) | Refused, `PqcKeyNotProven(<recipient>)`, [`0xc0a82d38…fcf9`](https://dashboard.qorechain.io/explorer/tx/0xc0a82d38b7d546d05af1c5bb565414add104f4e5529da3d0729f13b641d0fcf9) |
+| Total | 14/16 refused | 16/16 refused, 0 tokens moved |
 
-On the pre-fix contract, whoever first registered a PQC key for that fresh address would own the credit. Sources: `deployments/attack-2026-11-28T23-27-57Z.json` and `deployments/attack-latest.json`.
+Sources: `deployments/attack-2026-11-28T23-27-57Z.json` and `deployments/attack-latest.json`. The cost of the fix is real: you can no longer send proceeds to a fresh cold wallet or to a contract (THREAT_MODEL §4).
 
-**Test-quality items from IR-1** (not vulnerabilities), all addressed in `45c4b5b`:
-- (a) The precompile stand-ins now charge the real gas, and the maximum-size withdrawal is proven to fit under the cap: `test_IR1_TQa_maxSizeWithdrawFitsUnderRealGasCap`.
-- (b) The invariant handler no longer re-signs on rotation and adds a price invariant. It was mutation-tested: `invariant_noForbiddenAcceptance` fails if the cache ignores the key hash.
-- (c) The partial-fill fuzz was reworked to explore real multi-fill sequences: `testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve`.
+IR-1 also flagged three weaknesses in the tests themselves, all addressed in `45c4b5b`:
 
-After the fixes there are 239 tests, all passing in both the fixture and the real-ML-DSA ffi modes.
+- The precompile stand-ins now charge the real gas, and the maximum-size withdrawal is proven to fit under the cap: `test_IR1_TQa_maxSizeWithdrawFitsUnderRealGasCap`.
+- The invariant handler no longer re-signs on rotation, and a price invariant was added. We mutation-tested it: `invariant_noForbiddenAcceptance` fails if the cache ignores the key hash.
+- The partial-fill fuzz now explores real multi-fill sequences: `testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve`.
 
-## "Quantum readiness: Not scored", and why
+After the fixes there are 239 tests, all passing in fixture mode and in real-ML-DSA ffi mode.
 
-The QCAI report shows **Quantum Readiness: Not scored** for the "Ethereum (EVM/Solidity)" setting. That is how the tool behaves for every Solidity contract (R5, R7), not a judgement on Ebb. Here is the post-quantum design the score would otherwise cover:
+## "Quantum readiness: Not scored"
 
-1. **No classical authority.** Nothing in the contract calls `ecrecover`, and `msg.sender` grants no authority. Every token-out path, and every state change that can freeze orders, needs an ML-DSA-87 (FIPS 204, security level 5) signature.
-2. **On-chain verification through QoreChain's precompile.** Signatures are checked by `pqcVerify` at `0x…0a01` over the exact `qorechain-msg-v1|qorechain-diana|…` bytes the maker signed. The contract rebuilds those bytes itself, binding the EVM chain id, the settlement address and the Cosmos chain id.
-3. **Chain-registered keys, read live.** The public key comes from `pqcKeyStatus(maker)` at `0x…0a02` at call time. It must be registered, algorithm 1 (ML-DSA-87), possession-proven and 2,592 bytes long. Nobody can submit their own public key, and key rotation on chain is reflected immediately: the verify-once cache is bound to `keccak256(pubkey)`.
-4. **Fail closed.** An inactive (mainnet today), reverting or malformed precompile reverts `PqcUnavailable`. It never succeeds silently.
-5. **Quantum-safe transaction admission.** Bot accounts send EVM txs only through windows opened by a hybrid (secp256k1 + ML-DSA-87) native tx and scoped by `allowed_targets`. A stolen ECDSA key alone can't open a window (R8 §4).
-6. **Tested with real ML-DSA-87.** `RealSignatures.t.sol` and `CrossLang.t.sol` use real 4,627-byte signatures. ffi mode re-runs the unit suites with real signing and verification through `@noble/post-quantum`. R8 verified the same message format against the live precompile.
+The QCAI report shows Quantum Readiness: Not scored for the "Ethereum (EVM/Solidity)" setting. The tool does that for every Solidity contract (R5, R7); it is not a judgement on Ebb. This is what the score would have covered:
 
-The full attacker-by-attacker analysis is in [THREAT_MODEL.md](THREAT_MODEL.md).
+1. No classical authority. Nothing in the contract calls `ecrecover`, and `msg.sender` grants nothing. Every token-out path, and every state change that can freeze orders, needs an ML-DSA-87 (FIPS 204, security level 5) signature.
+2. On-chain verification through QoreChain's precompile. `pqcVerify` at `0x…0a01` checks signatures over the exact `qorechain-msg-v1|qorechain-diana|…` bytes the maker signed. The contract rebuilds those bytes itself, binding the EVM chain id, the settlement address and the Cosmos chain id.
+3. Chain-registered keys, read live. The public key comes from `pqcKeyStatus(maker)` at `0x…0a02` at call time and must be registered, algorithm 1 (ML-DSA-87), possession-proven and 2,592 bytes. Nobody can submit their own key, and a rotation on chain takes effect immediately because the verify-once cache is bound to `keccak256(pubkey)`.
+4. Fail closed. An inactive (mainnet today), reverting or malformed precompile reverts `PqcUnavailable` and never succeeds silently.
+5. Quantum-safe transaction admission. Bot accounts send EVM txs only through windows opened by a hybrid (secp256k1 + ML-DSA-87) native tx and scoped by `allowed_targets`. A stolen ECDSA key alone can't open a window (R8 §4).
+6. Tested with real ML-DSA-87. `RealSignatures.t.sol` and `CrossLang.t.sol` use real 4,627-byte signatures, ffi mode re-runs the unit suites with real signing and verification through `@noble/post-quantum`, and R8 checked the same message format against the live precompile.
+
+The attacker-by-attacker analysis is in [THREAT_MODEL.md](THREAT_MODEL.md).

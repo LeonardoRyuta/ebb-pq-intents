@@ -1,96 +1,111 @@
-# Demo video: script and shot list (≤ 3:00)
+# Demo video: script and shot list
 
-The target is **2:55**. The hard limit is 3:00. Upload it to YouTube (unlisted is fine) and paste the URL into the form.
+Target 2:55, hard limit 3:00. Upload to YouTube (unlisted is fine) and paste the URL into the form.
 
-The voice-over runs about 150 words per minute. Lines marked **[VO]** are spoken. Lines marked **[ON SCREEN]** are captions or overlays. Every number shown must come from the README, tests or `deployments/9800.json`. Don't improvise figures.
+The voice-over is written to be read aloud at about 150 words a minute. Every number on screen or in the voice-over must come from the README, the tests or `deployments/`; don't improvise figures. Before recording, re-check the test count and whether both QCAI stages are done.
 
 ## Script
 
-### 0:00–0:25 · The problem
+### 0:00 to 0:25, the problem
 
-| Time | Picture | Audio |
-|---|---|---|
-| 0:00 | Black. A secp256k1 key types out in mono, then turns red. Caption: **"Q-Day: this key is no longer secret."** | [VO] "Imagine it's Q-Day. A quantum computer has just recovered your wallet's ECDSA key." |
-| 0:07 | Split screen. Left: a wallet balance draining to 0. Right: a generic intent JSON with an `ecdsaSig` field | [VO] "Anything in that wallet is gone. And intents exchanges make it worse: an intent is *just a signature*. Whoever can sign, can trade your funds." |
-| 0:17 | Caption: **"On QoreChain, ecrecover from a PQC-registered account → address(0) without a live window"** (R8) | [VO] "On QoreChain, classic signed orders don't even work for post-quantum accounts unless every maker keeps a window open." |
+Picture: black screen. A secp256k1 private key types out in mono, then turns red. Caption: "Q-Day: this key is no longer secret." At 0:08, split screen: a wallet balance draining to zero, and a generic intent JSON with an `ecdsaSig` field. At 0:17, caption: "On QoreChain, ecrecover from a PQC-registered account returns address(0) without a live window" (R8).
 
-### 0:25–0:55 · The design
+> This is a wallet key. On Q-Day, a quantum computer works it out from your public key.
+>
+> Whatever is in that wallet is gone.
+>
+> Intents are worse. You don't send the trade. You sign an order and a solver sends it. So the signature is the whole authority. Forge it, and you trade someone else's funds.
+>
+> On QoreChain, ECDSA orders don't even work for post-quantum accounts, unless every maker keeps a window open.
 
-| Time | Picture | Audio |
-|---|---|---|
-| 0:25 | The Ebb wordmark over the lattice background, then the README architecture diagram | [VO] "Ebb is a post-quantum Dutch-auction intents exchange." |
-| 0:30 | Diagram highlight 1: funds move into `EbbSettlement` | [VO] "One: your trading funds live in the settlement contract, not your wallet. So a stolen ECDSA key can't just call transfer." |
-| 0:38 | Highlight 2: the order is signed with ML-DSA-87; `pqcKeyStatus` and `pqcVerify` light up | [VO] "Two: every order, cancel and withdrawal is signed with ML-DSA-87 and checked on chain by the pqcVerify precompile, against the key pqcKeyStatus reports right now." |
-| 0:47 | Highlight 3: solver → scoped window → settlement | [VO] "Three: solvers pay the gas from windows scoped to the settlement, so makers never open a window to trade." |
+### 0:25 to 0:55, the design
 
-### 0:55–1:50 · The live demo
+Picture: the Ebb wordmark, then the README architecture diagram. Highlight the deposit into `EbbSettlement` (0:30), then the ML-DSA order with `pqcKeyStatus` and `pqcVerify` lighting up (0:38), then solver, scoped window, settlement (0:47).
 
-| Time | Picture | Audio |
-|---|---|---|
-| 0:55 | Web app, **Trade** screen. Sell 1.5 qETH, start and floor price, decay 2m. The tide chart appears | [VO] "Here's a maker selling qETH. The price starts generous and ebbs toward their floor." |
-| 1:05 | Scroll to **"What QoreX will show you"**: the `qorechain-msg-v1|qorechain-diana|Ebb order v1…` bytes | [VO] "This is the exact message QoreX signs. Chain, settlement and order hash, readable." |
-| 1:12 | Click **Sign with QoreX (ML-DSA-87)**. The QoreX popup shows the message. Approve | [VO] "One ML-DSA signature. No transaction, no gas, no window." |
-| 1:20 | **Order book**: the order appears, its price ticking down; the solver log streams quotes | [VO] "The relay verified it against my on-chain key. Now the price is ebbing, and the solver is watching the AMM." |
-| 1:35 | Solver log: `FILLED tx 0x…`. The fills feed updates. The lattice ripples blue | [VO] "The moment it's profitable, a solver fills, paying the gas from its own scoped window." |
-| 1:42 | Browser: `dashboard.qorechain.io/explorer/tx/0x…` (Testnet), showing "Authorised by a PQC window" → "Window opened by" | [VO] "On the explorer: the fill, authorised by the solver's post-quantum window." |
+> Ebb is a Dutch-auction intents exchange where that signature is ML-DSA-87.
+>
+> Your trading funds sit in the settlement contract, not in your wallet. So a stolen ECDSA key can't just call transfer.
+>
+> Orders, cancels and withdrawals are all ML-DSA signatures. The pqcVerify precompile checks them, against the key the chain has for you right now.
+>
+> Solvers pay the gas, from windows scoped to the settlement. You never open a window to trade.
 
-### 1:50–2:30 · The attack montage
+### 0:55 to 1:50, the live demo
 
-| Time | Picture | Audio |
-|---|---|---|
-| 1:50 | **Attack console**. Stolen-key card: `secp256k1 · window open · any calldata`. Click **Run** | [VO] "Now the Q-Day attacker. They hold the maker's ECDSA key and an open window." |
-| 1:57 | Cards flip one by one to **REFUSED**: withdraw → `BadSignatureLength`; forge → `BadPqcSignature`; replay filled → `Overfill`; tamper price / recipient → `BadPqcSignature` | [VO] "Withdraw: refused. Forge an order: refused. Replay a filled one, change the price, redirect the proceeds: refused." |
-| 2:12 | Cancel, bump epoch, replay on deployment #2, stolen solver key below the curve, pulling tokens straight from the ERC-20, crediting an unregistered address → all **REFUSED**. Banner: **"16/16 attacks refused · 0 tokens moved"** | [VO] "Cancel their orders, wipe their epoch, replay on another deployment, a stolen solver key filling below the curve. Sixteen for sixteen refused. Zero tokens moved." |
-| 2:22 | Terminal: the tail of `pnpm --filter ebb-scripts attack` (16/16 refused). Then click one hash, e.g. scenario 1a 0xd8cd8344…5ff1: the explorer shows the reverted tx `BadSignatureLength()` | [VO] "And these are real transactions on testnet. Even opening a window with the stolen key is refused by the chain itself." |
-| 2:26 | The honest-fill card turns **FILLED** | [VO] "The honest fill still settles." |
+Picture: the Trade screen. Sell 1.5 qETH, set start price and floor, decay 2 minutes; the tide chart appears (0:55). Scroll to "What QoreX will show you" (1:05). Click "Sign with QoreX (ML-DSA-87)"; the QoreX popup shows the message; approve (1:12). Order book: the order appears and its price ticks down while the solver log streams quotes (1:20). Solver log shows `FILLED tx 0x…`, the fills feed updates (1:35). Explorer at `dashboard.qorechain.io/explorer/tx/0x…` (Testnet) showing "Authorised by a PQC window" and "Window opened by" (1:42).
 
-### 2:30–2:50 · Tests and audit
+> I'm selling one and a half qETH. The price starts high and drops to my floor over two minutes.
+>
+> This is the exact text QoreX will sign. Chain, settlement, order hash. All readable.
+>
+> I sign. That's one ML-DSA signature. No transaction, no gas.
+>
+> The relay checked it against my key on chain. The price falls. The solver watches the AMM.
+>
+> There. Now it pays, so the solver fills it, with gas from its own window.
+>
+> On the explorer, the fill is authorised by the solver's post-quantum window.
 
-| Time | Picture | Audio |
-|---|---|---|
-| 2:30 | Terminal: `forge test --summary` → the table, total **239 passed, 0 failed** (re-check the final count before recording) | [VO] "Two hundred and thirty-nine Foundry tests, including a Q-Day attacker suite and invariants." |
-| 2:37 | Terminal: `EBB_FFI=true FOUNDRY_PROFILE=ffi forge test --mc "RealSignatures\|CrossLang\|QDay"` passing | [VO] "And they run against real ML-DSA-87 signatures, not mocks, pinned byte for byte to the TypeScript SDK." |
-| 2:43 | `docs/AUDIT.md` findings table; the stage-1 and stage-2 QCAI PDFs; `internal-review-1.md` | [VO] "Two-stage QoreChain AI audit, plus an independent security review. Every finding fixed or explained." |
+### 1:50 to 2:30, the attack
 
-### 2:50–3:00 · The close
+Picture: the Attack console, stolen-key card `secp256k1 · window open · any calldata`; click Run (1:50). Cards flip to REFUSED one by one: withdraw `BadSignatureLength`; forge `BadPqcSignature`; replay `Overfill`; tamper price and recipient `BadPqcSignature` (1:57). Then cancel, epoch bump, replay on deployment #2, stolen solver key below the curve, pull from the ERC-20, credit an unregistered address, all REFUSED; banner "16/16 attacks refused · 0 tokens moved" (2:12). Terminal: tail of `pnpm --filter ebb-scripts attack`, then open scenario 1a `0xd8cd8344…5ff1` in the explorer, reverted with `BadSignatureLength()` (2:20). The honest-fill card turns FILLED (2:26).
 
-| Time | Picture | Audio |
-|---|---|---|
-| 2:50 | Featured image: wordmark, tagline, repo URL `github.com/LeonardoRyuta/ebb-pq-intents` | [VO] "Ebb. Post-quantum intents, where the price ebbs and your key can't be stolen into a trade." |
-| 2:57 | Hold, then fade | (music out) |
+> Now the attacker. They have the maker's ECDSA key, and the maker's window is open.
+>
+> Withdraw the balance. Refused. Forge an order. Refused. Replay a filled one, change the price, redirect the money. Refused.
+>
+> Cancel the orders. Wipe the epoch. Replay on a second deployment. Use a stolen solver key to fill below the curve. All refused.
+>
+> Sixteen attacks, all refused, and not one token moved.
+>
+> This ran on testnet. Each refusal is a reverted transaction. A window opened with the stolen key doesn't even get that far.
+>
+> And the honest fill still goes through.
 
-Word count is about 380 spoken words, roughly 2:35 of VO, which leaves room for pauses. If you run over, cut the 0:17 caption line and the 2:22 explorer click first.
+### 2:30 to 2:50, tests and audit
+
+Picture: `forge test --summary` with the total, 239 passed, 0 failed (2:30). `EBB_FFI=true FOUNDRY_PROFILE=ffi forge test --mc "RealSignatures\|CrossLang\|QDay"` passing (2:37). `docs/AUDIT.md`, the QCAI PDFs and `internal-review-1.md` (2:43).
+
+> Two hundred and thirty-nine Foundry tests, including the attacker suite and invariants.
+>
+> They run on real ML-DSA signatures too, pinned byte for byte to the TypeScript SDK.
+>
+> An independent review did catch a real bug: credits to accounts with no post-quantum key. Before the fix, the drill stopped fourteen of sixteen.
+
+### 2:50 to 3:00, close
+
+Picture: the featured image with the wordmark, tagline and `github.com/LeonardoRyuta/ebb-pq-intents`. Hold, then fade; music out.
+
+> That's Ebb. The code, the tests and every transaction are in the repo.
+
+The voice-over is about 391 words, roughly 2:36 at 150 words a minute, which leaves room to pause. If you run long, cut the 0:17 ecrecover line first, then the explorer click at 2:20.
 
 ## Shot list
 
-| # | Shot | Source | Pre-stage |
+| # | Shot | Source | Prepare |
 |---|---|---|---|
-| 1 | The key typing out, the wallet draining | Simple title cards (any editor) or slides | — |
-| 2 | Architecture diagram with three highlights | README Mermaid render (GitHub), or a recreation in slides | Screenshot at 1920 wide |
-| 3 | Trade screen, order form, tide chart | `apps/web` in relay mode (`VITE_EBB_MOCK=0`) | QoreX connected on `qorechain-diana`. The maker has qETH **deposited** (Vault shows a balance). Form pre-filled |
-| 4 | "What QoreX will show you" panel | Same | — |
-| 5 | The QoreX approval popup | The QoreX extension | QoreX ≥ 0.4.0 with `signArbitrary`. TODO(qorex-probe): confirm the popup shows the full DATA |
-| 6 | Order book with a live order, solver log streaming | Order book screen | Relay and solver1 running with `EBB_SOLVER_TOKEN` set. Solver window already open (check the window pill). AMM seeded so a fill happens within about 20–40 s |
-| 7 | Explorer page of the fill | `https://dashboard.qorechain.io/explorer/tx/0x<hash>` | Header switched to **Testnet**. Open in a tab beforehand |
-| 8 | Attack console run, and/or the `attack` script output | Attack console screen; terminal | The real results are in `deployments/attack-latest.json` (16 scenarios, every hash linked in the README). If the console runs in mock mode, caption it "simulation" and cut to the real terminal run and explorer pages |
+| 1 | The key typing out, the wallet draining | Title cards in any editor, or slides | none |
+| 2 | Architecture diagram with three highlights | README Mermaid render on GitHub, or a recreation in slides | Screenshot at 1920 wide |
+| 3 | Trade screen, order form, tide chart | `apps/web` in relay mode (`VITE_EBB_MOCK=0`) | QoreX connected on `qorechain-diana`. The maker has qETH deposited (Vault shows a balance). Form pre-filled |
+| 4 | "What QoreX will show you" panel | Same | none |
+| 5 | The QoreX approval popup | The QoreX extension | QoreX 0.4.0+ with `signArbitrary`. TODO(qorex-probe): confirm the popup shows the full DATA |
+| 6 | Order book with a live order, solver log streaming | Order book screen | Relay and solver1 running with `EBB_SOLVER_TOKEN` set. Solver window already open (check the window pill). AMM seeded so a fill lands within about 20 to 40 s |
+| 7 | Explorer page of the fill | `https://dashboard.qorechain.io/explorer/tx/0x<hash>` | Header on Testnet, tab opened beforehand |
+| 8 | Attack console run and/or the `attack` script output | Attack console; terminal | The real results are in `deployments/attack-latest.json` (16 scenarios, every hash linked in the README). If the console is in mock mode, caption it "simulation" and cut to the real terminal run and explorer pages |
 | 9 | Explorer page of a refused attack tx | Dashboard explorer | Any hash from the README drill table |
 | 10 | `forge test --summary` | Terminal, large font | Run once beforehand so the compile is cached |
-| 11 | ffi real-signature run | Terminal | `contracts/ffi` `npm ci` done |
+| 11 | ffi real-signature run | Terminal | `npm ci` done in `contracts/ffi` |
 | 12 | AUDIT.md and the PDFs | Browser on GitHub | Both QCAI PDFs committed |
-| 13 | End card | `docs/assets/featured.png` | — |
+| 13 | End card | `docs/assets/featured.png` | none |
 
-## Recording tips
+## Recording notes
 
-- **Resolution:** 1920×1080 at 30 fps. Set the browser window to exactly 1920×1080, or record a 1920×1080 region in **OBS** (Display Capture plus a crop, or Window Capture). The web app's layout was tuned at 1280×720 (`apps/web/docs/screenshots/*-1280.png`). At 1080p, use browser zoom 125–150% so the text reads on a phone.
-- **Terminal:** a dark theme, font size 20 or more, and the prompt shortened (`$`). Close notifications (Windows Focus Assist on).
-- **Pre-stage the UI states** in separate browser tabs, so a failure costs one re-take, not the whole flow:
-  1. Vault with a deposited balance.
-  2. Trade with the form filled.
-  3. The order book with a decaying order.
-  4. The Attack console before Run.
-  5. The explorer tabs.
-- **Make the fill time predictable.** Use a short decay (1–2 minutes) and seed the AMM price inside the decay range, so the solver fills within the clip. Record the decay in real time and cut, or speed it up 2–4× with a visible "×4" badge. Don't hide a speed-up.
-- **Honesty:** if any shot comes from mock mode, caption it "simulation (mock mode)". Testnet shots should show the `qorechain-diana · 9800` pill, not `mock`.
-- **Audio:** record the VO separately (in a quiet room, with the mic about 15 cm away), then lay it over. Keep music under the voice at about −20 dB.
-- **Check the length** in the editor before export. YouTube shows 3:00 for 2:59.5, so aim for ≤ 2:57.
-- **Never show secrets:** no `~/.config/ebb/*.env`, no recovery codes, no seed phrases on screen. The Attack console's secret field is masked.
+Record at 1920×1080, 30 fps. Either size the browser window to exactly 1920×1080 or record that region in OBS (Display Capture plus a crop, or Window Capture). The web app's layout was tuned at 1280×720 (`apps/web/docs/screenshots/*-1280.png`), so at 1080p use 125 to 150% browser zoom to keep text readable on a phone. For the terminal, use a dark theme, font size 20 or more, a short `$` prompt, and turn notifications off (Windows Focus Assist).
+
+Pre-stage each UI state in its own tab so a failure costs one retake, not the whole run: the Vault with a deposited balance, Trade with the form filled, the order book with a decaying order, the Attack console before Run, and the explorer tabs.
+
+Make the fill time predictable: a short decay (1 to 2 minutes) and an AMM price inside the decay range, so the solver fills within the clip. Record the decay in real time and cut, or speed it up 2 to 4 times with a visible "×4" badge. Don't hide a speed-up. Likewise, caption any mock-mode shot "simulation (mock mode)"; testnet shots should show the `qorechain-diana · 9800` pill, not `mock`.
+
+Record the voice-over separately, in a quiet room with the mic about 15 cm away, and keep music about 20 dB under the voice. Check the length before export: YouTube shows 3:00 for 2:59.5, so aim for 2:57 or less.
+
+Never show secrets on screen: no `~/.config/ebb/*.env`, recovery codes or seed phrases. The Attack console's secret field is masked.
