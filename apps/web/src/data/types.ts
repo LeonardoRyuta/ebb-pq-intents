@@ -44,7 +44,7 @@ export interface FillEvent {
   cachedApproval: boolean;
 }
 
-export type SolverLogLevel = "info" | "quote" | "fill" | "warn" | "window" | "error";
+export type SolverLogLevel = "info" | "quote" | "idle" | "fill" | "warn" | "window" | "error";
 
 export interface SolverLogEvent {
   id: string;
@@ -201,19 +201,6 @@ export interface PqcKeyStatus {
   /** keccak256(pubkey), if registered */
   keyHash?: Hex;
 }
-
-/** Ids used by the mock drill. Recorded runs (deployments/attack-latest.json) may use their own ids. */
-export type MockAttackId =
-  | "withdraw"
-  | "forge"
-  | "replayFilled"
-  | "tamperPrice"
-  | "tamperRecipient"
-  | "cancel"
-  | "bumpEpoch"
-  | "crossDeployment"
-  | "solverBelowCurve"
-  | "honestFill";
 
 export interface AttackScenarioInfo {
   id: string;

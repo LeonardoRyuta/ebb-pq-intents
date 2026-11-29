@@ -108,6 +108,7 @@ const SOLVER_LEVEL: Record<string, SolverLogLevel> = {
   quote: "quote",
   fill: "fill",
   skip: "info",
+  idle: "idle",
   window: "window",
   error: "error",
 };
@@ -118,7 +119,7 @@ export function describeDetails(kind: string, orderHash: unknown, details: unkno
   const parts: string[] = [];
   if (typeof orderHash === "string") parts.push(`${orderHash.slice(0, 10)}…`);
   if (typeof d.message === "string") parts.push(d.message);
-  if (typeof d.event === "string") parts.push(d.event);
+  else if (typeof d.event === "string") parts.push(d.event);
   if (typeof d.decision === "string") parts.push(d.decision);
   if (d.profitBps !== undefined) parts.push(`${String(d.profitBps)} bps`);
   if (typeof d.reason === "string") parts.push(d.reason);
@@ -142,6 +143,80 @@ const big = (v: unknown): bigint | null => {
 /** Window values come in uqor (6 decimals); the UI shows QOR from 18-decimal wei. */
 const uqorToWei = (v: bigint | null): bigint | null => (v === null ? null : v * WEI_PER_UQOR);
 
+/** A `window` SSE frame: a solver's `/solver/log` entry (kind "window"/"error") or the relay's own sender event. */
+export interface RawWindowEvent {
+  source?: string;
+  ts?: number;
+  solver?: string;
+  kind?: string;
+  message?: string;
+  details?: Record<string, unknown>;
+}
+
+/**
+ * Turn a `window` frame into a log line plus, for solver frames, the Solver window panel state.
+ * Heartbeats (`details.event: "heartbeat"`) carry the live meters; other window events (open, renew, errors)
+ * update the status and keep the last known meters. The relay's own window events only go to the log, so they
+ * never overwrite the solver's panel.
+ */
+export function windowFromEvent(
+  w: RawWindowEvent,
+  prev: WindowEvent | null,
+  eventId?: string,
+): { log: SolverLogEvent; window: WindowEvent | null } {
+  const d = w.details ?? {};
+  const message = w.message ?? describeDetails("window", undefined, d);
+  const who = w.solver ?? w.source ?? "relay";
+  const log: SolverLogEvent = {
+    id: eventId ? `e${eventId}` : `w${Math.random().toString(36).slice(2)}`,
+    ts: w.ts ?? Date.now(),
+    solver: who,
+    level: w.kind === "error" ? "error" : "window",
+    msg: message,
+  };
+  if (w.source === "relay" || !w.solver) return { log, window: null };
+
+  const same = prev?.solver === who ? prev : null;
+  const opened = d.event === "window.opened" || /window opened/i.test(message);
+  const base: WindowEvent = same ?? {
+    solver: who,
+    status: "open",
+    allowedTargets: [],
+    blocksRemaining: null,
+    blocksTotal: null,
+    txsRemaining: null,
+    txsTotal: null,
+    budgetRemaining: null,
+    budgetTotal: null,
+    renewals: 0,
+    currentBlock: null,
+  };
+  const next: WindowEvent = { ...base, message, renewals: base.renewals + (opened ? 1 : 0) };
+  if (Array.isArray(d.allowedTargets)) next.allowedTargets = d.allowedTargets as Address[];
+
+  if (d.event === "heartbeat") {
+    const live = d.live === true;
+    next.status = live ? "open" : "closed";
+    const blocks = num(d.remainingBlocks);
+    next.blocksRemaining = live ? blocks : null;
+    // Heartbeats carry no window length; use the largest remaining count seen since the window opened.
+    next.blocksTotal = live && blocks !== null ? Math.max(blocks, same?.status === "open" ? (same.blocksTotal ?? 0) : 0) : null;
+    next.txsRemaining = live ? num(d.remainingTxs) : null;
+    next.txsTotal = live ? num(d.maxTxs) : null;
+    next.budgetRemaining = live ? uqorToWei(big(d.remainingValueUqor ?? d.remainingValue)) : null;
+    next.budgetTotal = live ? uqorToWei(big(d.maxValueUqor ?? d.maxValue)) : null;
+
+  } else if (w.kind === "error") {
+    next.status = "closed";
+  } else if (/renew|paus|drain/i.test(message)) {
+    next.status = "renewing";
+  } else if (opened) {
+    next.status = "open";
+    next.blocksTotal = null; // a fresh window: re-learn its length from the next heartbeat
+  }
+  return { log, window: next };
+}
+
 export interface RelayClientDeps {
   baseUrl: string;
   /** The connected wallet (wagmi `getWalletClient`); needed for ECDSA txs only. */
@@ -154,7 +229,7 @@ export function createRelayClient(deps: RelayClientDeps): EbbClient {
   let pub: PublicClient<Transport, Chain> | null = null;
   let mockForAttacks: EbbClient | null = null;
   const knownOrders = new Map<Hex, Order>();
-  let renewals = 0;
+  let lastWindow: WindowEvent | null = null;
 
   const j = async <T>(path: string, init?: RequestInit): Promise<T> => {
     const res = await fetch(`${base}${path}`, {
@@ -291,10 +366,11 @@ export function createRelayClient(deps: RelayClientDeps): EbbClient {
     subscribe(onEvent) {
       let closed = false;
       const es = new EventSource(`${base}/events`);
-      const on = <T>(name: string, handle: (data: T) => void) =>
+      const on = <T>(name: string, handle: (data: T, eventId: string | undefined) => void) =>
         es.addEventListener(name, (msg) => {
           try {
-            handle(JSON.parse((msg as MessageEvent<string>).data) as T);
+            const m = msg as MessageEvent<string>;
+            handle(JSON.parse(m.data) as T, m.lastEventId || undefined);
           } catch {
             /* ignore malformed frames */
           }
@@ -318,10 +394,10 @@ export function createRelayClient(deps: RelayClientDeps): EbbClient {
           data: { maker: lc(w.maker), token: lc(w.token), to: lc(w.to), amount: BigInt(w.amount), nonce: BigInt(w.nonce), txHash: lc(w.txHash) },
         }),
       );
-      on<{ ts?: number; solver?: string; kind: string; orderHash?: Hex; details?: Record<string, unknown> }>("solver", (s) => {
+      on<{ ts?: number; solver?: string; kind: string; orderHash?: Hex; details?: Record<string, unknown> }>("solver", (s, eventId) => {
         const d = s.details ?? {};
         const ev: SolverLogEvent = {
-          id: `s${Math.random().toString(36).slice(2)}`,
+          id: eventId ? `e${eventId}` : `s${Math.random().toString(36).slice(2)}`,
           ts: s.ts ?? Date.now(),
           solver: s.solver ?? "solver",
           level: SOLVER_LEVEL[s.kind] ?? "info",
@@ -330,30 +406,13 @@ export function createRelayClient(deps: RelayClientDeps): EbbClient {
         };
         onEvent({ type: "solver", data: ev });
       });
-      on<{ source?: string; ts?: number; solver?: string; kind?: string; message?: string; details?: Record<string, unknown> }>("window", (w) => {
-        const d = w.details ?? {};
-        const message = w.message ?? describeDetails("window", undefined, d);
-        const who = w.solver ?? w.source ?? "relay";
-        if (/opened/i.test(message)) renewals += 1;
-        onEvent({
-          type: "solver",
-          data: { id: `w${Math.random().toString(36).slice(2)}`, ts: w.ts ?? Date.now(), solver: who, level: w.kind === "error" ? "error" : "window", msg: message },
-        });
-        const win: WindowEvent = {
-          solver: who,
-          status: /renew|paus|drain/i.test(message) ? "renewing" : w.kind === "error" ? "closed" : "open",
-          allowedTargets: Array.isArray(d.allowedTargets) ? (d.allowedTargets as Address[]) : [],
-          blocksRemaining: num(d.remainingBlocks),
-          blocksTotal: num(d.blocks ?? d.maxBlocks),
-          txsRemaining: num(d.remainingTxs),
-          txsTotal: num(d.maxTxs),
-          budgetRemaining: uqorToWei(big(d.remainingValue)),
-          budgetTotal: uqorToWei(big(d.maxValue ?? d.maxValueUqor)),
-          renewals,
-          currentBlock: num(d.height ?? d.expiryHeight),
-          message,
-        };
-        onEvent({ type: "window", data: win });
+      on<RawWindowEvent>("window", (w, eventId) => {
+        const { log, window: win } = windowFromEvent(w, lastWindow, eventId);
+        onEvent({ type: "solver", data: log });
+        if (win) {
+          lastWindow = win;
+          onEvent({ type: "window", data: win });
+        }
       });
 
       // Recent fills, then a market price poll (MiniAMM quote for 1 qETH) as the reference line.

@@ -39,6 +39,32 @@ describe("demo signer", () => {
     await expect(loadDemoSigner(file(keyA.secretKey, { cosmosChainId: "qorechain-vladi" }), ctx(keyA.publicKey))).rejects.toThrow(/qorechain-vladi/);
   });
 
+  it("gives clear errors for malformed files", async () => {
+    const c = ctx(keyA.publicKey);
+    await expect(loadDemoSigner("not json", c)).rejects.toThrow(/isn't a demo key file/);
+    await expect(loadDemoSigner("[]", c)).rejects.toThrow(/isn't a demo key file/);
+    await expect(loadDemoSigner(JSON.stringify({ secretKey: "0x00" }), c)).rejects.toThrow(/no valid 0x address/);
+    await expect(loadDemoSigner(JSON.stringify({ address }), c)).rejects.toThrow(/no secretKey/);
+    await expect(loadDemoSigner(JSON.stringify({ address, secretKey: "0xzz" }), c)).rejects.toThrow(/expected hex/);
+    await expect(loadDemoSigner(JSON.stringify({ address, secretKey: "0xabcd" }), c)).rejects.toThrow(/4896 bytes/);
+    expect(currentSigner()).toBeNull();
+  });
+
+  it("explains an unreachable chain or an unregistered address", async () => {
+    const down = { cosmosChainId: "qorechain-diana", chainId: 9800, publicClient: { call: async () => Promise.reject(new Error("fetch failed\nstack…")) } };
+    await expect(loadDemoSigner(file(keyA.secretKey), down)).rejects.toThrow(/Couldn't read the registered key .*: fetch failed$/);
+    const unregistered = {
+      cosmosChainId: "qorechain-diana",
+      chainId: 9800,
+      publicClient: {
+        call: async () => ({
+          data: encodeFunctionResult({ abi: PQC_KEY_STATUS_ABI, functionName: "pqcKeyStatus", result: [false, 0, "0x", false] }) as Hex,
+        }),
+      },
+    };
+    await expect(loadDemoSigner(file(keyA.secretKey), unregistered)).rejects.toThrow(/no proven ML-DSA-87 key/);
+  });
+
   it("forgets the key on request", async () => {
     await loadDemoSigner(file(keyA.secretKey), ctx(keyA.publicKey));
     forgetSigner();

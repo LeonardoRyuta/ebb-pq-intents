@@ -119,7 +119,7 @@ export function SignerMenu() {
                 <TriangleAlert className="size-4" aria-hidden /> Testnet demo only
               </p>
               <p className="mt-1 text-foam/90">
-                The demo signer loads a throwaway testnet ML-DSA-87 key from a file exported by the Ebb CLI. Never use a key that guards real funds,
+                The demo signer loads a throwaway testnet ML-DSA-87 key from a file written by <span className="hash">ebb account export-demo-key</span>. Never use a key that guards real funds,
                 and never your wallet's key.
               </p>
               <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-mist">

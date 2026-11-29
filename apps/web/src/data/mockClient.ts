@@ -11,7 +11,6 @@ import type {
   Address,
   AttackResult,
   AttackPlan,
-  MockAttackId,
   Balances,
   EbbConfig,
   EbbEvent,
@@ -342,6 +341,7 @@ class MockChain {
 
     // Solver pass.
     if (this.window.status === "open") this.solverPass(t);
+    if (this.tick % 8 === 0) this.log("idle", `watching ${this.openCount()} open orders · AMM ${fmtAmount(this.price, 6, 2)}`, pick(SOLVERS).name);
 
     // Fresh flow: a new maker order every few blocks, and keep the book populated.
     const open = this.openCount();
@@ -467,7 +467,7 @@ async function confirmOrThrow(confirm: ConfirmSign | undefined, data: string, ti
 export function createMockClient(): EbbClient {
   const chain = new MockChain();
 
-  const attackTrace = (id: MockAttackId, victimOrder: OrderRow | undefined): string[] => {
+  const attackTrace = (id: string, victimOrder: OrderRow | undefined): string[] => {
     const m = shortHex(DEMO_MAKER, 6, 4);
     const oh = victimOrder ? shortHex(victimOrder.orderHash, 10, 4) : "0x…";
     switch (id) {
@@ -540,6 +540,10 @@ export function createMockClient(): EbbClient {
           "  check   pqcKeyStatus(maker) → ML-DSA-87, possession proven",
           "  call    fill(order, sig, sellAmount) via solver-a's scoped window",
         ];
+      default: {
+        const s = MOCK_SCENARIOS.find((x) => x.id === id);
+        return [`$ attack ${id}`, `  try     ${s?.attempt ?? id}`, ...(s?.expect ? [`  expect  ${s.expect}`] : [])];
+      }
     }
   };
 
@@ -713,16 +717,18 @@ export function createMockClient(): EbbClient {
         [...chain.orders.values()][0];
       const trace = attackTrace(id, victim);
       await sleep(id === "honestFill" ? 1500 : rand(650, 1100));
-      const sentAsTx = id === "withdraw" || id === "cancel" || id === "bumpEpoch";
+      // Like the recorded run: every attack is a mined, reverted tx, except the window attempt, which the chain
+      // refuses at admission (no tx at all). Mock hashes are random and never linked.
+      const admission = !!scenario.admission;
       const result: AttackResult = {
         scenario: id,
         outcome: id === "honestFill" ? "succeeded" : "refused",
-        error: scenario.expect,
-        kind: id === "honestFill" || sentAsTx ? "tx" : "simulation",
-        hash: randomHash(),
+        ...(scenario.expect ? { error: scenario.expect } : {}),
+        kind: "tx",
+        hash: admission ? null : randomHash(),
         onChain: false,
         trace,
-        gasUsed: id === "honestFill" ? 197_412 : sentAsTx ? Math.round(rand(29_000, 41_000)) : Math.round(rand(96_000, 128_000)),
+        ...(admission ? {} : { gasUsed: id === "honestFill" ? 323_917 : Math.round(rand(29_000, 128_000)) }),
         tokensMoved: 0n,
       };
       if (id === "honestFill") {
