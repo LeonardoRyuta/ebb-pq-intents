@@ -1,4 +1,70 @@
 import type { ReactNode } from "react";
+import { TideChart } from "../components/TideChart";
+
+/** The plot's symbols, keyed the way a chart's symbol sheet is. */
+const KEY: { term: string; body: string; mark: ReactNode }[] = [
+  {
+    term: "Curve",
+    body: "The price the signed order accepts at each second. Solid where it has passed, dashed where it is still to come.",
+    mark: (
+      <>
+        <path d="M2 4 L22 14" stroke="var(--color-ink)" strokeWidth="2.2" />
+        <path d="M22 14 L42 14" stroke="var(--color-ink-3)" strokeWidth="1.5" strokeDasharray="4 3" />
+      </>
+    ),
+  },
+  {
+    term: "Sounding",
+    body: "Now. The magenta line drops to the curve and the figure beside it is the price owed at this moment, set in italic because it is still moving.",
+    mark: (
+      <>
+        <path d="M22 1 V12" stroke="var(--color-magenta)" strokeWidth="1.6" />
+        <path d="M18.5 9 H25.5 L24 16 H20 Z" fill="var(--color-magenta)" />
+      </>
+    ),
+  },
+  {
+    term: "Datum",
+    body: "The maker's floor (or ceiling). The price never goes past it; the deeper blue below is what the order will never accept.",
+    mark: (
+      <>
+        <rect x="0" y="9" width="44" height="9" fill="var(--color-shoal-deep)" opacity="0.7" />
+        <path d="M0 9 H44" stroke="var(--color-ink)" strokeWidth="1.6" />
+      </>
+    ),
+  },
+  {
+    term: "Water",
+    body: "Shoal blue from the datum up to the price now: what the maker still gets above their floor. It drains as the order ebbs.",
+    mark: <rect x="0" y="5" width="44" height="13" fill="var(--color-shoal)" />,
+  },
+  {
+    term: "Leading line",
+    body: "What the AMM pays right now. Solvers fill when the curve drops to it, plus their gas.",
+    mark: <path d="M0 9 H44" stroke="var(--color-ink-2)" strokeWidth="1.3" strokeDasharray="8 3 2 3" />,
+  },
+  {
+    term: "Fix",
+    body: "A fill, marked where it happened, at the price the contract computed from the signed curve.",
+    mark: (
+      <>
+        <circle cx="22" cy="9" r="6" fill="var(--color-sheet)" stroke="var(--color-fix)" strokeWidth="1.8" />
+        <circle cx="22" cy="9" r="1.8" fill="var(--color-fix)" />
+      </>
+    ),
+  },
+  {
+    term: "Graduated border",
+    body: "One bar per major division of time (bottom) and price (left), as on a chart's border.",
+    mark: (
+      <>
+        <rect x="0.5" y="6.5" width="43" height="5" fill="none" stroke="var(--color-ink)" />
+        <rect x="0.5" y="6.5" width="11" height="5" fill="var(--color-ink)" />
+        <rect x="22" y="6.5" width="11" height="5" fill="var(--color-ink)" />
+      </>
+    ),
+  },
+];
 
 const H = ({ children }: { children: ReactNode }) => <code className="hash text-ink">{children}</code>;
 
@@ -135,6 +201,46 @@ export function AboutScreen() {
           epoch to <span className="font-semibold text-ink">cancel all</span>. A <span className="font-semibold text-ink">withdrawal</span> is a signed message the
           relay submits for you.
         </p>
+      </section>
+
+      <section aria-labelledby="key-h">
+        <h2 id="key-h" className="title border-b border-ink pb-2 text-[28px]">
+          Key to the plot
+        </h2>
+        <p className="mt-3 max-w-[80ch] text-[14.5px] leading-relaxed text-ink-2">
+          Every order on Trade and in the order book is drawn the same way. This one sells qETH from 3,500 down to a floor of 3,350 qUSD over two minutes; a
+          solver fills it at +1m 12s, when the curve meets the AMM at 3,410.
+        </p>
+        <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
+          <TideChart
+            start={3500}
+            floor={3350}
+            startTime={0}
+            endTime={120}
+            deadline={240}
+            nowMs={72_000}
+            market={3410}
+            fills={[{ t: 72, price: 3410 }]}
+            unit="qUSD"
+            axisLabel="qUSD per qETH"
+            nowLabel="filled at +1m 12s"
+            height={300}
+          />
+          <dl className="space-y-3 text-[14px]">
+            {KEY.map((k) => (
+              <div key={k.term} className="grid grid-cols-[44px_1fr] items-start gap-3 border-b border-rule pb-3">
+                <dt className="pt-0.5">
+                  <svg viewBox="0 0 44 18" className="h-[18px] w-[44px]" role="img" aria-label={k.term}>
+                    {k.mark}
+                  </svg>
+                </dt>
+                <dd>
+                  <span className="font-bold text-ink">{k.term}.</span> <span className="text-ink-2">{k.body}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </section>
 
       <section aria-labelledby="why-h">

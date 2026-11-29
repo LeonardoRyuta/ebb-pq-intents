@@ -66,6 +66,8 @@ export interface RecordedAttackRun {
   settlement: Address | null;
   attacker: Address | null;
   victim: Address | null;
+  /** ISO time the run finished, for display only */
+  ranAt: string | null;
   scenarios: RecordedScenario[];
   honestFill: { txHash: Hex | null; gasUsed: number | null } | null;
   summary: { refused: number; total: number; tokensMoved: string };
@@ -105,6 +107,7 @@ export function parseAttackRun(json: unknown): RecordedAttackRun | null {
     settlement: isAddr(j.settlement) ? lower(j.settlement) : null,
     attacker: isAddr(j.attacker) ? lower(j.attacker) : null,
     victim: isAddr(j.victim) ? lower(j.victim) : null,
+    ranAt: typeof j.ranAt === "string" && !Number.isNaN(Date.parse(j.ranAt)) ? j.ranAt : null,
     scenarios,
     honestFill:
       Object.keys(hf).length > 0

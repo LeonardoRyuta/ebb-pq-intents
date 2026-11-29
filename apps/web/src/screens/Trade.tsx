@@ -402,16 +402,19 @@ function CurvePreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing]);
 
+  // Totals of the buy token for the whole order (secondary line), and the plotted unit: qUSD per qETH.
   const bd = DECIMALS[buy];
   const sNum = Number(formatUnits(startBuy, bd));
   const eNum = Number(formatUnits(endBuy, bd));
-  const mkt =
-    market && sellAmount > 0n ? Number(formatUnits(sell === "qETH" ? (sellAmount * market) / E18 : (sellAmount * E18) / market, bd)) : undefined;
+  const sellNum = Number(formatUnits(sellAmount, DECIMALS[sell]));
+  const perQeth = (buyTotal: number) => (sell === "qETH" ? buyTotal / sellNum : sellNum / buyTotal);
+  const buyAt = (t: number) => sNum + (eNum - sNum) * Math.min(1, Math.max(0, (t - t0) / decay));
+  const mkt = market ? Number(market) / 1e6 : undefined;
   const nowMs = (t0 - lead + phase * (total + lead)) * 1000;
-  const frac = buy === "qETH" ? 4 : 2;
-  const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: frac, maximumFractionDigits: frac });
-  const perSec = decay > 0 ? (sNum - eNum) / decay : 0;
-  const ready = startBuy > 0n && endBuy > 0n;
+  const totFrac = buy === "qETH" ? 4 : 2;
+  const fmtTotal = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: totFrac, maximumFractionDigits: totFrac });
+  const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ready = startBuy > 0n && endBuy > 0n && sellNum > 0;
 
   return (
     <section aria-labelledby="curve-h">
@@ -421,12 +424,12 @@ function CurvePreview({
         sub={
           ready ? (
             <>
-              {buy} you receive for {amount || "0"} {sell}. Starts at <span className="fig text-ink">{fmt(sNum)}</span>, falls{" "}
-              <span className="fig text-ink">{perSec.toLocaleString("en-US", { maximumFractionDigits: buy === "qETH" ? 6 : 3 })}</span> a second, holds at{" "}
-              <span className="fig font-semibold text-ink">{fmt(eNum)}</span>. Fillable for {fmtDuration(total)}. A preview: nothing is posted until you sign.
+              Price in qUSD per qETH. In total, {amount || "0"} {sell} buys <span className="fig text-ink">{fmtTotal(sNum)}</span> {buy} at the start and{" "}
+              <span className="fig font-semibold text-ink">{fmtTotal(eNum)}</span> {buy} at the {sell === "qETH" ? "floor" : "ceiling"}. Fillable for{" "}
+              {fmtDuration(total)}. Preview only; nothing is posted until you sign.
             </>
           ) : (
-            "A preview: nothing is posted until you sign."
+            "Preview only; nothing is posted until you sign."
           )
         }
         aside={
@@ -438,14 +441,17 @@ function CurvePreview({
       <div className="mt-4">
         {ready ? (
           <TideChart
-            start={sNum}
-            floor={eNum}
+            start={perQeth(sNum)}
+            floor={perQeth(eNum)}
+            valueAt={(t) => perQeth(buyAt(t))}
+            reversed={sell === "qUSD"}
+            axisLabel="qUSD per qETH"
             startTime={t0}
             endTime={t0 + decay}
             deadline={t0 + total}
             nowMs={nowMs}
             market={mkt}
-            unit={buy}
+            unit="qUSD"
             nowLabel={phase <= 0.001 ? "signed" : `at +${fmtDuration(Math.max(0, nowMs / 1000 - t0))}`}
             format={fmt}
             viewWidth={1060}

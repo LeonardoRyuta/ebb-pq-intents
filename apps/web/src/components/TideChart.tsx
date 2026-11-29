@@ -21,6 +21,15 @@ export interface TideChartProps {
   viewWidth?: number;
   format?: (n: number) => string;
   className?: string;
+  /** Exact value at unix second `t`. Defaults to a straight line from start to floor. */
+  valueAt?: (t: number) => number;
+  /**
+   * Draw the value scale upside down. For a qUSD seller the price per qETH rises to a ceiling, which is the
+   * worse direction for them; reversing the scale keeps "worse" downward, so the curve still ebbs to its datum.
+   */
+  reversed?: boolean;
+  /** Caption for the value scale, e.g. "qUSD per qETH". Defaults to `unit`. */
+  axisLabel?: string;
 }
 
 
@@ -53,6 +62,9 @@ export function TideChart({
   format = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 }),
   className = "",
   viewWidth = 760,
+  valueAt,
+  reversed = false,
+  axisLabel,
 }: TideChartProps) {
   const id = useId().replace(/:/g, "");
   const H = height;
@@ -65,20 +77,24 @@ export function TideChart({
   const lead = Math.max(3, span * 0.05);
   const x0 = startTime - lead;
   const x1 = deadline;
-  const hi = Math.max(start, market ?? -Infinity);
-  const lo = Math.min(floor, market ?? Infinity);
+  const hi = Math.max(start, floor, market ?? -Infinity);
+  const lo = Math.min(start, floor, market ?? Infinity);
   const pad = Math.max((hi - lo) * 0.16, Math.abs(hi) * 0.002, 1e-9);
-  const y0 = lo - pad * 1.7;
-  const y1 = hi + pad * 1.1;
+  // Extra room on the datum side, so there is always deep water under the floor.
+  const y0 = lo - pad * (reversed ? 1.1 : 1.7);
+  const y1 = hi + pad * (reversed ? 1.7 : 1.1);
 
   const X = (t: number) => P.l + ((t - x0) / (x1 - x0)) * (right - P.l);
-  const Y = (v: number) => P.t + (1 - (v - y0) / (y1 - y0)) * (bottom - P.t);
+  const Y = (v: number) => {
+    const f = (v - y0) / (y1 - y0);
+    return P.t + (reversed ? f : 1 - f) * (bottom - P.t);
+  };
 
   const nowS = nowMs / 1000;
   const priceAt = (t: number) => {
     if (t >= endTime) return floor;
     if (t <= startTime) return start;
-    return start - (start - floor) * ((t - startTime) / (endTime - startTime));
+    return valueAt ? valueAt(t) : start - (start - floor) * ((t - startTime) / (endTime - startTime));
   };
   const level = priceAt(nowS);
   const nowX = Math.min(right, Math.max(P.l, X(Math.min(nowS, x1))));
@@ -100,12 +116,15 @@ export function TideChart({
   }
   const timeMajors = timeLines.filter((l) => l.major && l.t >= startTime);
   // The deadline gets its own label under the right edge, so a tick that lands on it isn't repeated.
-  const tickLabels = timeMajors.filter((l) => X(l.t) < right - 110);
+  const deadlineLabelW = `deadline +${fmtDuration(deadline - startTime)}`.length * 7.2 + 24;
+  const tickLabels = timeMajors.filter((l) => X(l.t) < right - deadlineLabelW);
   const priceMajors = priceLines.filter((l) => l.major);
   const pDigits = pMajor >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(pMajor)));
   const axisFmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: pDigits, maximumFractionDigits: pDigits });
 
-  const curve = `M ${X(x0)} ${Y(start)} L ${X(startTime)} ${Y(start)} L ${X(endTime)} ${datumY} L ${X(x1)} ${datumY}`;
+  // Sampled, so a curve that isn't a straight line in these units (a qUSD seller's price) is drawn as it is.
+  const samples = Array.from({ length: 49 }, (_, i) => startTime + ((endTime - startTime) * i) / 48);
+  const curve = `M ${X(x0)} ${Y(start)} ${samples.map((t) => `L ${X(t)} ${Y(priceAt(t))}`).join(" ")} L ${X(x1)} ${datumY}`;
 
   // The sounding is read off beside the lead, above the waterline: up and right of the point the curve is
   // always clear while it ebbs. Near the right edge it flips to the left, where the curve is flat at datum.
@@ -180,9 +199,9 @@ export function TideChart({
       })}
       <rect x={X(startTime)} y={bottom} width={right - X(startTime)} height="5" fill="none" stroke="var(--color-ink)" strokeWidth="1" />
       {priceMajors.map((l, i) => {
-        const ya = Y(l.v);
-        const yb = Math.max(P.t, Y(l.v + pMajor));
-        return i % 2 === 0 ? <rect key={`gl${l.v}`} x={P.l - 5} y={yb} width="5" height={Math.max(0, ya - yb)} fill="var(--color-ink)" /> : null;
+        const top = Math.max(P.t, Math.min(Y(l.v), Y(l.v + pMajor)));
+        const end = Math.min(bottom, Math.max(Y(l.v), Y(l.v + pMajor)));
+        return i % 2 === 0 ? <rect key={`gl${l.v}`} x={P.l - 5} y={top} width="5" height={Math.max(0, end - top)} fill="var(--color-ink)" /> : null;
       })}
       <rect x={P.l - 5} y={P.t} width="5" height={bottom - P.t} fill="none" stroke="var(--color-ink)" strokeWidth="1" />
 
@@ -198,11 +217,12 @@ export function TideChart({
           {l.t === startTime ? "0" : `+${fmtDuration(l.t - startTime)}`}
         </text>
       ))}
-      <text x={P.l - 10} y={bottom + 20} textAnchor="end" fontSize="11.5" fontWeight="600" fill="var(--color-ink-3)">
-        {unit}
+      <text x={P.l - 5} y={P.t - 8} textAnchor="start" fontSize="11.5" fontWeight="600" fill="var(--color-ink-2)">
+        {axisLabel ?? unit}
+        {reversed ? ", scale reversed" : ""}
       </text>
       <text x={X(endTime)} y={P.t - 8} textAnchor={X(endTime) > right - 90 ? "end" : "middle"} fontSize="11.5" fill="var(--color-ink-2)">
-        floor reached
+        {reversed ? "ceiling reached" : "floor reached"}
       </text>
       <text x={right} y={bottom + 20} textAnchor="end" fontSize="12" fontWeight="600" fill="var(--color-ink)">
         deadline +{fmtDuration(deadline - startTime)}
@@ -218,7 +238,7 @@ export function TideChart({
         </text>
       )}
       <text x={right - 6} y={datumY + 16} textAnchor="end" className="fig" fontSize="13" fontWeight="600" fill="var(--color-ink)">
-        floor {format(floor)} <tspan fontStyle="italic" fontWeight="400" fill="var(--color-ink-2)">datum</tspan>
+        {reversed ? "ceiling" : "floor"} {format(floor)} <tspan fontStyle="italic" fontWeight="400" fill="var(--color-ink-2)">datum</tspan>
       </text>
       {market !== undefined && (
         <text x={right - 6} y={Y(market) - 6} textAnchor="end" className="fig halo" fontSize="12.5" fill="var(--color-ink-2)">

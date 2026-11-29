@@ -256,14 +256,16 @@ function FocusChart({ row, cfg, mine }: { row: OrderRow; cfg: EbbConfig | undefi
   const fills = useEbb((s) => s.fills);
   const o = row.order;
   const v = orderView(o, cfg);
-  const num = (x: bigint) => Number(formatUnits(x, v.bd));
-  const mkt = market !== undefined ? num(v.sell === "qETH" ? (o.sellAmount * market) / 10n ** 18n : (o.sellAmount * 10n ** 18n) / market) : undefined;
-  const orderFills = fills.filter((f) => f.orderHash === row.orderHash).map((f) => ({ t: f.timestamp, price: num((f.buyAmount * o.sellAmount) / (f.sellFill || 1n)) }));
+  // Everything on the plot is qUSD per qETH; the total owed is the secondary line in the header.
+  const mkt = market !== undefined ? Number(market) / 1e6 : undefined;
+  const orderFills = fills
+    .filter((f) => f.orderHash === row.orderHash && f.sellFill > 0n)
+    .map((f) => ({ t: f.timestamp, price: v.priceOf((f.buyAmount * o.sellAmount) / f.sellFill) }));
   const { owed, phase, toFloor, left } = orderNumbers(row, now);
-  const frac = v.buyFrac;
-  const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: frac, maximumFractionDigits: frac });
+  const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const chartNow = isLive(row) ? now : Math.min(now, (orderFills[0]?.t ?? o.deadline) * 1000);
   const live = isLive(row);
+  const ceiling = v.sell === "qUSD";
 
   return (
     <section aria-label="Selected order">
@@ -279,24 +281,36 @@ function FocusChart({ row, cfg, mine }: { row: OrderRow; cfg: EbbConfig | undefi
           </p>
         </div>
         <div className="ml-auto text-right">
-          <p className="text-[12.5px] font-semibold text-ink-2">{live ? "Owed if filled now" : "Closed"}</p>
-          <p className={`fig text-[30px] font-semibold leading-none text-ink ${live ? "live" : ""}`}>
-            {fmtAmount(owed, v.bd, frac)} <span className="font-sans text-[14px] font-semibold not-italic text-ink-2">{v.buy}</span>
-          </p>
+          {live ? (
+            <>
+              <p className="fig live text-[30px] font-semibold leading-none text-ink">
+                {fmt(v.priceOf(owed))} <span className="font-sans text-[14px] font-semibold not-italic text-ink-2">qUSD per qETH now</span>
+              </p>
+              <p className="mt-1 text-[13px] text-ink-2">
+                <span className="fig">{fmtAmount(o.sellAmount, v.sd, v.sellFrac)}</span> {v.sell} for <span className="fig text-ink">{fmtAmount(owed, v.bd, v.buyFrac)}</span>{" "}
+                {v.buy} if filled now
+              </p>
+            </>
+          ) : (
+            <p className="text-[13px] font-semibold text-ink-2">Closed</p>
+          )}
         </div>
       </div>
       <div className="mt-3">
         <TideChart
-          start={num(o.startBuyAmount)}
-          floor={num(o.endBuyAmount)}
+          start={v.priceOf(o.startBuyAmount)}
+          floor={v.priceOf(o.endBuyAmount)}
+          valueAt={(t) => v.priceOf(decayedBuyAmountAtMs(o, t * 1000))}
+          reversed={ceiling}
+          axisLabel="qUSD per qETH"
           startTime={o.startTime}
           endTime={o.endTime}
           deadline={o.deadline}
           nowMs={chartNow}
           market={live ? mkt : undefined}
-          unit={v.buy}
+          unit="qUSD"
           fills={orderFills}
-          nowLabel={live ? (phase === "floor" ? "at floor" : phase === "pending" ? "not started" : "now") : "closed"}
+          nowLabel={live ? (phase === "floor" ? (ceiling ? "at ceiling" : "at floor") : phase === "pending" ? "not started" : "now") : "closed"}
           format={fmt}
           height={205}
         />
@@ -464,7 +478,7 @@ const OrderTr = memo(function OrderTr({
       </td>
       <td className="pr-4 pt-[11px]">
         <TideBar row={row} nowMs={now} className="min-w-[120px]" />
-        <div className="mt-0.5 whitespace-nowrap text-[12px] text-ink-2">{timeLeftLabel(phase, toFloor, left)}</div>
+        <div className="fig mt-0.5 whitespace-nowrap text-[13px] text-ink-2">{timeLeftLabel(phase, toFloor, left)}</div>
       </td>
       <td className="pr-3">
         <StatusChip status={row.status} funded={row.funded} />
@@ -546,22 +560,22 @@ function OrderPlate({
           <rect x="0.5" y="0.5" width={W - 1} height={H - 1} fill="none" stroke="var(--color-ink-3)" />
         </svg>
       </button>
-      <dl className="mt-2 grid grid-cols-3 gap-2 text-[12px] text-ink-2">
+      <dl className="mt-2 grid grid-cols-3 gap-2 text-[12px] text-ink-2" aria-label="Price, qUSD per qETH">
         <div>
           <dt>Start</dt>
-          <dd className="fig text-[14px] text-ink">{fmtAmount(start, v.bd, v.buyFrac)}</dd>
+          <dd className="fig text-[14px] text-ink">{px(v.priceOf(start))}</dd>
         </div>
         <div>
           <dt>{live ? "Now" : "Closed"}</dt>
-          <dd className="fig live text-[14px] font-semibold text-magenta">{live ? fmtAmount(owed, v.bd, v.buyFrac) : "–"}</dd>
+          <dd className="fig live text-[14px] font-semibold text-magenta">{live ? px(v.priceOf(owed)) : "–"}</dd>
         </div>
         <div className="text-right">
-          <dt>Floor</dt>
-          <dd className="fig text-[14px] text-ink">{fmtAmount(o.endBuyAmount, v.bd, v.buyFrac)}</dd>
+          <dt>{v.sell === "qETH" ? "Floor" : "Ceiling"}</dt>
+          <dd className="fig text-[14px] text-ink">{px(v.priceOf(o.endBuyAmount))}</dd>
         </div>
       </dl>
       <div className="mt-2 flex items-center justify-between text-[12.5px] text-ink-2">
-        <span>{timeLeftLabel(phase, toFloor, left)}</span>
+        <span className="fig text-[13px]">{timeLeftLabel(phase, toFloor, left)}</span>
         {mine && live && (
           <label className="inline-flex items-center gap-2 font-semibold text-ink">
             <input type="checkbox" checked={selected} onChange={onToggle} className="size-4 accent-[var(--color-ink)]" />
@@ -739,5 +753,6 @@ function SolverLog() {
   );
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const px = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** The most recent order of any status, so the chart has something to show when the filter is empty. */
 const latest = (orders: ReadonlyMap<Hex, OrderRow>): OrderRow | undefined => [...orders.values()].sort((a, b) => b.createdAt - a.createdAt)[0];
