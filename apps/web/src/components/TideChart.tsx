@@ -8,24 +8,35 @@ export interface TideChartProps {
   startTime: number;
   endTime: number;
   deadline: number;
-  /** unix ms where the "now" marker and the water level sit */
+  /** unix ms where the sounding line and the water level sit */
   nowMs: number;
   /** Reference AMM price, same units */
   market?: number;
   unit: string;
   fills?: { t: number; price: number }[];
-  /** Label for the "now" pill */
+  /** Label above the sounding figure */
   nowLabel?: string;
   height?: number;
+  /** Width of the drawing in user units; wider plots keep their type at a readable size */
+  viewWidth?: number;
   format?: (n: number) => string;
   className?: string;
 }
 
-const W = 760;
+
+/** 1, 2 or 5 times a power of ten, giving about `target` divisions of `range`. */
+function niceStep(range: number, target: number) {
+  const raw = range / Math.max(1, target);
+  const mag = 10 ** Math.floor(Math.log10(raw || 1));
+  const n = raw / mag;
+  return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
+}
+const TIME_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
 
 /**
- * The decay curve as a tide: the water surface sits at the price owed right now and ebbs
- * from the start price to the maker's floor. Above the waterline is price already given up.
+ * The decay curve drawn like a tide plot on graph paper. The water stands at the price owed right now and
+ * drains as the order ebbs. The floor is chart datum: the water never goes below it. "Now" is a sounding
+ * line dropped to the curve and read off in italic, the way charts print depths. Fills are position fixes.
  */
 export function TideChart({
   start,
@@ -41,22 +52,27 @@ export function TideChart({
   height = 300,
   format = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 }),
   className = "",
+  viewWidth = 760,
 }: TideChartProps) {
   const id = useId().replace(/:/g, "");
   const H = height;
-  const P = { l: 14, r: 14, t: 34, b: 34 };
+  const W = viewWidth;
+  const P = { l: 66, r: 14, t: 30, b: 42 };
+  const right = W - P.r;
+  const bottom = H - P.b;
+
   const span = Math.max(1, deadline - startTime);
-  const lead = Math.max(4, span * 0.06);
+  const lead = Math.max(3, span * 0.05);
   const x0 = startTime - lead;
   const x1 = deadline;
   const hi = Math.max(start, market ?? -Infinity);
   const lo = Math.min(floor, market ?? Infinity);
-  const pad = Math.max((hi - lo) * 0.18, hi * 0.002);
-  const y0 = lo - pad * 2.4; // deep water below the floor, so low tide still reads as water
-  const y1 = hi + pad * 0.9;
+  const pad = Math.max((hi - lo) * 0.16, Math.abs(hi) * 0.002, 1e-9);
+  const y0 = lo - pad * 1.7;
+  const y1 = hi + pad * 1.1;
 
-  const X = (t: number) => P.l + ((t - x0) / (x1 - x0)) * (W - P.l - P.r);
-  const Y = (v: number) => P.t + (1 - (v - y0) / (y1 - y0)) * (H - P.t - P.b);
+  const X = (t: number) => P.l + ((t - x0) / (x1 - x0)) * (right - P.l);
+  const Y = (v: number) => P.t + (1 - (v - y0) / (y1 - y0)) * (bottom - P.t);
 
   const nowS = nowMs / 1000;
   const priceAt = (t: number) => {
@@ -65,114 +81,172 @@ export function TideChart({
     return start - (start - floor) * ((t - startTime) / (endTime - startTime));
   };
   const level = priceAt(nowS);
-  const nowX = Math.min(W - P.r, Math.max(P.l, X(Math.min(nowS, x1))));
+  const nowX = Math.min(right, Math.max(P.l, X(Math.min(nowS, x1))));
   const levelY = Y(level);
-  const bottom = H - P.b;
+  const datumY = Y(floor);
 
-  const curve = `M ${X(x0)} ${Y(start)} L ${X(startTime)} ${Y(start)} L ${X(endTime)} ${Y(floor)} L ${X(x1)} ${Y(floor)}`;
-
-  // Wavy waterline, wider than the chart so the swell can slide sideways.
-  const amp = 3.2;
-  const wl = 48;
-  let wave = `M ${-60} ${levelY}`;
-  for (let x = -60; x <= W + 60; x += wl / 2) {
-    const up = Math.round(x / (wl / 2)) % 2 === 0;
-    wave += ` Q ${x + wl / 4} ${levelY + (up ? -amp : amp)} ${x + wl / 2} ${levelY}`;
+  // Graph paper: price lines on a 1-2-5 step, time lines on a clock step.
+  const pMajor = niceStep(y1 - y0, 5);
+  const pMinor = pMajor / 5;
+  const priceLines: { v: number; major: boolean }[] = [];
+  for (let v = Math.ceil(y0 / pMinor) * pMinor; v <= y1 + 1e-9; v += pMinor) {
+    priceLines.push({ v, major: Math.abs(v / pMajor - Math.round(v / pMajor)) < 1e-6 });
   }
-  wave += ` L ${W + 60} ${bottom} L -60 ${bottom} Z`;
+  const tMajor = TIME_STEPS.find((s) => span / s <= 8) ?? 7200;
+  const tMinor = tMajor / (tMajor % 5 === 0 ? 5 : tMajor >= 2 ? 2 : 1);
+  const timeLines: { t: number; major: boolean }[] = [];
+  for (let t = startTime - Math.floor(lead / tMinor) * tMinor; t <= x1 + 1e-9; t += tMinor) {
+    timeLines.push({ t, major: Math.abs((t - startTime) / tMajor - Math.round((t - startTime) / tMajor)) < 1e-6 });
+  }
+  const timeMajors = timeLines.filter((l) => l.major && l.t >= startTime);
+  // The deadline gets its own label under the right edge, so a tick that lands on it isn't repeated.
+  const tickLabels = timeMajors.filter((l) => X(l.t) < right - 110);
+  const priceMajors = priceLines.filter((l) => l.major);
+  const pDigits = pMajor >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(pMajor)));
+  const axisFmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: pDigits, maximumFractionDigits: pDigits });
 
-  const ticks: { t: number; label: string; sub: string }[] = [
-    { t: startTime, label: "start", sub: "+0s" },
-    { t: endTime, label: "floor reached", sub: `+${fmtDuration(endTime - startTime)}` },
-    { t: deadline, label: "deadline", sub: `+${fmtDuration(deadline - startTime)}` },
-  ];
+  const curve = `M ${X(x0)} ${Y(start)} L ${X(startTime)} ${Y(start)} L ${X(endTime)} ${datumY} L ${X(x1)} ${datumY}`;
 
-  const pillW = Math.max(96, (nowLabel.length + format(level).length) * 7.4 + 34);
-  const pillX = Math.min(W - P.r - pillW, Math.max(P.l, nowX - pillW / 2));
+  // The sounding is read off beside the lead, above the waterline: up and right of the point the curve is
+  // always clear while it ebbs. Near the right edge it flips to the left, where the curve is flat at datum.
+  const soundText = format(level);
+  const labelW = Math.max(nowLabel.length * 6.6, soundText.length * 9.6 + unit.length * 6.6 + 10);
+  const flip = nowX + 12 + labelW > right;
+  const lx = flip ? nowX - 10 : nowX + 10;
+  const anchor = flip ? "end" : "start";
+  const ly = Math.max(P.t + 34, levelY - 12);
+  // The start label sits on the plateau; while the sounding reads off right beside it, the sounding says the same thing.
+  const startLabelW = (format(start).length + 6) * 7.2;
+  const showStart = flip || nowX - 10 > X(startTime) + startLabelW || ly - 30 > Y(start);
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className={`block h-auto w-full ${className}`}
+      className={`block h-auto w-full select-none ${className}`}
       role="img"
-      aria-label={`Decay curve from ${format(start)} to a floor of ${format(floor)} ${unit}. Owed now: ${format(level)}.`}
+      aria-label={`Decay curve from ${format(start)} to a floor of ${format(floor)} ${unit}. Owed now: ${format(level)} ${unit}.`}
     >
       <defs>
-        <linearGradient id={`water-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--color-tide)" stopOpacity="0.55" />
-          <stop offset="35%" stopColor="var(--color-tide)" stopOpacity="0.26" />
-          <stop offset="100%" stopColor="var(--color-tide-deep)" stopOpacity="0.12" />
-        </linearGradient>
-        <clipPath id={`clip-${id}`}>
-          <rect x={P.l} y={P.t - 6} width={W - P.l - P.r} height={bottom - P.t + 6} rx="6" />
+        <clipPath id={`plot-${id}`}>
+          <rect x={P.l} y={P.t} width={right - P.l} height={bottom - P.t} />
+        </clipPath>
+        <clipPath id={`past-${id}`}>
+          <rect x="0" y="0" width={nowX} height={H} />
         </clipPath>
       </defs>
 
-      {/* horizontal guides */}
-      {[0.25, 0.5, 0.75].map((f) => (
-        <line key={f} x1={P.l} x2={W - P.r} y1={P.t + f * (bottom - P.t)} y2={P.t + f * (bottom - P.t)} stroke="var(--color-line)" strokeDasharray="2 5" />
-      ))}
+      <rect x={P.l} y={P.t} width={right - P.l} height={bottom - P.t} fill="var(--color-sheet)" />
 
-      <g clipPath={`url(#clip-${id})`}>
-        <g className="swell">
-          <path d={wave} fill={`url(#water-${id})`} />
-          <path d={wave.split(" L ")[0]} fill="none" stroke="var(--color-tide-bright)" strokeOpacity="0.85" strokeWidth="1.6" />
-        </g>
+      <g clipPath={`url(#plot-${id})`}>
+        {/* water: shallow above datum, deeper below it */}
+        <rect x={P.l} y={Math.min(levelY, datumY)} width={right - P.l} height={Math.max(0, datumY - levelY)} fill="var(--color-shoal)" />
+        <rect x={P.l} y={datumY} width={right - P.l} height={bottom - datumY} fill="var(--color-shoal-deep)" opacity="0.7" />
+
+        {/* graph paper, drawn over the water so the squares read through it */}
+        {timeLines.map((l) => (
+          <line key={`t${l.t}`} x1={X(l.t)} x2={X(l.t)} y1={P.t} y2={bottom} stroke={l.major ? "var(--color-grid-major)" : "var(--color-grid)"} strokeWidth="1" opacity={l.major ? 0.9 : 0.75} />
+        ))}
+        {priceLines.map((l) => (
+          <line key={`p${l.v}`} x1={P.l} x2={right} y1={Y(l.v)} y2={Y(l.v)} stroke={l.major ? "var(--color-grid-major)" : "var(--color-grid)"} strokeWidth="1" opacity={l.major ? 0.9 : 0.75} />
+        ))}
+
+        {/* waterline */}
+        <line x1={P.l} x2={right} y1={levelY} y2={levelY} stroke="var(--color-ink-2)" strokeWidth="1" />
+
+        {/* market reference: a leading line */}
+        {market !== undefined && (
+          <line x1={P.l} x2={right} y1={Y(market)} y2={Y(market)} stroke="var(--color-ink-2)" strokeWidth="1.2" strokeDasharray="8 3 2 3" />
+        )}
+
+        {/* chart datum */}
+        <line x1={P.l} x2={right} y1={datumY} y2={datumY} stroke="var(--color-ink)" strokeWidth="1.5" />
+
+        {/* the curve: elapsed solid, still to come dashed */}
+        <path d={curve} fill="none" stroke="var(--color-ink-3)" strokeWidth="1.5" strokeDasharray="5 4" />
+        <path d={curve} fill="none" stroke="var(--color-ink)" strokeWidth="2.4" strokeLinejoin="round" clipPath={`url(#past-${id})`} />
+
+        {/* floor reached */}
+        <line x1={X(endTime)} x2={X(endTime)} y1={P.t} y2={bottom} stroke="var(--color-ink-3)" strokeWidth="1" strokeDasharray="2 3" />
       </g>
 
-      {/* floor */}
-      <line x1={P.l} x2={W - P.r} y1={Y(floor)} y2={Y(floor)} stroke="var(--color-bad)" strokeOpacity="0.55" strokeDasharray="5 5" />
-      <text x={W - P.r - 4} y={Y(floor) + 15} textAnchor="end" className="num" fontSize="11.5" fill="var(--color-bad)" fillOpacity="0.9">
-        floor {format(floor)}
+      {/* plot frame */}
+      <rect x={P.l} y={P.t} width={right - P.l} height={bottom - P.t} fill="none" stroke="var(--color-ink)" strokeWidth="1" />
+
+      {/* graduated neatline: alternating bars per major division, like a chart border */}
+      {timeMajors.map((l, i) => {
+        const xa = X(l.t);
+        const xb = Math.min(right, X(l.t + tMajor));
+        return i % 2 === 0 ? <rect key={`gb${l.t}`} x={xa} y={bottom} width={Math.max(0, xb - xa)} height="5" fill="var(--color-ink)" /> : null;
+      })}
+      <rect x={X(startTime)} y={bottom} width={right - X(startTime)} height="5" fill="none" stroke="var(--color-ink)" strokeWidth="1" />
+      {priceMajors.map((l, i) => {
+        const ya = Y(l.v);
+        const yb = Math.max(P.t, Y(l.v + pMajor));
+        return i % 2 === 0 ? <rect key={`gl${l.v}`} x={P.l - 5} y={yb} width="5" height={Math.max(0, ya - yb)} fill="var(--color-ink)" /> : null;
+      })}
+      <rect x={P.l - 5} y={P.t} width="5" height={bottom - P.t} fill="none" stroke="var(--color-ink)" strokeWidth="1" />
+
+      {/* price scale */}
+      {priceMajors.map((l) => (
+        <text key={`pl${l.v}`} x={P.l - 10} y={Y(l.v) + 4} textAnchor="end" className="fig" fontSize="12" fill="var(--color-ink-2)">
+          {axisFmt(l.v)}
+        </text>
+      ))}
+      {/* time scale */}
+      {tickLabels.map((l) => (
+        <text key={`tl${l.t}`} x={X(l.t)} y={bottom + 20} textAnchor={X(l.t) > right - 30 ? "end" : "middle"} className="fig" fontSize="12" fill="var(--color-ink-2)">
+          {l.t === startTime ? "0" : `+${fmtDuration(l.t - startTime)}`}
+        </text>
+      ))}
+      <text x={P.l - 10} y={bottom + 20} textAnchor="end" fontSize="11.5" fontWeight="600" fill="var(--color-ink-3)">
+        {unit}
+      </text>
+      <text x={X(endTime)} y={P.t - 8} textAnchor={X(endTime) > right - 90 ? "end" : "middle"} fontSize="11.5" fill="var(--color-ink-2)">
+        floor reached
+      </text>
+      <text x={right} y={bottom + 20} textAnchor="end" fontSize="12" fontWeight="600" fill="var(--color-ink)">
+        deadline +{fmtDuration(deadline - startTime)}
+      </text>
+      <text x={X(startTime)} y={bottom + 36} textAnchor="middle" fontSize="11.5" fill="var(--color-ink-2)">
+        signed
       </text>
 
-      {/* market reference */}
+      {/* labels on the plot */}
+      {showStart && (
+        <text x={X(startTime) + 4} y={Y(start) - 7} className="fig halo" fontSize="13" fill="var(--color-ink)">
+          start {format(start)}
+        </text>
+      )}
+      <text x={right - 6} y={datumY + 16} textAnchor="end" className="fig" fontSize="13" fontWeight="600" fill="var(--color-ink)">
+        floor {format(floor)} <tspan fontStyle="italic" fontWeight="400" fill="var(--color-ink-2)">datum</tspan>
+      </text>
       {market !== undefined && (
-        <>
-          <line x1={P.l} x2={W - P.r} y1={Y(market)} y2={Y(market)} stroke="var(--color-mist)" strokeOpacity="0.6" strokeDasharray="1 4" strokeWidth="1.5" />
-          <text x={P.l + 6} y={Y(market) - 6} className="num" fontSize="11.5" fill="var(--color-mist)">
-            AMM {format(market)}
-          </text>
-        </>
+        <text x={right - 6} y={Y(market) - 6} textAnchor="end" className="fig halo" fontSize="12.5" fill="var(--color-ink-2)">
+          AMM {format(market)}
+        </text>
       )}
 
-      {/* the curve: future dashed, elapsed solid */}
-      <path d={curve} fill="none" stroke="var(--color-mist)" strokeOpacity="0.55" strokeWidth="1.5" strokeDasharray="4 4" />
-      <clipPath id={`past-${id}`}>
-        <rect x="0" y="0" width={nowX} height={H} />
-      </clipPath>
-      <path d={curve} fill="none" stroke="var(--color-foam)" strokeWidth="2.2" clipPath={`url(#past-${id})`} strokeLinejoin="round" />
-      <text x={X(startTime) + 6} y={Y(start) - 8} className="num" fontSize="11.5" fill="var(--color-foam)" fillOpacity="0.8">
-        start {format(start)}
-      </text>
-
+      {/* fills: position fixes on the curve */}
       {fills.map((f, i) => (
-        <circle key={i} cx={X(f.t)} cy={Y(f.price)} r="4.5" fill="var(--color-ok)" stroke="var(--color-abyss)" strokeWidth="2" />
+        <g key={i}>
+          <circle cx={X(f.t)} cy={Y(f.price)} r="6" fill="var(--color-sheet)" stroke="var(--color-fix)" strokeWidth="1.8" />
+          <circle cx={X(f.t)} cy={Y(f.price)} r="1.8" fill="var(--color-fix)" />
+        </g>
       ))}
 
-      {/* now */}
-      <line x1={nowX} x2={nowX} y1={P.t - 4} y2={bottom} stroke="var(--color-moon)" strokeWidth="1.5" />
-      <circle cx={nowX} cy={levelY} r="5" fill="var(--color-moon)" stroke="var(--color-abyss)" strokeWidth="2.5" />
-      <g transform={`translate(${pillX}, 4)`}>
-        <rect width={pillW} height="22" rx="11" fill="var(--color-moon)" />
-        <text x={pillW / 2} y="15" textAnchor="middle" className="num" fontSize="12" fontWeight="600" fill="var(--color-moon-ink)">
-          {nowLabel} · {format(level)}
-        </text>
-      </g>
-
-      {/* time axis */}
-      {ticks.map((tk, i) => {
-        const x = X(tk.t);
-        const anchor = i === ticks.length - 1 ? "end" : i === 0 ? "start" : "middle";
-        return (
-          <g key={tk.label}>
-            <line x1={x} x2={x} y1={bottom} y2={bottom + 5} stroke="var(--color-line-strong)" />
-            <text x={x + (anchor === "start" ? -2 : 0)} y={bottom + 19} textAnchor={anchor} fontSize="11.5" fill="var(--color-mist)">
-              {tk.label} <tspan fill="var(--color-haze)">{tk.sub}</tspan>
-            </text>
-          </g>
-        );
-      })}
+      {/* the sounding */}
+      <line x1={nowX} x2={nowX} y1={P.t} y2={levelY} stroke="var(--color-magenta)" strokeWidth="1.5" />
+      <path d={`M ${nowX - 3.5} ${levelY - 9} L ${nowX + 3.5} ${levelY - 9} L ${nowX + 2} ${levelY} L ${nowX - 2} ${levelY} Z`} fill="var(--color-magenta)" />
+      <path d={`M ${P.l - 5} ${levelY} l -7 -4.5 v 9 Z`} fill="var(--color-magenta)" />
+      <text className="halo" x={lx} y={ly - 21} textAnchor={anchor} fontSize="11.5" fontWeight="600" fill="var(--color-magenta)">
+        {nowLabel}
+      </text>
+      <text x={lx} y={ly} textAnchor={anchor} className="fig halo" fontSize="19" fontStyle="italic" fontWeight="600" fill="var(--color-magenta)">
+        {soundText}
+        <tspan fontSize="12" fontStyle="normal" fontWeight="600" dx="4" fill="var(--color-ink-2)">
+          {unit}
+        </tspan>
+      </text>
     </svg>
   );
 }

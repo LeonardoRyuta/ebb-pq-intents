@@ -23,6 +23,6 @@ export function orderNumbers(row: OrderRow, nowMs: number) {
 export function timeLeftLabel(phase: string, toFloor: number, left: number) {
   if (phase === "done") return "–";
   if (phase === "ebbing") return `floor in ${fmtDuration(toFloor)}`;
-  if (phase === "floor") return `at floor · ${fmtDuration(left)} left`;
-  return "starting";
+  if (phase === "floor") return `at floor, ${fmtDuration(left)} left`;
+  return "not started";
 }

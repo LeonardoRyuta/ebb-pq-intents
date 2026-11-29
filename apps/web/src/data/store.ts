@@ -3,7 +3,6 @@
  * `useEbb(selector)`; nothing else talks to the client for streaming data.
  */
 import { useSyncExternalStore } from "react";
-import { emitPulse } from "../lib/pulse";
 import { ebb, selectClient } from "./client";
 import type { EbbConfig, EbbEvent, FillEvent, Hex, MarketTick, OrderRow, SolverLogEvent, WindowEvent } from "./types";
 
@@ -44,7 +43,6 @@ function apply(e: EbbEvent) {
       if (state.fills.some((f) => f.txHash === e.data.txHash)) return;
       const fills = [e.data, ...state.fills].sort((a, b) => b.timestamp - a.timestamp).slice(0, 60);
       set({ fills, lastFill: e.data });
-      if (state.status === "ready") emitPulse({ kind: "fill" });
       break;
     }
     case "solver":
