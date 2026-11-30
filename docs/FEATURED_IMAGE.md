@@ -4,7 +4,7 @@
 
 | File | Size | Use |
 |---|---|---|
-| [`assets/featured.png`](assets/featured.png) | 1920×1080 (16:9) | The project form's featured image, and the README header |
+| [`assets/featured.png`](assets/featured.png) | 1920×1080 (16:9) | The project form's featured image |
 | [`assets/featured-4k.png`](assets/featured-4k.png) | 3840×2160 | Covers render at 3840×2160 (R1), so upload this one if the form accepts it |
 | [`assets/featured.html`](assets/featured.html) | — | The source: HTML + inline SVG |
 

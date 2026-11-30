@@ -47,7 +47,7 @@ The false claim. We had written, in the docs and in test names, that rotating yo
 
 The processes that didn't stop. I asked for a pause one evening. The agents had started the relay, solvers and the Vite dev server for testing, and those kept running overnight. On Windows, stopping the parent shell leaves the `node.exe` children alive, still holding the relay and web ports. We added `scripts/dev/stop.ps1` (`d13804d`), which finds them by command line. TODO(Leo: voice check)
 
-The README that only worked for us. The fresh-clone tester found the `register` command, the faucet instructions, the port overrides, the mock/live auto-switch, the requirements, the reproduction path, the Attack console numbering and the unfunded-order behaviour all missing or wrong (`edcdec3`).
+The README that only worked for us. The fresh-clone tester found the `register` command, the faucet instructions, the port overrides, the mock/live auto-switch, the requirements, the reproduction path, the numbering on the attack page (now the Drill) and the unfunded-order behaviour all missing or wrong (`edcdec3`).
 
 "AI slop", twice. I looked at the first web UI and the first docs and called them AI slop. The UI went back for a redesign and the docs were rewritten: shorter, plainer, no marketing. I read the rewrite and said it was AI slop trying not to be AI slop. That one was harder to fix, because the words were fine; it was the shape. So an agent went and researched why, and wrote up three directions ([`docs/voice/VOICE_OPTIONS.md`](docs/voice/VOICE_OPTIONS.md)). I picked the drill-report README, a tide-table for the auction, and these first-person notes. No check in the pipeline would have caught that. TODO(Leo: voice check)
 

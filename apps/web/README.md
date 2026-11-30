@@ -35,7 +35,7 @@ Every ML-DSA-87 signature (order, cancel, epoch, withdraw) comes from the signer
 - **QoreX** (`QorexPqcSigner`, `window.qorex.native.signArbitrary`, QoreX 0.4.0+). The key never leaves the wallet. The SDK's
   parsing of the QoreX answer is provisional until the format probe is done, so the app verifies each order signature
   against the on-chain key before posting it and says so clearly if it doesn't match.
-- **Demo signer (local test key)**, for recording the demo. It loads a throwaway testnet key from the JSON file written by
+- **Demo key** ("Demo key file" in the signer dialog), for recording the demo. It loads a throwaway testnet key from the JSON file written by
   `ebb account export-demo-key <name>`:
   `{ "address": "0x…", "secretKey": "0x<4896-byte ML-DSA-87 secret key>", "cosmosChainId": "qorechain-diana" }`.
   It is refused off testnet (9800 / qorechain-diana) and refused unless a probe signature verifies against the key

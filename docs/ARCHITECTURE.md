@@ -185,7 +185,7 @@ The relay uses the same `WindowedSender`, with `allowedTargets = [settlement]`, 
 
 ### 2.5 Unfunded orders ("Awaiting deposit")
 
-The relay accepts a correctly signed order even if the maker hasn't deposited, because the deposit may come right after. For each order it derives `funded = balanceOf(maker, sellToken) ≥ unfilled remainder`, comparing each order on its own rather than summing across the maker's orders. The flag is re-evaluated on every `Deposited`, `Withdrawn` and `Filled` log that touches that maker and token, and each change goes out as SSE `event: order` with `type: "funding"`. `GET /orders` returns it, solvers skip unfunded orders so they don't waste a tx on a fill that would revert `InsufficientBalance`, and the web order book shows an "Awaiting deposit" chip.
+The relay accepts a correctly signed order even if the maker hasn't deposited, because the deposit may come right after. For each order it derives `funded = balanceOf(maker, sellToken) ≥ unfilled remainder`, comparing each order on its own rather than summing across the maker's orders. The flag is re-evaluated on every `Deposited`, `Withdrawn` and `Filled` log that touches that maker and token, and each change goes out as SSE `event: order` with `type: "funding"`. `GET /orders` returns it, solvers skip unfunded orders so they don't waste a tx on a fill that would revert `InsufficientBalance`, and the web order book shows an "awaiting deposit" status pill.
 
 The contract checks the balance at fill time regardless. The flag saves solvers gas; it is not a security check.
 
