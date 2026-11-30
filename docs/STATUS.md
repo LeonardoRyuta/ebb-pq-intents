@@ -12,7 +12,7 @@
 ## Waiting on Leo
 1. Public links for the two QCAI reports, if the dashboard offers them (AUDIT.md TODOs).
 2. QoreX `signArbitrary` probe (`TODO(qorex-probe)`).
-3. Video recording (script and shot list: docs/VIDEO.md; demo key: `~/.config/ebb/maker2.demo.json`, delete after).
+3. Video: footage recorded (`video-out/ebb-demo-full.webm`, 2:48, silent; timings in docs/VIDEO.md). Leo records the voice-over and uploads; delete `~/.config/ebb/maker2.demo.json` after.
 4. Voice check: the `TODO(Leo: voice check)` lines in AI_USAGE.md and docs/VIDEO.md.
 5. Registration confirmation on build.qorechain.io.
 6. Submission: the `TODO(Leo)` fields in docs/SUBMISSION.md and AI_USAGE.md, then the form.

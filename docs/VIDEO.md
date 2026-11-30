@@ -1,14 +1,16 @@
 # Demo video: script and shot list
 
-Spoken length about 2:35 to 2:50, hard limit 3:00. Upload to YouTube (unlisted is fine) and paste the URL into the form.
+Footage 2:48, hard limit 3:00. Upload to YouTube (unlisted is fine) and paste the URL into the form.
 
 Leo reads the voice-over. It is written in short spoken sentences at about 140 words a minute, with room to pause. Every number in it comes from the README, the tests or `deployments/`; don't improvise figures. Before recording, re-check the test count (256 today).
 
 ## Script
 
-### 0:00 to 0:25, cold open
+The timings below are the recorded footage: `video-out/ebb-demo-full.webm` (2:48, 1920×1080, 30 fps, silent), recorded 2026-11-30 against the live testnet deployment. The same shots are also in `video-out/` as numbered clips. Talk over the full file, or cut the clips in an editor.
 
-Picture: the Drill page, already replaying, no title card. The rows come back one by one; each stamps REFUSED. Hold on the tally at the end: 16/16 refused, 0 tokens moved.
+### 0:00 to 0:20, cold open (clip 01)
+
+Picture: the Drill page, no title card. Replay starts at 0:01; the rows come back one by one and each stamps REFUSED. At 0:11 the page scrolls back up and holds on the tally: 16/16 refused, 0 tokens moved, "Testnet drill · 2026-11-28 23:33 UTC · not a real incident".
 
 > Twenty-three thirty-three UTC, QoreChain testnet.
 >
@@ -20,9 +22,9 @@ Picture: the Drill page, already replaying, no title card. The rows come back on
 >
 > This is Ebb, and how we got to zero.
 
-### 0:25 to 0:45, what was at stake
+### 0:20 to 0:39, what was at stake (clip 02)
 
-Picture: the README diagram. Highlight the settlement contract, then `pqcVerify`.
+Picture: the README on GitHub. At 0:22 it scrolls to "How it works"; at 0:26 the diagram opens full width (maker, relay, solvers, EbbSettlement, with `pqcKeyStatus` and `pqcVerify` on the right) and holds.
 
 > Ebb is a Dutch-auction exchange for intents. You don't send the trade. You sign an order, and a solver sends it later.
 >
@@ -30,25 +32,29 @@ Picture: the README diagram. Highlight the settlement contract, then `pqcVerify`
 >
 > Your trading funds wait in the settlement contract. In your wallet, a stolen key would just call transfer.
 
-### 0:45 to 1:35, an honest trade
+### 0:39 to 1:29, an honest trade (clip 03, real time)
 
-Picture: Trade. The card: You sell 1 qETH, You receive at least 3,000 qUSD, Start price 3,400, Duration 1m. The ebb bar steps the live price toward the floor, with the AMM tick and the countdown (0:45). Click "Sign order"; the dialog shows the exact text to be signed (0:58). Sign, then approve the QoreX prompt (1:03). Order book: the order sits on a lime left edge and its price falls; the solver window chip shows the solver's window (1:10). The fill lands; the row turns "filled" and a tile appears under Recent fills (1:22). Explorer tab: the fill tx, "Authorised by a PQC window" (1:28).
+Picture: Trade, signed in with the demo key (header chips "QoreChain testnet" and "Demo key"). The card: You sell 1 qETH, You receive at least 3,000.00 qUSD, Start price 3400, Duration 1m, "Vault 1.100 qETH". The ebb bar counts down from 3,400 (0:39). The cursor clicks "Sign order" (0:45), and the dialog shows the exact text: `qorechain-msg-v1|qorechain-diana|`, `Ebb order v1`, chain, settlement, order hash. "Sign" at 0:51. The order appears at the top of the book on a lime edge, status "open", its price falling (0:53). Solver1 fills it at 1:21, 30 s after signing: the row turns "filled" at 3,173.33 and a tile appears under Recent fills (1.00 qETH). The vault is now 0.100 qETH, so the button reads "Deposit qETH".
 
 > Here's an honest trade. Sell one qETH. Start at thirty-four hundred qUSD, fall to three thousand over one minute.
 >
-> This is the exact text QoreX will sign. Chain, settlement, order hash. You can read all of it.
+> This is the exact text I'm signing. Chain, settlement, order hash. You can read all of it.
 >
 > I sign. One ML-DSA signature. No transaction, no gas.
 >
 > The price ebbs. The solver is watching the AMM.
 >
-> There. Once the price is under what the AMM pays, the solver fills, with gas from its own window.
->
+> There. Once the price is under what the AMM pays, the solver fills, with gas from its own window. Thirty-one seventy-three.
+
+### 1:29 to 1:37, the fill on the explorer (clip 04)
+
+Picture: the dashboard explorer on Testnet, tx `0x95d824ac…d2bd` ([full hash](https://dashboard.qorechain.io/explorer/tx/0x95d824ac21a8219633997fcd6233b45185df9d111ca050c8014e372de145d2bd)), SUCCESS, sent to the settlement `0x0c2d…5955`, with the panel "Authorised by a PQC window".
+
 > On the explorer, the fill was authorised by the solver's post-quantum window.
 
-### 1:35 to 2:15, fourteen, then sixteen
+### 1:37 to 2:13, fourteen, then sixteen (clips 05 to 07)
 
-Picture: back to the Drill, rows 15 and 16 expanded (credit an unregistered address; fill to an unregistered recipient), both REFUSED with `PqcKeyNotProven` (1:35). Cut to `docs/AUDIT.md`, the "M-1 before and after" table: 14/16 on the left, 16/16 on the right (1:50). Then the explorer page of row 2, `0xd8cd8344…5ff1`, reverted with `BadSignatureLength()` (2:05).
+Picture: the Drill again. Row 15 (credit an internal balance to an unregistered address) expands at 1:38 and row 16 (fill an order whose recipient is an unregistered address) at 1:41. Both are REFUSED with `PqcKeyNotProven(0xcc15…5A50)`, each with its mined, reverted tx. Cut to `docs/AUDIT.md` on GitHub, "M-1 before and after, on testnet": 14/16 refused on the left, "16/16 refused, 0 tokens moved" on the right (1:52). Then the explorer page of drill row 2, `0xd8cd8344…5ff1`: FAILED, again with the "Authorised by a PQC window" panel (2:05).
 
 > The two that got through on the first run were the same mistake.
 >
@@ -62,49 +68,52 @@ Picture: back to the Drill, rows 15 and 16 expanded (credit an unregistered addr
 >
 > Every refusal is a reverted transaction on testnet. You can open any of them.
 
-### 2:15 to 2:35, tests and audit
+### 2:13 to 2:37, tests and audit (clips 08 and 09)
 
-Picture: `forge test --summary`, 256 passed, 0 failed (2:15). Then the QCAI stage-2 page or PDF: 85/100, MEDIUM (2:25).
+Picture: a terminal. `forge test` is typed at 2:13, the output scrolls, and at 2:19 the last line reads "Ran 18 test suites … 256 tests passed, 0 failed, 0 skipped", held to 2:26. This is a replay of a real run's output from 2026-11-30, typed out in a styled page, not a screen recording. Then the stage-2 QCAI PDF on GitHub: Overall Security Score 85/100, Risk Level MEDIUM (2:26), scrolling to the five findings at 2:31.
 
 > Two hundred and fifty-six Foundry tests pass, and they pass again on real ML-DSA signatures, pinned byte for byte to the TypeScript SDK.
 >
 > QoreChain's AI audit ran twice, on the draft and on the deployed code. Eighty-five out of a hundred both times, and every finding has a written answer and a test.
 
-### 2:35 to 2:45, close
+### 2:37 to 2:48, close (clip 10)
 
-Picture: the featured image with `github.com/LeonardoRyuta/ebb-pq-intents`. Hold, then fade.
+Picture: the featured image (2:37). `github.com/LeonardoRyuta/ebb-pq-intents` fades in underneath at 2:39, and the frame fades to black from 2:45.
 
 > The code, the tests and the hash of every transaction you saw are in the repo.
 
-The voice-over is about 350 words, roughly 2:30 at 140 words a minute, which leaves 20 to 30 seconds for pauses and the fill. If you run long, cut the explorer line at 1:28 first, then "You can open any of them."
+The voice-over is about 355 words, roughly 2:30 at 140 words a minute, against 2:48 of footage. The tightest sections are the cold open (20 s for about 50 words) and what was at stake (19 s for about 50). If you run long there, start the next section's lines a beat late; the trade has slack while the price falls (0:53 to 1:21).
 
 TODO(Leo: voice check): read it aloud once. Change any sentence you wouldn't say.
 
-## Shot list
+## Recorded footage
 
-| # | Shot | Source | Prepare |
+All in `video-out/`, which is gitignored. The files are VP8 WebM, which YouTube and most editors accept; convert with a full ffmpeg if your editor needs MP4.
+
+| # | File | Length | Source |
 |---|---|---|---|
-| 1 | Drill (`/drill`), Replay running to "16/16 refused, 0 tokens moved" | Drill, Replay | The app in relay mode with the recorded run loaded, so rows link real hashes. If the line under the tally reads "Simulated drill · mock data", caption it "simulation" and add shot 9 |
-| 2 | The README diagram | The README Mermaid render on GitHub | Screenshot at 1920 wide |
-| 3 | Trade: the card filled in, the ebb bar running | `apps/web` in relay mode (`VITE_EBB_MOCK=0`) | QoreX connected on `qorechain-diana` and chosen as the signer (chip reads "QoreX"); Vault shows a qETH balance. Card: You sell 1 qETH, You receive at least 3,000 qUSD, Start price 3,400, Duration 1m |
-| 4 | The sign dialog with the exact text | Same | none |
-| 5 | QoreX approval prompt | The QoreX extension | QoreX 0.4.0+ with `signArbitrary`. TODO(qorex-probe): confirm the prompt shows the full DATA |
-| 6 | Order book: the order's price falling, solver window chip | Right side of Trade | Relay and solver1 running with `EBB_SOLVER_TOKEN` set; the solver window chip shows blocks and QOR left (hover for txs left); AMM price inside the decay range |
-| 7 | Explorer page of the fill | `https://dashboard.qorechain.io/explorer/tx/0x<hash>` | Header on Testnet, tab opened beforehand |
-| 8 | AUDIT.md "M-1 before and after" table | GitHub | none |
-| 9 | Explorer page of a refused attack tx | Dashboard explorer | Row 2 of the README drill table, `0xd8cd8344…5ff1` |
-| 10 | `forge test --summary` | Terminal, large font | Run once beforehand so the compile is cached |
-| 11 | QCAI stage-1 result | `docs/audit/stage1-2026-11-29-qcai.pdf` or the dashboard | Stage 2 too, if it is done by then |
-| 12 | End card | `docs/assets/featured.png` | none |
+| 01 | `01-drill-replay.webm` | 20 s | Local app `/drill`, the recorded run in `deployments/attack-latest.json` |
+| 02 | `02-readme-diagram.webm` | 18 s | GitHub README, the Mermaid diagram dialog |
+| 03 | `03-trade.webm` | 50 s | Local app `/` in relay mode, demo key, live testnet, relay and both solvers running |
+| 04 | `04-explorer-fill.webm` | 8 s | Dashboard explorer, the fill tx |
+| 05 | `05-drill-15-16.webm` | 15 s | Local app `/drill`, rows 15 and 16 |
+| 06 | `06-audit-m1.webm` | 13 s | GitHub, `docs/AUDIT.md`, the M-1 table |
+| 07 | `07-explorer-refused.webm` | 8 s | Dashboard explorer, drill row 2 |
+| 08 | `08-forge-test.webm` | 13 s | Terminal replay of a real `forge test` output |
+| 09 | `09-qcai-stage2.webm` | 11 s | GitHub, `docs/audit/stage2-2026-11-30-qcai.pdf` |
+| 10 | `10-end-card.webm` | 11 s | `docs/assets/featured.png` and the repo URL |
+| | `ebb-demo-full.webm` | 2:48 | 01 to 10 joined, no gaps |
 
-## Recording notes
+Not recorded: the QoreX signing prompt. The trade is signed with the demo key, and the header says so. If the `signArbitrary` probe is done (`TODO(qorex-probe)`), a QoreX prompt shot can be cut in after 0:51; the voice-over doesn't depend on it.
 
-Record at 1920×1080, 30 fps. Size the browser window to exactly 1920×1080 or record that region in OBS. At 1080p use 125 to 150% browser zoom so text is readable on a phone. For the terminal, use font size 20 or more, a short `$` prompt, and turn notifications off (Windows Focus Assist).
+## Re-shooting
 
-Pre-stage each UI state in its own tab so a failure costs one retake: Vault with a deposited balance, Trade with the card filled in, the Drill before Replay, and the explorer tabs.
+The recorder is in `video-out/recorder/` (`shoot.mjs`, `rec.mjs`): headless Chromium at 1920×1080 with the app at 125% zoom, captured over the DevTools screencast and encoded at 30 fps. It uses an existing Playwright install (see the paths at the top of `rec.mjs`). `node shoot.mjs` re-records everything, and `node shoot.mjs trade explorer-fill` only those shots. It loads the demo key from `~/.config/ebb/maker2.demo.json` straight into the page's file input, so the key's contents never appear on screen. The web app, relay and solvers must be running ([Full setup](../README.md#the-local-demo)).
 
-Order A in the e2e run (90 s to the floor) filled at 50 s, with the AMM quoting about 3,187 qUSD. With Duration 1m the price reaches that level about 32 s in; the time depends on the AMM price. Record it in real time and cut, or speed it up 2 to 4 times with a visible "×4" badge. Don't hide a speed-up. Caption any mock-mode shot "simulation (mock mode)"; testnet shots should show the QoreChain testnet chip, not the Mock data chip.
+Before re-shooting the trade, deposit qETH for the demo maker: its vault is at 0.100 qETH after the recorded fill, and the card blocks signing until the vault covers the order. With the AMM near 3,180 qUSD, a 3,400 → 3,000 order over 1m fills about 30 s after signing.
+
+## Voice-over notes
 
 Record the voice-over separately, in a quiet room with the mic about 15 cm away, and keep music about 20 dB under the voice. YouTube shows 3:00 for 2:59.5, so aim for 2:57 or less.
 
-Never show secrets on screen: no `~/.config/ebb/*.env`, recovery codes or seed phrases. If you sign with the demo key, keep the key file's contents off screen.
+Never show secrets on screen: no `~/.config/ebb/*.env`, recovery codes or seed phrases. Delete `~/.config/ebb/maker2.demo.json` once the video is final.
