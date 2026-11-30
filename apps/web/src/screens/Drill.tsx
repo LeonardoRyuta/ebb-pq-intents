@@ -124,7 +124,7 @@ export function DrillScreen() {
   return (
     <div className="mx-auto w-full max-w-[960px] pt-8 2xl:pt-14">
       <section className="flex flex-wrap items-end justify-between gap-6" aria-live="polite">
-        <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
+        <div className="flex flex-wrap items-end gap-x-7 gap-y-3" data-explain="tally">
           <p className={`big text-[96px] sm:text-[128px] ${leaked ? "text-bad" : "text-lime"}`} aria-label={`${refused} of ${total || 16} refused`}>
             {loaded ? refused : "–"}
             <span className="text-lime/45">/{total || 16}</span>
@@ -134,7 +134,7 @@ export function DrillScreen() {
             <p className={`mt-2 text-[20px] font-bold tracking-[-0.02em] ${leaked ? "text-bad" : "text-mut"}`}>{loaded ? moved.toString() : "–"} tokens moved</p>
           </div>
         </div>
-        <button type="button" className="btn mb-3 h-12 rounded-[14px] px-5 text-[16px]" onClick={replaying ? () => (stop.current = true) : replay} disabled={!loaded}>
+        <button type="button" className="btn mb-3 h-12 rounded-[14px] px-5 text-[16px]" data-explain="replay" onClick={replaying ? () => (stop.current = true) : replay} disabled={!loaded}>
           {replaying ? <Square className="size-4" fill="currentColor" /> : <Play className="size-4" fill="currentColor" />}
           {replaying ? "Stop" : "Replay"}
         </button>
@@ -171,7 +171,7 @@ function Attempt({ n, s, result, pending, liRef }: { n: number; s: AttackScenari
   const link = result?.hash && result.onChain ? EXPLORER_TX(result.hash) : null;
 
   return (
-    <li ref={liRef} className={`scroll-my-24 rounded-2xl ${honest ? "mt-6 bg-s1 shadow-[inset_3px_0_0_var(--color-fg)]" : "bg-s1"} ${leaked ? "!bg-bad-bg" : ""}`}>
+    <li ref={liRef} data-explain={honest ? "control" : "attempt"} className={`scroll-my-24 rounded-2xl ${honest ? "mt-6 bg-s1 shadow-[inset_3px_0_0_var(--color-fg)]" : "bg-s1"} ${leaked ? "!bg-bad-bg" : ""}`}>
       <div className="grid min-h-14 grid-cols-[34px_minmax(0,1fr)_auto_32px] items-center gap-x-3 pl-4 pr-2 sm:grid-cols-[40px_minmax(0,1fr)_auto_minmax(0,220px)_32px]">
         <span className={`mono text-[14px] ${pending ? "text-faint" : "text-dim"}`}>{honest ? "ctl" : String(n).padStart(2, "0")}</span>
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={`flex min-w-0 items-center gap-2 py-3 text-left text-[15px] font-bold ${pending ? "text-dim" : ""}`}>

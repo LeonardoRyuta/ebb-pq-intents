@@ -71,7 +71,7 @@ function BalanceTile({ token, owner, data, onMinted }: { token: TokenSymbol; own
   };
   const b = data?.tokens[token];
   return (
-    <div className="rounded-[22px] bg-s1 p-5">
+    <div className="rounded-[22px] bg-s1 p-5" data-explain="vault-tile">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-2 text-[16px] font-bold">
           <TokenIcon token={token} size={26} />
@@ -83,6 +83,7 @@ function BalanceTile({ token, owner, data, onMinted }: { token: TokenSymbol; own
           disabled={minting}
           className="grid size-8 place-items-center rounded-[10px] bg-s3 text-mut hover:bg-s4 hover:text-fg disabled:opacity-50"
           aria-label={`Mint test ${token}`}
+          data-explain="mint"
           data-tip={`Mint ${fmtAmount(FAUCET[token], DECIMALS[token], 0)} test ${token}`}
           data-tip-pos="right"
         >
@@ -154,7 +155,7 @@ function MoveCard({ owner, data, onDone }: { owner: Address; data: Balances | nu
     step === "approving" ? "Approving…" : step === "depositing" ? "Depositing…" : step === "signing" ? "Signing…" : amount === "" ? (dep ? "Deposit" : "Withdraw") : (problem ?? (dep ? (needsApprove ? "Approve and deposit" : "Deposit") : "Sign withdrawal"));
 
   return (
-    <div className="card mt-2.5">
+    <div className="card mt-2.5" data-explain="move">
       <Chips
         label="Action"
         value={tab}
@@ -254,7 +255,7 @@ function CancelAll({ owner, data, onDone }: { owner: Address; data: Balances | n
   };
 
   return (
-    <div className="mt-5 flex min-h-10 items-center justify-center gap-3 text-[14px]">
+    <div className="mt-5 flex min-h-10 items-center justify-center gap-3 text-[14px]" data-explain="cancel-all">
       {confirm ? (
         <>
           <span className="font-semibold text-mut">

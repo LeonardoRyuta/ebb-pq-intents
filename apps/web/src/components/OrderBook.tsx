@@ -61,7 +61,7 @@ export function OrderBook() {
         </h2>
         <div className="flex items-center gap-4">
           <WindowChip />
-          <span className={`flex items-center gap-2 text-[14px] font-semibold ${mock ? "text-warn" : "text-lime"}`}>
+          <span data-explain={mock ? "mock" : undefined} className={`flex items-center gap-2 text-[14px] font-semibold ${mock ? "text-warn" : "text-lime"}`}>
             <i className={`dot blink-slow ${mock ? "!bg-warn" : ""}`} aria-hidden />
             {mock ? "Mock" : "Live"}
           </span>
@@ -71,7 +71,7 @@ export function OrderBook() {
         <span>Pair</span>
         <span className="text-right">Size</span>
         <span className="text-right">Price</span>
-        <span className="pl-3 2xl:pl-9">Floor</span>
+        <span className="pl-3 2xl:pl-9">To floor</span>
         <span className="text-right">Status</span>
       </div>
       {status === "loading" ? (
@@ -134,6 +134,7 @@ const BookRow = memo(function BookRow({
 
   return (
     <li
+      data-explain="row"
       className={`group ${ROW} relative h-[60px] rounded-2xl px-[18px] ${done ? "shadow-[inset_0_0_0_2px_var(--color-s1)]" : "bg-s1"} ${
         mine ? "!shadow-[inset_3px_0_0_var(--color-lime)]" : ""
       }`}
@@ -143,10 +144,10 @@ const BookRow = memo(function BookRow({
       </span>
       <span className={`mono text-right text-[15px] ${done ? "text-dim" : "text-mut"}`}>{fmtSize(o.sellAmount, v.sell)}</span>
       <span className={`text-right text-[20px] font-bold tracking-[-0.03em] ${done ? "text-dim" : filling ? "text-lime" : ""}`}>{price}</span>
-      <span className="pl-3 2xl:pl-9">
+      <span className="pl-3 2xl:pl-9" data-explain="tofloor">
         <MiniBar remaining={remaining} tone={done ? "dim" : filling ? "lime" : "mut"} />
       </span>
-      <span className="relative flex justify-end">
+      <span className="relative flex justify-end" data-explain="status">
         <span className={mine && live ? "transition-opacity group-focus-within:opacity-0 group-hover:opacity-0" : ""}>
           <StatusPill status={st} />
         </span>
@@ -175,13 +176,13 @@ function WindowChip() {
   const last = logs.at(-1);
   if (!w) {
     return (
-      <span className="mono rounded-[10px] bg-s1 px-3 py-1.5 text-[12px] text-dim" data-tip={last ? `${last.solver}: ${last.msg}` : "No solver heartbeat yet"} data-tip-pos="right" tabIndex={0}>
+      <span data-explain="window" className="mono rounded-[10px] bg-s1 px-3 py-1.5 text-[12px] text-dim" data-tip={last ? `${last.solver}: ${last.msg}` : "No solver heartbeat yet"} data-tip-pos="right" tabIndex={0}>
         solver window · –
       </span>
     );
   }
   return (
-    <span className={`mono rounded-[10px] bg-s1 px-3 py-1.5 text-[12px] ${TONE[w.status]}`} data-tip={windowTip(w, last?.msg)} data-tip-pos="right" tabIndex={0}>
+    <span data-explain="window" className={`mono rounded-[10px] bg-s1 px-3 py-1.5 text-[12px] ${TONE[w.status]}`} data-tip={windowTip(w, last?.msg)} data-tip-pos="right" tabIndex={0}>
       {windowLine(w)}
     </span>
   );
@@ -223,7 +224,7 @@ function RecentFills() {
   const [seen] = useState(() => new Set(fills.map((f) => f.txHash)));
   const shown = fills.slice(0, 4);
   return (
-    <div className="mt-7">
+    <div className="mt-7" data-explain="fills">
       <h3 className="mb-3 text-[15px] font-bold">Recent fills</h3>
       {shown.length === 0 ? (
         <div className="grid h-[86px] place-items-center rounded-[14px] bg-s1 text-[14px] font-semibold text-dim">No fills yet</div>

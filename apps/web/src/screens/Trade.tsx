@@ -237,6 +237,7 @@ function TradeCard() {
           <button
             type="button"
             className={`mono text-[13px] font-normal ${short ? "text-warn" : "text-dim hover:text-mut"}`}
+            data-explain="vault"
             onClick={() => setAmount(fmtAmount(vault, DECIMALS[sell], sell === "qETH" ? 4 : 2).replace(/,/g, ""))}
             data-tip={short ? "Vault short: deposit on Vault" : "Vault balance"}
             data-tip-pos="right"
@@ -281,6 +282,7 @@ function TradeCard() {
       <div className="mt-2 flex items-center justify-between gap-3">
         <input
           id="recv-amt"
+          data-explain="floor"
           inputMode="decimal"
           autoComplete="off"
           spellCheck={false}
@@ -294,7 +296,7 @@ function TradeCard() {
       </div>
 
       <div className="mt-[22px] grid grid-cols-2 gap-2.5">
-        <label className="well block px-4 py-3.5">
+        <label className="well block px-4 py-3.5" data-explain="start">
           <span className="text-[13px] font-semibold text-mut">Start price</span>
           <input
             inputMode="decimal"
@@ -372,7 +374,7 @@ function TradeCard() {
         </div>
       )}
 
-      <button type="button" className="btn-go mt-4" disabled={disabled} data-done={posted} onClick={() => onGo?.()}>
+      <button type="button" className="btn-go mt-4" data-explain="sign" disabled={disabled} data-done={posted} onClick={() => onGo?.()}>
         {busy && <Spinner className="size-5" />}
         {label}
       </button>
@@ -422,7 +424,8 @@ function EbbPreview({ ready, start, floor, amm, decay, unit }: { ready: boolean;
   const ammK = ready && amm !== undefined && start !== floor ? (amm - floor) / (start - floor) : undefined;
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   return (
-    <div className="well mt-2.5 p-4" aria-label="Ebb preview">
+    <div className="well mt-2.5 p-4" aria-label="Ebb preview" data-explain="preview">
+      <p className="mono mb-2 text-[11px] uppercase tracking-[0.1em] text-dim">Preview · if you sign now</p>
       <div className="flex items-end justify-between">
         <span className={`text-[40px] font-bold leading-none tracking-[-0.04em] ${ready ? "text-lime" : "text-dim"}`}>
           {ready ? px(v) : "–"}

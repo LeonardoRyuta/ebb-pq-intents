@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ExplainLayer } from "./components/ExplainLayer";
 import { Header } from "./components/Header";
 import { SignerModal } from "./components/SignerMenu";
 import { retryEbb, useEbb } from "./data/store";
@@ -47,6 +48,7 @@ export function App() {
         </a>
       </footer>
       <SignerModal />
+      <ExplainLayer />
     </div>
   );
 }

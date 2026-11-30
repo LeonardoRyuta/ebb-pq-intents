@@ -19,6 +19,7 @@ export function SignerChip() {
     <button
       type="button"
       onClick={openSignerModal}
+      data-explain="signer"
       className={`chip ${demo ? "!bg-warn-bg !text-warn" : info ? "" : "!text-fg"}`}
       data-tip={info ? `${info.label}\n${shortHex(info.address, 8, 6)}` : "Signs orders, cancels and withdrawals"}
       data-tip-pos="right"

@@ -6,6 +6,7 @@ import type { PqcKeyStatus } from "../data/types";
 import { shortHex } from "../lib/format";
 import { POPOVER, useDismiss } from "../lib/useDismiss";
 import { ROUTES, type Route } from "../routes";
+import { ExplainButton } from "./ExplainLayer";
 import { SignerChip } from "./SignerMenu";
 import { Link } from "./ui";
 import { Wordmark } from "./Wordmark";
@@ -29,6 +30,7 @@ export function Header({ route }: { route: Route }) {
         ))}
       </nav>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+        <ExplainButton />
         <MockChip />
         <KeyChip />
         <NetworkChip />
@@ -45,7 +47,7 @@ function MockChip() {
   const simulated = useEbb((s) => !!s.simulatedOnScreen);
   if (sourceMock === null || !(sourceMock || simulated)) return null;
   return (
-    <span className="chip !bg-warn-bg font-bold !text-warn" data-tip={"Simulated in this browser.\nNo relay or chain behind it."}>
+    <span data-explain="mock" className="chip !bg-warn-bg font-bold !text-warn" data-tip={"Simulated in this browser.\nNo relay or chain behind it."}>
       <span className="dot !bg-warn" aria-hidden />
       Mock data
     </span>
@@ -107,13 +109,13 @@ function Connect() {
         if (!mounted) return <div className="h-10 w-28" aria-hidden />;
         if (account && chain?.unsupported)
           return (
-            <button type="button" onClick={openChainModal} className="chip !bg-bad-bg font-bold !text-bad">
+            <button type="button" onClick={openChainModal} data-explain="wallet" className="chip !bg-bad-bg font-bold !text-bad">
               Wrong network
             </button>
           );
         if (account)
           return (
-            <button type="button" onClick={openAccountModal} className="chip mono !text-fg">
+            <button type="button" onClick={openAccountModal} data-explain="wallet" className="chip mono !text-fg">
               {shortHex(account.address, 6, 4)}
             </button>
           );
@@ -121,6 +123,7 @@ function Connect() {
           <button
             type="button"
             onClick={openConnectModal}
+            data-explain="wallet"
             className="btn btn-light h-10 rounded-[12px] px-[22px] text-[15px]"
             data-tip={mock && isDemo && address ? `Acting as demo maker\n${shortHex(address, 6, 4)}` : undefined}
             data-tip-pos="right"
