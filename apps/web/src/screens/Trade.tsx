@@ -16,6 +16,7 @@ import { useEbb } from "../data/store";
 import type { Address, OrderDraft, PreparedOrder, TokenSymbol } from "../data/types";
 import { fmtAmount, safeParseUnits } from "../lib/format";
 import { openSignerModal } from "../lib/signerModal";
+import { navigate } from "../routes";
 import { DECIMALS } from "../lib/tokens";
 import { useNow } from "../lib/useNow";
 
@@ -77,7 +78,7 @@ function TrustLine() {
 function TradeCard() {
   const market = useEbb((s) => s.market?.price);
   const { address } = useMaker();
-  const { data: balances } = useBalances(address);
+  const { data: balances, error: balanceError } = useBalances(address);
   const mock = useIsMock();
   const signer = useSignerInfo();
   const { confirmSign, toast } = useFeedback();
@@ -199,9 +200,12 @@ function TradeCard() {
   };
 
   const needSigner = mock === false && !signer;
-  const label = busy ? "Signing…" : posted ? "Posted" : needSigner ? "Choose signer" : !address ? "Connect" : (problem ?? "Sign order");
-  const onGo = needSigner ? openSignerModal : !address ? openConnectModal : onSign;
-  const disabled = busy || posted || (!needSigner && !!address && !!problem);
+  // Orders are paid from the vault, so signing is gated on it: an unfunded order would sit in the book unfillable.
+  const vaultGate = !needSigner && !!address && !problem ? (!balances ? (balanceError ? "Vault unreadable" : "Reading vault…") : short ? `Deposit ${sell}` : null) : null;
+  const toVault = () => navigate(`/vault?deposit=${sell}`);
+  const label = busy ? "Signing…" : posted ? "Posted" : needSigner ? "Choose signer" : !address ? "Connect" : (problem ?? vaultGate ?? "Sign order");
+  const onGo = needSigner ? openSignerModal : !address ? openConnectModal : short ? toVault : onSign;
+  const disabled = busy || posted || (!needSigner && !!address && (!!problem || (!!vaultGate && !short)));
 
   // Receive field: the floor total. Typing in it sets the floor price for this amount.
   const buyFrac = buy === "qETH" ? 4 : 2;
@@ -237,7 +241,7 @@ function TradeCard() {
             data-tip={short ? "Vault short: deposit on Vault" : "Vault balance"}
             data-tip-pos="right"
           >
-            {fmtAmount(vault, DECIMALS[sell], sell === "qETH" ? 3 : 2)} {sell}
+            Vault {fmtAmount(vault, DECIMALS[sell], sell === "qETH" ? 3 : 2)} {sell}
           </button>
         )}
       </div>

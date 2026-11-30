@@ -108,7 +108,10 @@ function BalanceTile({ token, owner, data, onMinted }: { token: TokenSymbol; own
 
 function MoveCard({ owner, data, onDone }: { owner: Address; data: Balances | null; onDone: () => void }) {
   const [tab, setTab] = useState<"deposit" | "withdraw">("deposit");
-  const [token, setToken] = useState<TokenSymbol>("qUSD");
+  const [token, setToken] = useState<TokenSymbol>(() => {
+    const q = new URLSearchParams(window.location.search).get("deposit");
+    return q === "qETH" || q === "qUSD" ? q : "qUSD";
+  });
   const [amount, setAmount] = useState("");
   const [to, setTo] = useState("");
   const [toOpen, setToOpen] = useState(false);
