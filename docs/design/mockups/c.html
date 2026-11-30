@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ebb · C</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#101010; --s1:#191919; --s2:#222222; --s3:#2C2C2C; --line:#262626;
+  --fg:#F3F3EF; --mut:#A3A39C; --dim:#6E6E68;
+  --lime:#D4FF3A; --lime-ink:#141A00; --lime-dim:#3B4512;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--fg);font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:15px;-webkit-font-smoothing:antialiased}
+.n{font-variant-numeric:tabular-nums lining-nums}
+.m{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+
+header{height:72px;display:flex;align-items:center;padding:0 32px;gap:40px}
+.wm{display:flex;align-items:flex-end;gap:6px;font-weight:800;font-size:28px;letter-spacing:-.05em;line-height:1}
+nav{display:flex;gap:6px;background:var(--s1);padding:5px;border-radius:14px}
+nav a{padding:8px 18px;border-radius:10px;font-weight:600;color:var(--mut)}
+nav a.on{background:var(--s3);color:var(--fg)}
+.right{margin-left:auto;display:flex;gap:12px;align-items:center}
+.net{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;background:var(--s1);font-weight:500;color:var(--mut);font-size:14px}
+.net b{width:8px;height:8px;border-radius:2px;background:var(--lime)}
+.cx{padding:11px 22px;border-radius:12px;background:var(--fg);color:#101010;font-weight:700}
+
+main{display:grid;grid-template-columns:520px 760px;gap:56px;justify-content:center;padding-top:72px}
+
+.card{background:var(--s1);border-radius:28px;padding:28px}
+.lab{font-size:14px;font-weight:600;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+.lab .m{font-size:13px;font-weight:400;color:var(--dim)}
+.inrow{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.big{font-size:68px;font-weight:700;letter-spacing:-.045em;line-height:1}
+.tk{display:flex;align-items:center;gap:10px;height:52px;padding:0 16px 0 8px;border-radius:16px;background:var(--s3);font-weight:700;font-size:18px}
+.tk svg.cv{color:var(--mut)}
+.mid{position:relative;height:28px;margin:6px 0}
+.mid:before{content:"";position:absolute;left:0;right:0;top:14px;height:2px;background:var(--line)}
+.mid .fb{position:absolute;left:50%;top:0;margin-left:-22px;width:44px;height:28px;border-radius:10px;background:var(--s3);display:grid;place-items:center;color:var(--fg)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.box{background:var(--s2);border-radius:16px;padding:14px 16px}
+.box .k{font-size:13px;font-weight:600;color:var(--mut)}
+.box .v{font-size:24px;font-weight:700;letter-spacing:-.03em;margin-top:6px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.seg span{height:36px;display:grid;place-items:center;border-radius:10px;background:var(--s3);font-weight:700;font-size:16px;color:var(--mut)}
+.seg span.on{background:var(--fg);color:#101010}
+
+.ebb{margin-top:10px;background:var(--s2);border-radius:16px;padding:16px}
+.ebb .hd{display:flex;justify-content:space-between;align-items:flex-end}
+.ebb .now{font-size:40px;font-weight:700;letter-spacing:-.04em;line-height:1;color:var(--lime)}
+.ebb .now small{font-size:15px;font-weight:600;color:var(--mut);letter-spacing:0;margin-left:6px}
+.clock{font-size:16px;font-weight:600;padding:6px 10px;border-radius:10px;background:var(--s3)}
+.blocks{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin-top:14px;height:22px;position:relative}
+.blocks i{border-radius:3px;background:var(--s3)}
+.blocks i.on{background:var(--lime)}
+.blocks i.edge{background:var(--lime);animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.35}}
+.scale{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--dim);position:relative}
+.scale .amm{position:absolute;left:16.67%;transform:translateX(-50%);color:var(--mut)}
+.ammtick{position:absolute;left:16.67%;top:-5px;bottom:-5px;width:2px;background:var(--fg);border-radius:1px}
+
+.det{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding:0 4px;font-weight:600;color:var(--mut)}
+.det .r{display:flex;gap:10px;align-items:center;color:var(--dim);font-weight:500}
+.go{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:16px;height:66px;border-radius:18px;background:var(--lime);color:var(--lime-ink);text-align:center;font-weight:800;font-size:20px;letter-spacing:-.02em}
+.trust{margin-top:18px;font-size:13px;color:var(--dim);text-align:center}
+.trust a{color:var(--fg);font-weight:600}
+
+/* book */
+.bk{background:transparent}
+.bh{display:flex;align-items:baseline;justify-content:space-between;margin:6px 0 16px}
+.bh h2{font-size:30px;font-weight:800;letter-spacing:-.04em}
+.bh .lv{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--lime)}
+.bh .lv i{width:8px;height:8px;border-radius:2px;background:var(--lime);animation:bl 1.2s steps(2) infinite}
+.ro{display:grid;grid-template-columns:170px 100px 140px 1fr 96px;align-items:center;height:60px;padding:0 18px;border-radius:16px;margin-bottom:6px;background:var(--s1)}
+.hd2{height:24px;background:none;font-size:13px;font-weight:600;color:var(--dim);margin-bottom:4px}
+.ro .pa{font-weight:700;font-size:16px;display:flex;gap:8px;align-items:center}
+.ro .pa span{color:var(--dim);font-weight:500}
+.ro .sz{text-align:right;font-size:15px;color:var(--mut)}
+.ro .px{text-align:right;font-size:20px;font-weight:700;letter-spacing:-.03em}
+.mini{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;height:12px;margin-left:36px;width:144px}
+.mini i{border-radius:2px;background:var(--s3)}
+.mini i.on{background:var(--mut)}
+.st{justify-self:end;font-size:13px;font-weight:700;padding:6px 12px;border-radius:10px;background:var(--s3);color:var(--fg)}
+.ro.filling .st{background:var(--lime);color:var(--lime-ink)}
+.ro.filling .px{color:var(--lime)}
+.ro.filling .mini i.on{background:var(--lime)}
+.ro.filled{background:none;box-shadow:inset 0 0 0 2px var(--s1)}
+.ro.filled .pa,.ro.filled .px,.ro.filled .sz{color:var(--dim)}
+.ro.filled .st{background:none;color:var(--dim)}
+.ro.mine{box-shadow:inset 3px 0 0 var(--lime)}
+
+.ticker{margin-top:28px}
+.ticker h3{font-size:15px;font-weight:700;margin-bottom:12px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.fc{background:var(--s1);border-radius:14px;padding:12px 14px}
+.fc .t{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--dim)}
+.fc .p{font-size:20px;font-weight:700;letter-spacing:-.03em;margin-top:6px}
+.fc .s{font-size:12px;color:var(--mut);margin-top:2px}
+</style>
+</head>
+<body>
+<header>
+  <a class="wm" href="#">ebb<svg width="20" height="20" viewBox="0 0 20 20" style="margin-bottom:3px"><rect x="0" y="0" width="6" height="6" rx="1.5" fill="#D4FF3A"/><rect x="7" y="7" width="6" height="6" rx="1.5" fill="#D4FF3A" opacity=".7"/><rect x="14" y="14" width="6" height="6" rx="1.5" fill="#D4FF3A" opacity=".4"/></svg></a>
+  <nav><a class="on" href="#">Trade</a><a href="#">Vault</a><a href="#">Drill</a></nav>
+  <div class="right">
+    <div class="net"><b></b>QoreChain testnet</div>
+    <a class="cx" href="#">Connect</a>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <div class="lab">You sell <span class="m">2.418 qETH</span></div>
+      <div class="inrow"><span class="big n">1.50</span>
+        <span class="tk"><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#F3F3EF"/><path d="M18 8l6 9.5-6 3.5-6-3.5z" fill="#101010"/><path d="M18 22.6l6-3.5-6 8.4-6-8.4z" fill="#101010" opacity=".55"/></svg>qETH<svg class="cv" width="14" height="14" viewBox="0 0 14 14"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="currentColor" stroke-width="2" fill="none"/></svg></span>
+      </div>
+      <div class="mid"><div class="fb"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M4 10l4 4 4-4" stroke="currentColor" stroke-width="2" fill="none"/></svg></div></div>
+      <div class="lab">You receive at least</div>
+      <div class="inrow"><span class="big n">4,725.00</span>
+        <span class="tk"><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#D4FF3A"/><rect x="10" y="12" width="16" height="3.5" rx="1.75" fill="#141A00"/><rect x="10" y="20.5" width="16" height="3.5" rx="1.75" fill="#141A00"/></svg>qUSD<svg class="cv" width="14" height="14" viewBox="0 0 14 14"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="currentColor" stroke-width="2" fill="none"/></svg></span>
+      </div>
+
+      <div class="grid2">
+        <div class="box"><div class="k">Start price</div><div class="v n">3,300.00</div></div>
+        <div class="box"><div class="k">Duration</div><div class="seg"><span>1m</span><span class="on">2m</span><span>5m</span></div></div>
+      </div>
+
+      <div class="ebb">
+        <div class="hd"><span class="now n" id="now">3,241.80<small>qUSD</small></span><span class="clock m" id="clk">1:12</span></div>
+        <div class="blocks" id="blocks"></div>
+        <div class="scale m"><span>3,150</span><span class="amm">AMM</span><span>3,300</span></div>
+      </div>
+
+      <div class="det"><span>Details</span><span class="r"><span class="m" style="font-size:13px">ML-DSA-87</span><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="currentColor" stroke-width="2" fill="none"/></svg></span></div>
+      <button class="go">Sign order</button>
+    </div>
+    <p class="trust">Signed with ML-DSA-87 · <a href="#drill">Q-Day drill: 16/16 refused →</a></p>
+  </section>
+
+  <section class="bk">
+    <div class="bh"><h2>Order book</h2><span class="lv"><i></i>Live</span></div>
+    <div class="ro hd2"><span>Pair</span><span style="text-align:right">Size</span><span style="text-align:right">Price</span><span style="padding-left:36px">Floor</span><span style="text-align:right">Status</span></div>
+    <div id="rows"></div>
+    <div class="ticker">
+      <h3>Recent fills</h3>
+      <div class="chips">
+        <div class="fc"><div class="t"><span>qETH → qUSD</span><span class="m">14s</span></div><div class="p n">3,176.42</div><div class="s m">0.80 qETH</div></div>
+        <div class="fc"><div class="t"><span>qUSD → qETH</span><span class="m">51s</span></div><div class="p n">3,173.90</div><div class="s m">5,000.00 qUSD</div></div>
+        <div class="fc"><div class="t"><span>qETH → qUSD</span><span class="m">2m</span></div><div class="p n">3,177.05</div><div class="s m">2.25 qETH</div></div>
+        <div class="fc"><div class="t"><span>qETH → qUSD</span><span class="m">4m</span></div><div class="p n">3,175.60</div><div class="s m">0.40 qETH</div></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const book=[
+ {p:['qETH','qUSD'],s:'1.50',a:3300,f:3150,d:120,e:44,mine:1},
+ {p:['qETH','qUSD'],s:'4.00',a:3290,f:3160,d:300,e:262,st:'filling'},
+ {p:['qUSD','qETH'],s:'12,000',a:3240,f:3190,d:120,e:31},
+ {p:['qETH','qUSD'],s:'0.75',a:3320,f:3140,d:60,e:12},
+ {p:['qETH','qUSD'],s:'10.00',a:3260,f:3170,d:300,e:120},
+ {p:['qETH','qUSD'],s:'0.25',a:3280,f:3155,d:120,e:95},
+ {p:['qUSD','qETH'],s:'2,500',a:3230,f:3185,d:120,e:120,st:'filled',fx:3176.4},
+];
+const pr=o=>o.fx||o.a-(o.a-o.f)*Math.min(1,o.e/o.d);
+function render(){
+  document.getElementById('rows').innerHTML=book.map(o=>{
+    const st=o.st||'open', rem=st==='filled'?0:Math.round(12*(1-Math.min(1,o.e/o.d)));
+    let mini='';for(let i=0;i<12;i++)mini+=`<i class="${i<rem?'on':''}"></i>`;
+    return `<div class="ro ${st}${o.mine?' mine':''}"><span class="pa">${o.p[0]} <span>→</span> ${o.p[1]}</span><span class="sz m">${o.s}</span><span class="px n">${fmt(pr(o))}</span><span class="mini">${mini}</span><span class="st">${st}</span></div>`}).join('');
+  const m=book[0], v=pr(m), k=(v-m.f)/(m.a-m.f), N=30, on=Math.ceil(k*N);
+  let b='';for(let i=0;i<N;i++)b+=`<i class="${i<on-1?'on':i===on-1?'edge':''}"></i>`;
+  document.getElementById('blocks').innerHTML=b+'<span class="ammtick"></span>';
+  document.getElementById('now').innerHTML=fmt(v)+'<small>qUSD</small>';
+  const left=Math.max(0,m.d-m.e);document.getElementById('clk').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+}
+render();
+setInterval(()=>{book.forEach(o=>{if(!o.st||o.st==='filling')o.e=Math.min(o.d,o.e+.25)});render()},250);
+</script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ebb · B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0B0E12; --s1:#11151B; --s2:#171C23; --well:#0D1116; --line:#1D232B; --line2:#28303A;
+  --fg:#E8EDF1; --mut:#8D98A4; --dim:#5D6772;
+  --coral:#FF7E5F; --coral-deep:#E0603F; --coral-a:rgba(255,126,95,.16);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--fg);font-family:"Space Grotesk",system-ui,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
+.n{font-variant-numeric:tabular-nums}
+.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+a{color:inherit;text-decoration:none}
+
+header{height:64px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 28px}
+nav{display:flex;gap:28px;font-weight:500;color:var(--mut)}
+nav a.on{color:var(--fg);position:relative}
+nav a.on:after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:2px;border-radius:2px;background:var(--coral)}
+.right{justify-self:end;display:flex;gap:10px;align-items:center}
+.net{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--s1)}
+.net svg{display:block}
+.conn{padding:9px 18px;border-radius:999px;background:var(--coral-a);color:var(--coral);font-weight:600;font-size:14px}
+
+main{display:grid;grid-template-columns:720px 464px;gap:80px;justify-content:center;padding-top:104px}
+main>section:first-child{order:2}
+
+.card{background:var(--s1);border-radius:24px;padding:8px}
+.well{background:var(--well);border-radius:18px;padding:18px 20px 20px}
+.well+.well{margin-top:4px}
+.lab{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;margin-bottom:10px}
+.lab .m{font-size:12px;color:var(--dim)}
+.r{display:flex;justify-content:space-between;align-items:center}
+.amt{font-size:46px;font-weight:500;letter-spacing:-.04em;line-height:1.05}
+.tok{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;background:var(--s2);font-weight:600;font-size:16px}
+.tok svg.ch{color:var(--dim)}
+.swapwrap{height:0;position:relative;z-index:2}
+.swapb{position:absolute;left:50%;top:-18px;margin-left:-18px;width:36px;height:36px;border-radius:12px;background:var(--s2);border:4px solid var(--s1);display:grid;place-items:center;color:var(--mut)}
+
+.pp{display:flex;gap:4px;margin-top:4px}
+.pp>div{flex:1;background:var(--well);border-radius:14px;padding:12px 16px}
+.pp .k{font-size:12px;color:var(--mut);margin-bottom:6px}
+.pp .v{font-size:17px;font-weight:500}
+.seg{display:flex;gap:4px}
+.seg span{flex:1;text-align:center;padding:4px 0;border-radius:8px;font-weight:500;font-size:14px;color:var(--mut);background:var(--s2)}
+.seg span.on{background:var(--coral);color:#1A0C07}
+
+/* tide */
+.tide{margin-top:4px;background:var(--well);border-radius:14px;position:relative;height:112px;overflow:hidden}
+.tide svg.tank{position:absolute;inset:0;width:100%;height:100%}
+.tide .hd{position:absolute;left:16px;right:16px;top:12px;display:flex;justify-content:space-between;align-items:baseline}
+.tide .px{font-size:26px;font-weight:600;color:var(--fg);letter-spacing:-.03em}
+.tide .px small{font-size:13px;font-weight:500;color:var(--mut);margin-left:6px}
+.tide .tm{font-size:13px;color:var(--coral);display:flex;align-items:center;gap:6px}
+.tide .sc{position:absolute;right:14px;font-size:10px;color:var(--dim)}
+.det{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 12px;color:var(--mut);font-size:13px}
+.det span:last-child{display:flex;align-items:center;gap:8px;color:var(--dim)}
+.sign{all:unset;display:block;width:100%;box-sizing:border-box;height:58px;border-radius:18px;background:var(--coral);color:#1A0C07;font-weight:700;font-size:17px;text-align:center;letter-spacing:-.01em}
+.trust{margin-top:18px;font-size:12px;color:var(--dim);display:flex;align-items:center;gap:8px;justify-content:center}
+.trust a{color:var(--mut);border-bottom:1px solid var(--line2)}
+
+/* book */
+.bh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;height:26px}
+.bh h2{font-size:18px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 3px var(--coral-a);animation:b 2s infinite}
+@keyframes b{50%{box-shadow:0 0 0 6px rgba(255,126,95,0)}}
+.cols{display:grid;grid-template-columns:190px 120px 1fr 92px;padding:0 16px 8px 36px;font-size:12px;color:var(--dim)}
+.cols span:nth-child(2){text-align:right}
+.cols span:nth-child(3){padding-left:28px}
+.list{display:flex;flex-direction:column;gap:3px}
+.o{position:relative;display:grid;grid-template-columns:210px 120px 1fr 92px;align-items:center;height:52px;padding:0 16px;border-radius:12px;background:var(--s1);overflow:hidden}
+.vial{width:10px;height:26px;border-radius:4px;background:#0A0D11;box-shadow:inset 0 0 0 1px var(--line2);position:relative;overflow:hidden;flex:none}
+.vial i{position:absolute;left:0;right:0;bottom:0;background:var(--coral);opacity:.85}
+.o.filled .vial i{background:var(--dim)}
+.o .pr{display:flex;align-items:center;gap:10px;font-weight:500}
+.o .pr .vial{margin-right:4px}
+.o .pr .ar{color:var(--dim);font-weight:400}
+.o .sz{text-align:right;color:var(--fg)}
+.o .pc{padding-left:28px;display:flex;align-items:baseline;gap:10px}
+.o .pc b{font-weight:500;font-size:15px}
+.o .pc i{font-style:normal;font-size:12px;color:var(--dim)}
+.tag{justify-self:end;font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;color:var(--mut);background:var(--s2)}
+.o.filling .tag{color:#1A0C07;background:var(--coral)}
+.o.filling .pc b{color:var(--coral)}
+.o.filled{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.o.filled .pr,.o.filled .sz,.o.filled .pc b{color:var(--dim)}
+.o.filled .tag{background:transparent;color:var(--dim)}
+.o.mine{box-shadow:inset 0 0 0 1px rgba(255,126,95,.45)}
+
+.fills{margin-top:32px}
+.fills h3{font-size:14px;font-weight:600;margin-bottom:10px;color:var(--mut)}
+.fr{display:grid;grid-template-columns:190px 120px 1fr 92px;padding:0 16px 0 36px;height:32px;align-items:center;font-size:13px;color:var(--mut)}
+.fr .m{color:var(--fg)}
+.fr>:nth-child(2){text-align:right}
+.fr>:nth-child(3){padding-left:28px}
+.fr>:last-child{text-align:right;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <a href="#" aria-label="ebb">
+    <svg width="74" height="30" viewBox="0 0 74 30">
+      <defs><clipPath id="lo"><rect x="0" y="17" width="74" height="13"/></clipPath><clipPath id="hi"><rect x="0" y="0" width="74" height="17"/></clipPath></defs>
+      <text x="0" y="24" font-family="Space Grotesk" font-weight="700" font-size="29" letter-spacing="-1.6" fill="#E8EDF1" clip-path="url(#hi)">ebb</text>
+      <text x="0" y="24" font-family="Space Grotesk" font-weight="700" font-size="29" letter-spacing="-1.6" fill="#FF7E5F" clip-path="url(#lo)">ebb</text>
+    </svg>
+  </a>
+  <nav><a class="on" href="#">Trade</a><a href="#">Vault</a><a href="#">Drill</a></nav>
+  <div class="right">
+    <div class="net"><svg width="8" height="8"><circle cx="4" cy="4" r="4" fill="#5FD39A"/></svg>QoreChain testnet</div>
+    <a class="conn" href="#">Connect</a>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <div class="well">
+        <div class="lab">You sell <span class="m">2.418</span></div>
+        <div class="r"><span class="amt n">1.50</span>
+          <span class="tok"><svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="14" fill="#E8EDF1"/><path d="M14 6.5l5 7.6-5 2.9-5-2.9z" fill="#0B0E12"/><path d="M14 18.3l5-2.9-5 6.4-5-6.4z" fill="#0B0E12" opacity=".6"/></svg>qETH<svg class="ch" width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></span>
+        </div>
+      </div>
+      <div class="swapwrap"><div class="swapb"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M3.5 8.5L7 12l3.5-3.5" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></div></div>
+      <div class="well">
+        <div class="lab">You receive at least</div>
+        <div class="r"><span class="amt n">4,725.00</span>
+          <span class="tok"><svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="14" fill="#5FD39A"/><path d="M8 11.5c2-1.6 4-1.6 6 0s4 1.6 6 0M8 16.5c2-1.6 4-1.6 6 0s4 1.6 6 0" stroke="#0B0E12" stroke-width="2" fill="none" stroke-linecap="round"/></svg>qUSD<svg class="ch" width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></span>
+        </div>
+      </div>
+      <div class="pp">
+        <div><div class="k">Start price</div><div class="v n">3,300.00</div></div>
+        <div><div class="k">Duration</div><div class="seg"><span>1m</span><span class="on">2m</span><span>5m</span></div></div>
+      </div>
+      <div class="tide">
+        <svg class="tank" viewBox="0 0 448 112" preserveAspectRatio="none">
+          <line x1="0" x2="448" y1="50.5" y2="50.5" stroke="#28303A" stroke-dasharray="3 4"/>
+          <path id="wvf" fill="rgba(255,126,95,.18)" d=""/>
+          <path id="wvl" stroke="#FF7E5F" stroke-width="2" fill="none" d=""/>
+          <line x1="0" x2="448" y1="101.5" y2="101.5" stroke="rgba(232,237,241,.35)" stroke-dasharray="3 4"/>
+        </svg>
+        <div class="hd"><span class="px n" id="px">3,241.80<small>qUSD</small></span><span class="tm m" id="tm">0:48</span></div>
+        <span class="sc m" style="top:88px;color:#C9D1D8">AMM 3,175</span>
+      </div>
+      <div class="det"><span>Details</span><span><span class="m" style="font-size:12px">ML-DSA-87</span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></span></div>
+      <button class="sign">Sign order</button>
+    </div>
+    <p class="trust">Signed with ML-DSA-87 · <a href="#drill">Q-Day drill: 16/16 refused →</a></p>
+  </section>
+
+  <section>
+    <div class="bh"><h2>Order book <span class="dot"></span></h2></div>
+    <div class="cols"><span>Pair</span><span>Size</span><span>Price</span><span style="text-align:right">Status</span></div>
+    <div class="list" id="list"></div>
+    <div class="fills">
+      <h3>Recent fills</h3>
+      <div class="fr"><span>qETH → qUSD</span><span class="m">0.80</span><span class="m">3,176.42</span><span class="m">14s</span></div>
+      <div class="fr"><span>qUSD → qETH</span><span class="m">5,000.00</span><span class="m">3,173.90</span><span class="m">51s</span></div>
+      <div class="fr"><span>qETH → qUSD</span><span class="m">2.25</span><span class="m">3,177.05</span><span class="m">2m</span></div>
+    </div>
+  </section>
+</main>
+<script>
+const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const book=[
+ {p:['qETH','qUSD'],s:'1.50',a:3300,f:3150,d:120,e:36,mine:1},
+ {p:['qETH','qUSD'],s:'4.00',a:3290,f:3160,d:300,e:262,st:'filling'},
+ {p:['qUSD','qETH'],s:'12,000.00',a:3240,f:3190,d:120,e:31},
+ {p:['qETH','qUSD'],s:'0.75',a:3320,f:3140,d:60,e:12},
+ {p:['qETH','qUSD'],s:'10.00',a:3260,f:3170,d:300,e:120},
+ {p:['qETH','qUSD'],s:'0.25',a:3280,f:3155,d:120,e:95},
+ {p:['qUSD','qETH'],s:'2,500.00',a:3230,f:3185,d:120,e:120,st:'filled',fx:3176.4},
+ {p:['qETH','qUSD'],s:'3.10',a:3310,f:3165,d:300,e:300,st:'filled',fx:3177.1},
+];
+const pr=o=>o.fx||o.a-(o.a-o.f)*Math.min(1,o.e/o.d);
+let t=0;
+function render(){
+  document.getElementById('list').innerHTML=book.map(o=>{
+    const st=o.st||'open', lv=st==='filled'?0:100-Math.min(100,o.e/o.d*100);
+    return `<div class="o ${st}${o.mine?' mine':''}"><span class="pr"><span class="vial"><i style="height:${lv}%"></i></span>${o.p[0]} <span class="ar">→</span> ${o.p[1]}</span><span class="sz m">${o.s}</span><span class="pc"><b class="m">${fmt(pr(o))}</b><i class="m">↓ ${fmt(o.f)}</i></span><span class="tag">${st}</span></div>`}).join('');
+  const m=book[0], v=pr(m), k=(v-3150)/150;
+  const top=51, bot=112, ly=bot-(bot-top)*k, pts=[];
+  for(let x=0;x<=448;x+=8)pts.push([x,ly+Math.sin(x/34+t)*2.2]);
+  const line='M'+pts.map(p=>p[0]+' '+p[1].toFixed(2)).join(' L');
+  document.getElementById('wvl').setAttribute('d',line);
+  document.getElementById('wvf').setAttribute('d',line+' L448 112 L0 112Z');
+  document.getElementById('px').innerHTML=fmt(v)+'<small>qUSD</small>';
+  const left=Math.max(0,m.d-m.e);document.getElementById('tm').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+}
+render();
+setInterval(()=>{t+=.5;book.forEach(o=>{if(!o.st||o.st==='filling')o.e=Math.min(o.d,o.e+.25)});render()},250);
+</script>
+</body>
+</html>

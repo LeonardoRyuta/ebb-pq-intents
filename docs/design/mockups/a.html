@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ebb · A</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#09090A; --raise:#111112; --raise2:#161618; --line:#1F1F22; --line2:#2A2A2E;
+  --fg:#EDEDEE; --mut:#9A9AA2; --dim:#63636B;
+  --amber:#F2A93B; --amber-dim:rgba(242,169,59,.14);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--fg);font-family:Geist,system-ui,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
+.num,.mono{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+
+/* top bar */
+header{height:60px;display:flex;align-items:center;padding:0 32px;border-bottom:1px solid var(--line)}
+.mark{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px;letter-spacing:-.03em}
+nav{display:flex;gap:4px;margin-left:44px}
+nav a{padding:7px 12px;border-radius:8px;color:var(--mut);font-weight:500}
+nav a.on{color:var(--fg);background:var(--raise2)}
+.right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.net{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px;padding:7px 12px;border:1px solid var(--line);border-radius:8px}
+.net i{width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.btn-c{padding:8px 16px;border-radius:8px;background:var(--fg);color:#0A0A0B;font-weight:600;font-size:13px}
+
+main{display:grid;grid-template-columns:452px 760px;gap:64px;justify-content:center;padding-top:112px}
+
+/* trade */
+.trade{border:1px solid var(--line);border-radius:18px;background:var(--raise);overflow:hidden}
+.field{padding:20px 22px 22px}
+.lbl{color:var(--mut);font-size:13px;margin-bottom:12px;display:flex;justify-content:space-between}
+.lbl .num{color:var(--dim);font-size:12px}
+.row{display:flex;align-items:center;justify-content:space-between}
+.amt{font-family:Geist,sans-serif!important;font-variant-numeric:tabular-nums;font-size:44px;font-weight:400;letter-spacing:-.035em;line-height:1}
+.amt.sub{color:var(--fg)}
+.pill{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:var(--raise2);border:1px solid var(--line2);font-weight:500;font-size:15px}
+.pill svg.c{width:12px;height:12px;color:var(--dim)}
+.sep{position:relative;height:1px;background:var(--line)}
+.flip{position:absolute;left:50%;top:-15px;margin-left:-15px;width:30px;height:30px;border-radius:9px;background:var(--raise);border:1px solid var(--line2);display:grid;place-items:center;color:var(--mut)}
+.params{display:grid;grid-template-columns:1fr auto;gap:0;border-top:1px solid var(--line)}
+.params>div{padding:14px 22px}
+.params>div+div{border-left:1px solid var(--line)}
+.k{color:var(--mut);font-size:12px;margin-bottom:6px}
+.v{font-size:16px}
+.chips{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px}
+.chips span{font-family:"Geist Mono";font-size:12px;padding:4px 10px;border-radius:6px;color:var(--mut)}
+.chips span.on{background:var(--raise2);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line2)}
+
+.ebb{border-top:1px solid var(--line);padding:16px 22px 12px}
+.ebb .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.now{display:flex;align-items:baseline;gap:8px}
+.now b{font-family:"Geist Mono";font-weight:500;font-size:20px;color:var(--amber);letter-spacing:-.02em}
+.now em{font-style:normal;color:var(--dim);font-size:12px}
+.t{font-family:"Geist Mono";color:var(--mut);font-size:12px}
+.ebb svg{display:block;width:100%;height:64px}
+.ax{display:flex;justify-content:space-between;font-family:"Geist Mono";font-size:11px;color:var(--dim);margin-top:4px}
+
+.det{border-top:1px solid var(--line);padding:13px 22px;display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:13px}
+.det .r{display:flex;gap:10px;align-items:center;color:var(--dim)}
+.cta{padding:0 14px 14px}
+.cta button{all:unset;display:block;width:100%;height:54px;border-radius:12px;background:var(--fg);color:#0A0A0B;text-align:center;font-weight:600;font-size:16px;letter-spacing:-.01em}
+.trust{margin-top:16px;text-align:center;font-size:12px;color:var(--dim)}
+.trust a{color:var(--mut)}
+.trust a:hover{color:var(--fg)}
+
+/* book */
+.book h2{font-size:15px;font-weight:500;display:flex;align-items:center;gap:10px;margin-bottom:14px;height:22px}
+.live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);font-weight:400}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--amber);animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.25}}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{font-weight:400;color:var(--dim);font-size:12px;text-align:left;padding:0 0 10px;border-bottom:1px solid var(--line)}
+td{padding:0;height:48px;border-bottom:1px solid var(--line);font-size:14px}
+th.r,td.r{text-align:right}
+.pair{display:flex;align-items:center;gap:8px}
+.pair .ar{color:var(--dim)}
+.bar{width:96px;height:3px;background:var(--line2);border-radius:2px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--mut)}
+tr.filling .bar i{background:var(--amber)}
+tr.filled .bar i{background:var(--dim)}
+.st{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mut)}
+.st i{width:6px;height:6px;border-radius:50%;border:1.5px solid var(--mut)}
+tr.filling .st{color:var(--amber)} tr.filling .st i{border-color:var(--amber);background:var(--amber)}
+tr.filled .st{color:var(--dim)} tr.filled .st i{border-color:var(--dim);background:var(--dim)}
+tr.filled td{color:var(--dim)}
+tr.filling .px{color:var(--amber)}
+.mine td:first-child{box-shadow:inset 2px 0 0 var(--amber)}
+.mine td:first-child .pair{padding-left:12px}
+
+.fills{margin-top:36px}
+.fills h3{font-size:13px;font-weight:500;color:var(--mut);margin-bottom:6px}
+.fl{display:grid;grid-template-columns:170px 110px 130px 1fr;align-items:center;height:36px;font-size:13px;color:var(--mut);border-bottom:1px solid var(--line)}
+.fl .num{color:var(--fg);text-align:right}
+.fl .ago{text-align:right}
+.fl .ago{text-align:right;color:var(--dim)}
+.fl .sv{color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <a class="mark" href="#">
+    <svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><rect x="0" y="1" width="18" height="2.4" rx="1.2" fill="#EDEDEE"/><rect x="0" y="6.8" width="12" height="2.4" rx="1.2" fill="#EDEDEE"/><rect x="0" y="12.6" width="6" height="2.4" rx="1.2" fill="#F2A93B"/></svg>
+    ebb
+  </a>
+  <nav><a class="on" href="#">Trade</a><a href="#">Vault</a><a href="#">Drill</a></nav>
+  <div class="right">
+    <div class="net"><i></i>QoreChain testnet</div>
+    <a class="btn-c" href="#">Connect</a>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="trade">
+      <div class="field">
+        <div class="lbl">You sell <span class="num">2.418 qETH</span></div>
+        <div class="row"><span class="amt num">1.50</span>
+          <span class="pill"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="13" fill="#26262A"/><path d="M13 6l4.5 7L13 15.6 8.5 13z" fill="#EDEDEE"/><path d="M13 16.8l4.5-2.6L13 20l-4.5-5.8z" fill="#9A9AA2"/></svg>qETH<svg class="c" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span>
+        </div>
+      </div>
+      <div class="sep"><div class="flip"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M3.5 8.5L7 12l3.5-3.5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></div></div>
+      <div class="field">
+        <div class="lbl">You receive at least</div>
+        <div class="row"><span class="amt num sub">4,725.00</span>
+          <span class="pill"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="13" fill="#26262A"/><rect x="7.5" y="9" width="11" height="2.2" rx="1.1" fill="#EDEDEE"/><rect x="7.5" y="14.8" width="11" height="2.2" rx="1.1" fill="#9A9AA2"/></svg>qUSD<svg class="c" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span>
+        </div>
+      </div>
+      <div class="params">
+        <div><div class="k">Start price</div><div class="v num">3,300.00 <span style="color:var(--dim);font-size:13px">qUSD</span></div></div>
+        <div><div class="k">Duration</div><div class="chips"><span>1m</span><span class="on">2m</span><span>5m</span></div></div>
+      </div>
+      <div class="ebb">
+        <div class="top">
+          <div class="now"><b id="nowA">3,241.80</b><em>qUSD</em></div>
+          <span class="t" id="tA">1:12</span>
+        </div>
+        <svg viewBox="0 0 408 64" preserveAspectRatio="none" id="curveA">
+          <line x1="0" x2="408" y1="42.3" y2="42.3" stroke="#2A2A2E" stroke-dasharray="2 3"/>
+          <path id="restA" d="" stroke="#3A3A40" stroke-width="1.5" fill="none" stroke-dasharray="3 3"/>
+          <path id="doneA" d="" stroke="#F2A93B" stroke-width="1.75" fill="none"/>
+          <circle id="dotA" r="3.5" fill="#F2A93B"/>
+          <text x="404" y="37" text-anchor="end" font-family="Geist Mono" font-size="10" fill="#63636B">AMM 3,175</text>
+        </svg>
+        <div class="ax"><span>3,300.00</span><span>3,150.00</span></div>
+      </div>
+      <div class="det"><span>Details</span><span class="r"><span class="mono" style="font-size:12px">ML-DSA-87</span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span></div>
+      <div class="cta"><button>Sign order</button></div>
+    </div>
+    <p class="trust">Signed with ML-DSA-87 · <a href="#drill">Q-Day drill: 16/16 refused →</a></p>
+  </section>
+
+  <section class="book">
+    <h2>Order book <span class="live"><i></i>Live</span></h2>
+    <table>
+      <thead><tr><th style="width:170px">Pair</th><th class="r" style="width:110px">Size</th><th class="r" style="width:130px">Price</th><th style="padding-left:44px">Floor</th><th style="width:96px">Status</th></tr></thead>
+      <tbody id="bookA"></tbody>
+    </table>
+    <div class="fills">
+      <h3>Recent fills</h3>
+      <div class="fl"><span>qETH → qUSD</span><span class="num">0.80</span><span class="num">3,176.42</span><span class="ago num">14s</span></div>
+      <div class="fl"><span>qUSD → qETH</span><span class="num">5,000.00</span><span class="num">3,173.90</span><span class="ago num">51s</span></div>
+      <div class="fl"><span>qETH → qUSD</span><span class="num">2.25</span><span class="num">3,177.05</span><span class="ago num">2m</span></div>
+      <div class="fl"><span>qETH → qUSD</span><span class="num">0.40</span><span class="num">3,175.60</span><span class="ago num">4m</span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+// orders: start, floor, duration s, elapsed s, size, dir
+const book=[
+ {p:'qETH → qUSD',s:'1.50',a:3300,f:3150,d:120,e:72,mine:1},
+ {p:'qETH → qUSD',s:'4.00',a:3290,f:3160,d:300,e:262,st:'filling'},
+ {p:'qUSD → qETH',s:'12,000.00',a:3240,f:3190,d:120,e:31},
+ {p:'qETH → qUSD',s:'0.75',a:3320,f:3140,d:60,e:12},
+ {p:'qETH → qUSD',s:'10.00',a:3260,f:3170,d:300,e:120},
+ {p:'qUSD → qETH',s:'2,500.00',a:3230,f:3185,d:120,e:120,st:'filled',fx:3176.4},
+ {p:'qETH → qUSD',s:'0.25',a:3280,f:3155,d:120,e:95},
+ {p:'qETH → qUSD',s:'3.10',a:3310,f:3165,d:300,e:300,st:'filled',fx:3177.1},
+];
+const pr=o=>o.fx||o.a-(o.a-o.f)*Math.min(1,o.e/o.d);
+function render(){
+  document.getElementById('bookA').innerHTML=book.map(o=>{
+    const st=o.st||'open', pc=Math.min(100,o.e/o.d*100);
+    return `<tr class="${st}${o.mine?' mine':''}"><td><span class="pair">${o.p}</span></td><td class="r num">${o.s}</td><td class="r num px">${fmt(pr(o))}</td><td style="padding-left:44px"><div style="display:flex;align-items:center;gap:14px"><div class="bar"><i style="width:${pc}%"></i></div><span class="num" style="color:var(--dim);font-size:12px">${fmt(o.f)}</span></div></td><td><span class="st"><i></i>${st}</span></td></tr>`}).join('');
+  const m=book[0], W=408, y=v=>4+(3300-v)/(3300-3150)*46;
+  const pts=[];for(let i=0;i<=60;i++){const t=i/60;pts.push([t*W,y(3300-(150)*t)])}
+  const k=m.e/m.d, cut=Math.round(k*60);
+  const d=a=>a.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
+  document.getElementById('doneA').setAttribute('d',d(pts.slice(0,cut+1)));
+  document.getElementById('restA').setAttribute('d',d(pts.slice(cut)));
+  const nx=k*W, ny=y(pr(m));
+  const dot=document.getElementById('dotA');dot.setAttribute('cx',nx);dot.setAttribute('cy',ny);
+  document.getElementById('nowA').textContent=fmt(pr(m));
+  const left=Math.max(0,m.d-m.e);document.getElementById('tA').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+}
+render();
+setInterval(()=>{book.forEach(o=>{if(!o.st||o.st==='filling'){o.e=Math.min(o.d,o.e+.5)}});render()},500);
+</script>
+</body>
+</html>
