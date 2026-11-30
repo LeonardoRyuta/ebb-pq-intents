@@ -2,14 +2,15 @@
 
 ## Done (all on main)
 - Contracts (IR-1 fixed) deployed on testnet; e2e + Q-Day drill 16/16; live two-solver race verified (fill 0x54fc34…d084).
-- QCAI stage 1 (draft `6d41e84`): 85/100, MEDIUM, 5 findings, all 5 justified with tests in `QCAI1.t.sol`, no source change. 251 Foundry tests.
-- Stage-2 input flattened: `docs/audit/stage2-EbbSettlement.flat.sol` (deployed source @`45c4b5b`).
+- QCAI stage 1 (draft `6d41e84`): 85/100, MEDIUM, 5 findings, all 5 justified with tests in `QCAI1.t.sol`, no source change.
+- QCAI stage 2 (deployed source `45c4b5b`, 2026-11-30): 85/100, MEDIUM, 5 findings (3 repeat stage 1, 2 new), all answered in AUDIT.md; 5 new tests in `QCAI2.t.sol`, no source change. 256 Foundry tests, both modes.
+- Click-through of the design-C UI on testnet (sign, solver fill, cancel, withdraw); Vault stale-balance bug fixed.
 - Web app rebuilt in design C (`apps/web/DESIGN.md`): Trade (`/`, trade card + live order book + recent fills), Vault, Drill. Old hash routes redirect. Screenshots in `apps/web/docs/screenshots/`.
 - Relay: SSE backlog replay, heartbeats, `funded` flag. Docs match the current UI; video shot list rewritten for the new screens.
 - Fresh-clone README test passed; `scripts/dev/stop.ps1` stops local dev processes.
 
 ## Waiting on Leo
-1. Stage-2 QCAI audit: needs Leo's dashboard wallet. Then the PDF into `docs/audit/` and the Q2 rows in AUDIT.md.
+1. Public links for the two QCAI reports, if the dashboard offers them (AUDIT.md TODOs).
 2. QoreX `signArbitrary` probe (`TODO(qorex-probe)`).
 3. Video recording (script and shot list: docs/VIDEO.md; demo key: `~/.config/ebb/maker2.demo.json`, delete after).
 4. Voice check: the `TODO(Leo: voice check)` lines in AI_USAGE.md and docs/VIDEO.md.

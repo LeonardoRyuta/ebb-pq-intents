@@ -2,7 +2,7 @@
 
 Spoken length about 2:35 to 2:50, hard limit 3:00. Upload to YouTube (unlisted is fine) and paste the URL into the form.
 
-Leo reads the voice-over. It is written in short spoken sentences at about 140 words a minute, with room to pause. Every number in it comes from the README, the tests or `deployments/`; don't improvise figures. Before recording, re-check the test count (251 today) and whether QCAI stage 2 is done.
+Leo reads the voice-over. It is written in short spoken sentences at about 140 words a minute, with room to pause. Every number in it comes from the README, the tests or `deployments/`; don't improvise figures. Before recording, re-check the test count (256 today).
 
 ## Script
 
@@ -64,11 +64,11 @@ Picture: back to the Drill, rows 15 and 16 expanded (credit an unregistered addr
 
 ### 2:15 to 2:35, tests and audit
 
-Picture: `forge test --summary`, 251 passed, 0 failed (2:15). Then the QCAI stage-1 page or PDF: 85/100, MEDIUM (2:25).
+Picture: `forge test --summary`, 256 passed, 0 failed (2:15). Then the QCAI stage-2 page or PDF: 85/100, MEDIUM (2:25).
 
-> Two hundred and fifty-one Foundry tests pass, and they pass again on real ML-DSA signatures, pinned byte for byte to the TypeScript SDK.
+> Two hundred and fifty-six Foundry tests pass, and they pass again on real ML-DSA signatures, pinned byte for byte to the TypeScript SDK.
 >
-> QoreChain's AI audit scored the draft eighty-five out of a hundred, and each of its five findings now has a written answer and a test.
+> QoreChain's AI audit ran twice, on the draft and on the deployed code. Eighty-five out of a hundred both times, and every finding has a written answer and a test.
 
 ### 2:35 to 2:45, close
 

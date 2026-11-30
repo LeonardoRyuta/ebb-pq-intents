@@ -61,14 +61,14 @@ How it trades. The maker deposits once, then signs orders in QoreX (signArbitrar
 
 QoreChain features used: pqcVerify (0x…0a01) and pqcKeyStatus (0x…0a02) behind gas-capped wrappers that fail closed (mainnet's precompiles are inactive, so Ebb reverts PqcUnavailable there); scoped EVM windows (solver: settlement, AMM, tokens; relay: settlement only) opened by hybrid-signed MsgOpenEVMWindow; QoreX signArbitrary; QoreX RainbowKit.
 
-Checks: 251 Foundry tests, passing with fixtures and again with real ML-DSA-87 signing and verification through vm.ffi, including a Q-Day attacker suite and invariants; cross-language vectors pin the TypeScript SDK to the Solidity bytes. Internal review: 0 Critical, 0 High, 1 Medium (M-1), 3 Low, all fixed or documented. QCAI stage 1: 85/100, risk MEDIUM, 5 findings, each answered with a test in docs/AUDIT.md; stage 2 pending.
+Checks: 256 Foundry tests, passing with fixtures and again with real ML-DSA-87 signing and verification through vm.ffi, including a Q-Day attacker suite and invariants; cross-language vectors pin the TypeScript SDK to the Solidity bytes. Internal review: 0 Critical, 0 High, 1 Medium (M-1), 3 Low, all fixed or documented. QCAI AI audit, run twice: 85/100, risk MEDIUM on the draft and again on the deployed code; all 10 findings answered with a test in docs/AUDIT.md, none needed a code change.
 
 Not protected: funds left in the maker's wallet. In the drill the victim's wallet held 7 qETH and 18,000 qUSD that the stolen key could have taken at any time.
 
 Stack: Solidity 0.8.28 and Foundry; a TypeScript SDK and CLI (viem, @qorechain/sdk, @noble/post-quantum); a Fastify relay; a solver bot; a React, wagmi and RainbowKit web app. MIT.
 ```
 
-Re-check the test count and the QCAI stage-2 outcome against the final README before pasting. If stage 2 is done, replace "stage 2 pending" with its score.
+Re-check the test count against the final README before pasting.
 
 ## Repository URL
 
@@ -148,9 +148,9 @@ Chain:
 
 Audit:
 - [x] The stage-1 QCAI PDF (draft `6d41e84`) is in `docs/audit/`, and its findings are mapped in docs/AUDIT.md.
-- [ ] The stage-2 QCAI PDF (final code) is in `docs/audit/`, and every stage-1 finding is fixed with a test or explained.
+- [x] The stage-2 QCAI PDF (final code `45c4b5b`) is in `docs/audit/`, and every finding from both stages is fixed with a test or explained.
 - [ ] The public audit links are in AUDIT.md.
-- [ ] AUDIT.md explains "Quantum readiness: Not scored".
+- [x] AUDIT.md explains "Quantum readiness: Not scored".
 
 Tests:
 - [ ] `forge test` passes, and the count in the README matches.

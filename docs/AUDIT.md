@@ -2,9 +2,11 @@
 
 What's at stake: `EbbSettlement` holds makers' trading funds, and the only thing between those funds and an attacker with a stolen ECDSA key is the contract's ML-DSA-87 checks. A bug here is a theft, not a UX problem.
 
-The evidence: an internal review by an agent that hadn't written the code, an automated QCAI audit (stage 1 done and triaged, stage 2 pending), 251 Foundry tests in two modes, and a live drill on testnet. The most serious bug so far is M-1, found by the internal review: the first deployment would credit a balance to an address with no PQC key, which whoever registers that address first would own. None of our own tests had tried it, and the drill against that deployment scored 14/16. After the fix (`45c4b5b`) it scored 16/16. [Below](#m-1-before-and-after-on-testnet) are both runs side by side.
+The evidence: an internal review by an agent that hadn't written the code, an automated QCAI audit run on the draft and again on the deployed code, 256 Foundry tests in two modes, and a live drill on testnet. The most serious bug so far is M-1, found by the internal review: the first deployment would credit a balance to an address with no PQC key, which whoever registers that address first would own. None of our own tests had tried it, and the drill against that deployment scored 14/16. After the fix (`45c4b5b`) it scored 16/16. [Below](#m-1-before-and-after-on-testnet) are both runs side by side.
 
 QCAI stage 1 scored the draft 85/100, risk MEDIUM, with 5 findings. That draft (`6d41e84`) still contained both B-1 and M-1; QCAI reported neither. Its five findings are triaged [below](#qcai-stage-1-findings): none needed a code change, and each decision has a test in `contracts/test/QCAI1.t.sol`.
+
+QCAI stage 2 read the final code (`45c4b5b`, the source deployed on testnet) and again scored 85/100, MEDIUM, with 5 findings. Three repeat stage 1 with a different emphasis, two are new (the epoch bump and front-running). None needed a code change; the new tests are in `contracts/test/QCAI2.t.sol`. [Triage below](#qcai-stage-2-findings). Stage 2 did not mention B-1 or M-1, both fixed by then.
 
 We follow the format of the QoreChain workshop vault's `audit/README.md`: audit the draft, fix every finding with a test, then audit the final code again. Reports live in [`docs/audit/`](audit/).
 
@@ -12,7 +14,7 @@ We follow the format of the QoreChain workshop vault's `audit/README.md`: audit 
 |---|---|---|---|---|
 | Stage 1 (first complete draft) | `contracts/src/EbbSettlement.sol` + libs, flattened at commit `6d41e84` → [`docs/audit/stage1-EbbSettlement.flat.sol`](audit/stage1-EbbSettlement.flat.sol) | dashboard.qorechain.io → AI Audit → "Ethereum (EVM/Solidity)", network Testnet, 2026-11-29 | [`stage1-2026-11-29-qcai.pdf`](audit/stage1-2026-11-29-qcai.pdf), transcript [`stage1-2026-11-29-qcai.md`](audit/stage1-2026-11-29-qcai.md); public link TODO(Leo) | 85/100 / MEDIUM, 5 findings |
 | Internal review #1 (W7, an AI reviewer that did not write the code) | `main` after the stage-1 draft (cross-maker cancel fix and gas caps included) | Line-by-line read, `forge test` in both modes, 7 PoC tests | [`docs/audit/internal-review-1.md`](audit/internal-review-1.md) | 0 Critical, 0 High, 1 Medium, 3 Low, 9 Info. All fixed or documented in `45c4b5b` |
-| Stage 2 (final) | Final `EbbSettlement` + libs, flattened at commit TODO → `docs/audit/stage2-EbbSettlement.flat.sol` | Same setting | TODO(Leo): `docs/audit/stage2-qcai.pdf`, public link TODO | TODO / TODO |
+| Stage 2 (final) | Final `EbbSettlement` + libs, flattened at commit `45c4b5b` (the deployed source) → [`docs/audit/stage2-EbbSettlement.flat.sol`](audit/stage2-EbbSettlement.flat.sol) | Same setting, 2026-11-30 | [`stage2-2026-11-30-qcai.pdf`](audit/stage2-2026-11-30-qcai.pdf), transcript [`stage2-2026-11-30-qcai.md`](audit/stage2-2026-11-30-qcai.md); public link TODO(Leo) | 85/100 / MEDIUM, 5 findings |
 
 To reproduce the audit input:
 
@@ -44,7 +46,7 @@ The Source column says where each finding came from: our own review before stage
 | I-7 | Internal review | Info | No escape hatch if the maker's key stops qualifying | By design (no admin), documented in the contracts README trust section | `test_key_cachedOrderStopsWhenKeyUnproven` |
 | I-8 | Internal review | Info | Shared `qorechain-msg-v1` namespace allows phishing for "Ebb …" texts | Plain-text format; the UI and QoreX show the full message. Documented | `test_messageKindsAreDomainSeparated` |
 | I-9 | Internal review | Info | Demo `MiniAMM` spot price is manipulable; LP adds are donations | Demo only; solver-side risk. TWAP is future work | none |
-| Q2-1 | QCAI stage 2 | TODO | TODO(Leo): paste the stage-2 findings, and mark each as fixed / accepted / false positive with a reason | TODO | TODO |
+| Q2-1 … Q2-5 | QCAI stage 2 | 2 Medium, 2 Low, 1 Info (QCAI's ratings) | Epoch bump, `_settle` overflow, withdraw external call, unbounded cancel loop, batch front-running; see [QCAI stage 2 findings](#qcai-stage-2-findings) | No source change; each justified | `contracts/test/QCAI2.t.sol` (5 tests) plus the `QCAI1.t.sol` tests for the repeats |
 
 ## QCAI stage 1 findings
 
@@ -58,7 +60,19 @@ Run on 2026-11-29 against the flattened draft at `6d41e84` (sha256 prefix `6e5e9
 | Q1-4 | Low | Unbounded loop in `cancel` over the order-hash array | Accepted; no code change. The loop runs over the caller's own calldata and writes only the signer's own slots, the submitter pays for it, and it can't affect anyone else. The 30M per-tx gas cap bounds it: measured about 24.6k gas per hash (100 hashes: 2.66M, 500: 12.5M), so roughly 1,200 hashes fit in one tx. Test: `test_QCAI1_4_cancelGasIsLinearAndPaidByCaller_otherUsersUnaffected` |
 | Q1-5 | Info | ERC-20 compliance: uses a SafeTransfer library, but doesn't explicitly inherit an ERC-20 interface | Noted; no code change. The settlement isn't a token. It uses low-level `SafeTransfer` on purpose, because typed `IERC20` calls revert on USDT-style tokens that return nothing. Test: `test_QCAI1_5_lowLevelCallsSupportNoReturnTokens` |
 
-Not reported by stage 1, though present in the input: B-1 (cross-maker cancel, which we left in the draft on purpose) and M-1 (credits to unregistered addresses). None of the five led to a source change, so the testnet deployment is unchanged. Stage 2 will run on the final code.
+Not reported by stage 1, though present in the input: B-1 (cross-maker cancel, which we left in the draft on purpose) and M-1 (credits to unregistered addresses). None of the five led to a source change, so the testnet deployment is unchanged. Stage 2 then ran on the final code.
+
+## QCAI stage 2 findings
+
+Run on 2026-11-30 against the flattened final source at `45c4b5b` (sha256 prefix `1ffa72852742a9ce`, 52,669 bytes; the pasted text was hashed in the browser and matched). This is the code deployed at `0x0c2d…5955`; `contracts/src` hasn't changed since. Result: 85/100, risk MEDIUM, quantum safe "Not scored". Transcript: [`stage2-2026-11-30-qcai.md`](audit/stage2-2026-11-30-qcai.md); the severity is QCAI's.
+
+| # | QCAI severity | Finding (QCAI's words, shortened) | Decision / Test |
+|---|---|---|---|
+| Q2-1 | Medium | Privilege escalation via epoch bump: anyone can call `bumpEpoch` for a maker; abuse is possible "if a malicious actor can predict or manipulate the epoch sequence" | Not a bug; no code change. Anyone may relay a bump, but the value comes from the maker's ML-DSA-87 signature over that exact maker and epoch, bound to chain and settlement. Knowing the next epoch gives an attacker nothing to sign with, a signature for epoch 5 can't set 6 or apply to another maker, and a replay fails `EpochNotIncreasing`. Tests: `test_QCAI2_1_strangerCannotBumpWithoutMakersSig`, `test_QCAI2_1_relayedBumpAppliesOnlyTheSignedValue`, and the existing `test_attack_bumpEpoch_asMakerEOA`, `test_bumpEpoch_revertsSigForOtherEpoch` |
+| Q2-2 | Low | Overflow in `_settle` balance updates, where `unchecked` is used | Repeat of Q1-2. The only `unchecked` line is the maker's debit, after the `InsufficientBalance` check; the recipient credit and `filledSell` use checked arithmetic, and `filledSell + sellFill <= sellAmount` is checked first. Tests: the Q1-2 tests in `QCAI1.t.sol` |
+| Q2-3 | Medium | Reentrancy risk in `withdraw`: external calls via `SafeTransfer`, "risk if the external call fails or reverts" | Not a bug; no code change. Re-entry from the payout gets `Reentrancy()` (Q1-1's payout test). A failing or `false`-returning token reverts the whole call, so the debit and the nonce bump roll back, and the same signature works later, once. Tests: `test_QCAI2_3_failedWithdrawPayoutRollsBackDebitAndNonce`, `test_QCAI1_1_reentryFromPayouts_everyEntrypointRefused` |
+| Q2-4 | Low | Unbounded loop in `cancel` | Repeat of Q1-4; accepted. Test: `test_QCAI1_4_cancelGasIsLinearAndPaidByCaller_otherUsersUnaffected` |
+| Q2-5 | Info | No front-running protection for `fillBatch` | Accepted by design. Solvers compete; whoever lands first pays the maker the curve price for that block, so the race can't underpay the maker. The loser's fill fails in the cheap step-1 checks (`Overfill`), before any signature verification. A maker who wants a protected head start signs `exclusiveFiller` / `exclusivityEnd`. Tests: `test_QCAI2_5_frontRunnerPaysMakerTheSameCurvePrice`, `test_QCAI2_5_exclusivityWindowBlocksFrontRunners` |
 
 ## M-1 before and after, on testnet
 
@@ -80,7 +94,7 @@ IR-1 also flagged three weaknesses in the tests themselves, all addressed in `45
 - The invariant handler no longer re-signs on rotation, and a price invariant was added. We mutation-tested it: `invariant_noForbiddenAcceptance` fails if the cache ignores the key hash.
 - The partial-fill fuzz now explores real multi-fill sequences: `testFuzz_partialFills_sumBoundedAndPaidAtLeastCurve`.
 
-After the fixes there were 239 tests. With the QCAI stage-1 tests (`QCAI1.t.sol`) there are 251, all passing in fixture mode and in real-ML-DSA ffi mode.
+After the fixes there were 239 tests. With the QCAI stage-1 tests (`QCAI1.t.sol`) there were 251, and with stage 2's (`QCAI2.t.sol`) there are 256, all passing in fixture mode and in real-ML-DSA ffi mode.
 
 ## "Quantum readiness: Not scored"
 

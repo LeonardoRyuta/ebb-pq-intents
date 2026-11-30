@@ -4,7 +4,7 @@ What's at stake: the makers' internal balances in `EbbSettlement`, and the integ
 
 The evidence: the attacker-by-attacker analysis below, each with the contract code that enforces it and the tests that prove it, and a live drill on testnet in which an attacker with the victim's stolen key and open window was refused 16 times out of 16. The drill against our first deployment scored 14/16. That gap is M-1, the first-registrant problem in [§3.1](#the-first-registrant-problem-ir-1-m-1-fixed-in-45c4b5b): our model had assumed every credited address already held a PQC key, and nothing enforced it. Read that subsection first if you read only one.
 
-Scope: `contracts/src/**` (the settlement and its libraries), plus the relay, solver and web app wherever they affect safety. Network: QoreChain testnet `qorechain-diana`, EVM chain id 9800. Test names refer to `contracts/test/**` after the IR-1 fixes (merge `5c54789`) and the QCAI stage-1 tests (`QCAI1.t.sol`): 251 tests, all passing in fixture mode and in the real-ML-DSA ffi mode.
+Scope: `contracts/src/**` (the settlement and its libraries), plus the relay, solver and web app wherever they affect safety. Network: QoreChain testnet `qorechain-diana`, EVM chain id 9800. Test names refer to `contracts/test/**` after the IR-1 fixes (merge `5c54789`) and the QCAI tests (`QCAI1.t.sol`, `QCAI2.t.sol`): 256 tests, all passing in fixture mode and in the real-ML-DSA ffi mode.
 
 ## The premise
 

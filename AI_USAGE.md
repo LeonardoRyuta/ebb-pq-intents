@@ -30,10 +30,10 @@ Agents write plausible code with confident comments, so most of the process exis
 
 - Cross-language vectors. The SDK generates `contracts/test/fixtures/sdk-vectors.json` with real signatures, and `CrossLang.t.sol` checks Solidity against it; `pnpm --filter @ebb/sdk gen-vectors --check` fails if the file is stale. One byte of disagreement between TypeScript and Solidity on a signed message fails a test.
 - Real signatures. The workshop's precompile stand-in accepts `keccak("ok"‖pk‖msg)`, so a test could pass against code that checks nothing. `RealSignatures.t.sol` carries committed real ML-DSA-87 triples, and ffi mode re-runs the unit suites with `@noble/post-quantum` signing and verifying for real.
-- An attacker suite. `QDayAttack.t.sol` gives the attacker the maker's ECDSA key or a solver's key and tries to move funds. Invariants and fuzzing (`invariant/`, `Decay.t.sol`, `EbbMessages.t.sol`) cover accounting and rounding. 251 tests pass in both modes.
+- An attacker suite. `QDayAttack.t.sol` gives the attacker the maker's ECDSA key or a solver's key and tries to move funds. Invariants and fuzzing (`invariant/`, `Decay.t.sol`, `EbbMessages.t.sol`) cover accounting and rounding. 256 tests pass in both modes.
 - The independent reviewer (W7). It read the contracts line by line, ran both test modes and wrote 7 PoC tests ([`docs/audit/internal-review-1.md`](docs/audit/internal-review-1.md)): 1 Medium, 3 Low, 9 Info.
 - The fresh-clone tester. It found the README didn't work for a stranger (below).
-- The QCAI audit. Stage 1 on the draft: 85/100, risk MEDIUM, 5 findings. Each now has a decision and a test in `QCAI1.t.sol`; none needed a source change. Stage 2 is pending ([`docs/AUDIT.md`](docs/AUDIT.md)).
+- The QCAI audit. Stage 1 on the draft: 85/100, risk MEDIUM, 5 findings. Each now has a decision and a test in `QCAI1.t.sol`; none needed a source change. Stage 2 on the deployed code scored the same, with 5 findings (three repeats); the two new ones have tests in `QCAI2.t.sol`, again with no source change ([`docs/AUDIT.md`](docs/AUDIT.md)).
 - The live drill. The attack script runs the Q-Day scenarios against the deployed contracts and records every tx hash.
 - Secrets. Keys stay in `~/.config/ebb/*.env` (mode 600) and in QoreX, never in the repo or in an agent's context. A gitleaks pre-commit hook and CI job, with QoreChain-specific rules for `QRC1-` recovery codes, block accidental commits (`.githooks/pre-commit`, `.gitleaks.toml`, `.github/workflows`).
 
@@ -59,7 +59,7 @@ The steps no agent could or should do:
 - signing in to the QoreChain dashboard and claiming faucet funds;
 - installing QoreX and setting up its accounts;
 - running the `signArbitrary` probe. TODO(Leo): confirm it was done, and when;
-- pasting the flattened contracts into the QCAI AI Audit and exporting the reports. Stage 1 ran on 2026-11-29 (`docs/audit/stage1-2026-11-29-qcai.pdf`). TODO(Leo): stage 2 date;
+- pasting the flattened contracts into the QCAI AI Audit and exporting the reports. Stage 1 ran on 2026-11-29 (`docs/audit/stage1-2026-11-29-qcai.pdf`), stage 2 on 2026-11-30 (`docs/audit/stage2-2026-11-30-qcai.pdf`);
 - recording the video. TODO(Leo);
 - submitting the form. TODO(Leo);
 - final approval of the code, the docs and the submission package. TODO(Leo): confirm the date.
