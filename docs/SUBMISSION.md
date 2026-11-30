@@ -1,6 +1,6 @@
 # Submission form text (build.qorechain.io)
 
-Each field below is ready to paste. `TODO` marks live data still to fill in. Go through the checklist at the bottom before pressing Submit.
+The project page was created from these fields on 2026-11-30 (https://build.qorechain.io/p/ebb). The checklist at the bottom is the pre-deadline check.
 
 ## Project name
 
@@ -123,7 +123,7 @@ Source: `deployments/9800.json` and `deployments/accounts.json`. Only txs from l
 
 - AI-native build: yes. The write-up is [`AI_USAGE.md`](../AI_USAGE.md).
 - Regional: country Portugal (region Europe).
-- Team: TODO(Leo), solo or the member list.
+- Team: solo (@LeonardoRyuta).
 
 ## License
 
@@ -136,7 +136,7 @@ Repository:
 - [x] `LICENSE` (MIT) is at the root, and the README credits the kits, templates and libraries.
 - [x] `gitleaks git` over the full history is clean. No `.env`, recovery codes or mnemonics anywhere.
 - [x] The README links to THREAT_MODEL, AUDIT, ARCHITECTURE and AI_USAGE, and every link resolves on GitHub.
-- [ ] No `TODO` left in README.md, docs/AUDIT.md or docs/SUBMISSION.md (`grep -rn TODO README.md docs/*.md AI_USAGE.md`).
+- [x] No `TODO` left in README.md, docs/AUDIT.md, docs/SUBMISSION.md or AI_USAGE.md.
 
 Chain:
 - [x] `deployments/9800.json` is committed, and the README deployments table has qor1 and 0x addresses with explorer links.
