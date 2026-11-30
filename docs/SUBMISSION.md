@@ -79,7 +79,7 @@ https://github.com/LeonardoRyuta/ebb-pq-intents
 ## Video URL (3 minutes max)
 
 ```
-TODO(Leo): https://youtu.be/…
+https://youtu.be/iW8qGYgY2VQ
 ```
 
 ## Demo URL
@@ -158,8 +158,8 @@ Tests:
 - [x] `pnpm typecheck && pnpm lint && pnpm test && pnpm build` passes.
 
 Media and form:
-- [ ] The video is 3:00 or less, uploaded, and plays logged out. The live demo shows testnet, not mock, or is captioned honestly.
-- [ ] The featured image (16:9) is uploaded.
-- [ ] Tagline under 80 characters, category `quantum_safe_dapp`, country Portugal, AI-native box ticked.
+- [x] The video is 3:00 or less, uploaded, and plays logged out. The live demo shows testnet, not mock, or is captioned honestly.
+- [x] The featured image (16:9) is uploaded.
+- [x] Tagline under 80 characters, category `quantum_safe_dapp`, country Portugal, AI-native box ticked.
 - [x] A fresh-clone dry run following only the README works (2026-11-30, 256 + 256 forge tests, 201 TS tests; README fixes committed after it).
 - [ ] Submitted before 2 Dec 2026 23:59 UTC. The repo is read-only after that.

@@ -2,7 +2,7 @@
 
 Drill report, not a real incident. QoreChain testnet `qorechain-diana`, 2026-11-28, 23:33 UTC. Status: closed. Tokens moved: 0.
 
-To watch it without a wallet: `pnpm install && VITE_EBB_MOCK=1 pnpm --filter web dev`, then open the Drill at http://localhost:5173/drill. More under [Run it](#run-it).
+Demo video (under 3 min): https://youtu.be/iW8qGYgY2VQ. To try it without a wallet: `pnpm install && VITE_EBB_MOCK=1 pnpm --filter web dev`, then open the Drill at http://localhost:5173/drill. More under [Run it](#run-it).
 
 What was at stake. Ebb is a Dutch-auction intents exchange. The maker never sends the trade; a solver sends it later, carrying a signature the maker made earlier, so that signature is the maker's whole authority. In Ebb it is ML-DSA-87, checked on chain by the `pqcVerify` precompile. The maker's funds wait in the settlement contract, because in a wallet a stolen ECDSA key would simply call `transfer`. At the start of the drill the victim had 2.5 qETH and 3,550 qUSD inside Ebb.
 
