@@ -59,9 +59,9 @@ The steps no agent could or should do:
 - signing in to the QoreChain dashboard and claiming faucet funds;
 - installing QoreX and setting up its accounts;
 - running the `signArbitrary` probe. TODO(Leo): confirm it was done, and when;
-- pasting the flattened contracts into the QCAI AI Audit and exporting the reports. Stage 1 ran on 2026-11-29 (`docs/audit/stage1-2026-11-29-qcai.pdf`), stage 2 on 2026-11-30 (`docs/audit/stage2-2026-11-30-qcai.pdf`);
-- recording the video. TODO(Leo);
-- submitting the form. TODO(Leo);
+- the QCAI AI Audit account: I signed in and set up the dashboard wallet that paid for both runs. The agent pasted the flattened contracts and exported the reports in my browser. Stage 1 ran on 2026-11-29 (`docs/audit/stage1-2026-11-29-qcai.pdf`), stage 2 on 2026-11-30 (`docs/audit/stage2-2026-11-30-qcai.pdf`);
+- the video: the agent recorded the silent footage with a scripted browser (`docs/VIDEO.md`); I recorded the voice-over and uploaded it on 2026-11-30;
+- the project page on build.qorechain.io: the agent filled in the fields from `docs/SUBMISSION.md`; I checked them and created the project on 2026-11-30;
 - final approval of the code, the docs and the submission package. TODO(Leo): confirm the date.
 
 ## Limits of this process
