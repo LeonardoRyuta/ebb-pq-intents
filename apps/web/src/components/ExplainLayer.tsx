@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { EXPLAIN, setExplain, useExplain } from "../lib/explain";
 
-type Spot = { key: string; n: number; top: number; left: number; width: number; height: number };
+type Spot = { key: string; title: string; body: string; n: number; top: number; left: number; width: number; height: number };
 
 /** Finds the first visible element for each explained key, in DOM order. */
 function measure(): Spot[] {
@@ -11,17 +11,21 @@ function measure(): Spot[] {
   const out: Spot[] = [];
   for (const el of document.querySelectorAll<HTMLElement>("[data-explain]")) {
     const key = el.dataset.explain!;
-    if (seen.has(key) || !EXPLAIN[key]) continue;
+    const copy = EXPLAIN[key];
+    if (seen.has(key) || !copy) continue;
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     seen.add(key);
-    out.push({ key, n: out.length + 1, top: r.top + window.scrollY, left: r.left + window.scrollX, width: r.width, height: r.height });
+    out.push({ key, title: copy.title, body: copy.body, n: out.length + 1, top: r.top + window.scrollY, left: r.left + window.scrollX, width: r.width, height: r.height });
   }
   return out;
 }
 
 const same = (a: Spot[], b: Spot[]) =>
-  a.length === b.length && a.every((s, i) => s.key === b[i].key && Math.abs(s.top - b[i].top) < 0.5 && Math.abs(s.left - b[i].left) < 0.5 && Math.abs(s.width - b[i].width) < 0.5 && Math.abs(s.height - b[i].height) < 0.5);
+  a.length === b.length && a.every((s, i) => {
+    const o = b[i];
+    return !!o && s.key === o.key && Math.abs(s.top - o.top) < 0.5 && Math.abs(s.left - o.left) < 0.5 && Math.abs(s.width - o.width) < 0.5 && Math.abs(s.height - o.height) < 0.5;
+  });
 
 export function ExplainButton() {
   const on = useExplain();
@@ -118,8 +122,8 @@ export function ExplainLayer() {
               >
                 <span className="mt-[1px] grid size-[22px] shrink-0 place-items-center rounded-full bg-lime text-[12px] font-extrabold text-lime-ink">{s.n}</span>
                 <span className="min-w-0">
-                  <span className="block text-[14px] font-bold">{EXPLAIN[s.key].title}</span>
-                  <span className="block text-[13px] leading-[1.45] text-mut">{EXPLAIN[s.key].body}</span>
+                  <span className="block text-[14px] font-bold">{s.title}</span>
+                  <span className="block text-[13px] leading-[1.45] text-mut">{s.body}</span>
                 </span>
               </button>
             </li>
