@@ -61,6 +61,8 @@ The honest path ran on the same contracts: a deposit, a Dutch fill, two partial 
 
 ## Run it
 
+![Trade on testnet: the order card with the live ebb bar, beside the order book and recent fills](apps/web/docs/screenshots/main-live-1920.png)
+
 The UI with no chain and no wallet (Node 22.13+, pnpm 10):
 
 ```bash
@@ -222,7 +224,7 @@ Nothing needs deploying: [`deployments/9800.json`](deployments/9800.json) points
 VITE_EBB_MOCK=1 pnpm --filter web dev      # http://localhost:5173
 ```
 
-Orders decay with the SPEC maths, a simulated solver fills them, and the Drill page replays the 16 drill scenarios. With `VITE_EBB_MOCK` unset, the app tries the relay's `GET /config` (1.8 s timeout) and falls back to the mock if no settlement address comes back; `VITE_EBB_MOCK=0` forces the relay. Mock data always carries a "mock data" pill in the header.
+Orders decay with the SPEC maths, a simulated solver fills them, and the Drill page replays the 16 drill scenarios. With `VITE_EBB_MOCK` unset, the app tries the relay's `GET /config` (1.8 s timeout) and falls back to the mock if no settlement address comes back; `VITE_EBB_MOCK=0` forces the relay. Mock data always carries a "Mock data" chip in the header.
 
 Against testnet, keys live only in `~/.config/ebb/<name>.env` (mode 600):
 
@@ -242,7 +244,9 @@ pnpm --filter solver start --account solver2 --min-profit-bps 60    # optional, 
 pnpm --filter web dev                                               # goes live once the relay answers; connect QoreX on qorechain-diana
 ```
 
-An order from a maker who hasn't deposited is accepted but marked `funded: false`; solvers skip it and the book shows "Awaiting deposit".
+In the browser, ML-DSA-87 signatures come from the signer chosen in the header: click "No signer" (or the trade card's "Choose signer") and pick QoreX, or a demo key file for a throwaway testnet account written by `pnpm --filter @ebb/cli ebb account export-demo-key <name> --out <file>`. The chip then reads "QoreX" or "Demo key". The app refuses a demo key off testnet or if it doesn't match the account's on-chain key.
+
+An order from a maker who hasn't deposited is accepted but marked `funded: false`; solvers skip it and the book shows "awaiting deposit".
 
 Ports: the relay listens on `EBB_RELAY_PORT` (default `8787`, host `EBB_RELAY_HOST`, default `127.0.0.1`), the web server on `5173` unless you pass `-- --port`. The web dev proxy sends `/relay` to `http://localhost:8787`; change that with `EBB_RELAY_PROXY`, or point the app at the relay directly with `VITE_RELAY_URL` (`apps/web/.env.example`) and allow the origin with `EBB_CORS_ORIGINS` (default `http://localhost:5173,http://127.0.0.1:5173`):
 
@@ -328,7 +332,7 @@ From QoreChain (Apache-2.0, QoreChain Association):
 
 Cryptography and chain tooling: [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) 0.7.1 (MIT) for ML-DSA-87, used directly by the SDK and the Foundry ffi helpers and also through `@qorechain/pqc`; `@noble/hashes`, `@scure/base` and `@scure/bip39` (MIT); [viem](https://viem.sh) (MIT); `@cosmjs/stargate` (Apache-2.0); [Foundry](https://getfoundry.sh) and [forge-std](https://github.com/foundry-rs/forge-std) (MIT / Apache-2.0).
 
-Apps: [Fastify](https://fastify.dev) and `@fastify/cors`, [pino](https://getpino.io), [commander](https://github.com/tj/commander.js), [Vite](https://vite.dev), [React](https://react.dev), [wagmi](https://wagmi.sh), [RainbowKit](https://rainbowkit.com), [TanStack Query](https://tanstack.com/query), [Motion](https://motion.dev) and [Tailwind CSS](https://tailwindcss.com) (all MIT); [Lucide](https://lucide.dev) (ISC); Schibsted Grotesk and IBM Plex Mono (SIL OFL 1.1) via Fontsource. Dev tooling: TypeScript, Vitest, Biome, ESLint, tsx.
+Apps: [Fastify](https://fastify.dev) and `@fastify/cors`, [pino](https://getpino.io), [commander](https://github.com/tj/commander.js), [Vite](https://vite.dev), [React](https://react.dev), [wagmi](https://wagmi.sh), [RainbowKit](https://rainbowkit.com), [TanStack Query](https://tanstack.com/query), [Motion](https://motion.dev) and [Tailwind CSS](https://tailwindcss.com) (all MIT); [Lucide](https://lucide.dev) (ISC); Bricolage Grotesque and IBM Plex Mono (SIL OFL 1.1) via Fontsource. Dev tooling: TypeScript, Vitest, Biome, ESLint, tsx.
 
 Ideas borrowed, not code: [UniswapX](https://github.com/Uniswap/UniswapX) for Dutch decay rounding toward the start value, a separate deadline and an exclusive-filler window; [CoW Protocol](https://cow.fi) for partial-fill rounding and pre-signing, which inspired verify-once; [1inch Fusion](https://1inch.io) for epoch-based mass cancel; [Permit2](https://github.com/Uniswap/permit2) for ordered withdrawal nonces; Uniswap v2 for the constant-product formula with a 0.3% fee in the demo AMM. Notes in [R6](docs/research/R6-prior-art.md). Of Plinth, the other intents project in this category, we read only the public README, never the code ([PLAN §1](docs/PLAN.md)).
 

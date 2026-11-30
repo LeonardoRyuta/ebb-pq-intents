@@ -30,7 +30,7 @@ pnpm --filter solver start --account solver1 --dry-run              # quote and 
 |---|---|
 | `EBB_RELAY` | relay URL (default `http://localhost:8787`) |
 | `EBB_RPC` / `EBB_REST` | EVM RPC and Cosmos LCD (testnet defaults) |
-| `EBB_SOLVER_TOKEN` | the same secret as the relay's. Lets the bot push its log lines to `POST /solver/log` for the UI panel |
+| `EBB_SOLVER_TOKEN` | the same secret as the relay's. Lets the bot push its log lines to `POST /solver/log` for the web app's solver-window chip |
 | `EBB_SETTLEMENT`, `EBB_AMM`, `EBB_TOKEN_QUSD`, `EBB_TOKEN_QETH` | override `deployments/9800.json` |
 | `EBB_CONFIG_DIR` | account directory (default `~/.config/ebb`; files `<account>.env`) |
 | `EBB_LOG_LEVEL` | pino level |
@@ -88,7 +88,7 @@ Logs. Each event is a pino line on stdout and is also pushed to the relay:
 `{ts, solver, kind: quote|fill|skip|idle|window|error, orderHash?, details}`. Quotes are throttled per order.
 Nothing secret is ever logged.
 
-Two periodic lines keep the UI panels alive:
+Two periodic lines keep the web app's solver-window chip current:
 - Window heartbeat (`window`, `details.event = "heartbeat"`). It is sent at startup and every 30 s, and
   reports the window's live state, remaining blocks, txs and budget (uqor), the expiry height and the
   allowed targets, from the read-only `WindowManager.status()`.
