@@ -63,7 +63,7 @@ The honest path ran on the same contracts: a deposit, a Dutch fill, two partial 
 
 ![Trade on testnet: the order card with the live ebb bar, beside the order book and recent fills](apps/web/docs/screenshots/main-live-1920.png)
 
-The UI with no chain and no wallet (Node 22.13+, pnpm 10):
+The UI with no chain and no wallet (Node 22.13+, pnpm 10). The commands are bash; on Windows use Git Bash or WSL, since `VAR=x cmd` doesn't work in PowerShell:
 
 ```bash
 git clone https://github.com/LeonardoRyuta/ebb-pq-intents && cd ebb-pq-intents
@@ -71,7 +71,7 @@ pnpm install
 VITE_EBB_MOCK=1 pnpm --filter web dev      # http://localhost:5173: Trade (with the order book), Vault, Drill
 ```
 
-The contract tests ([Foundry](https://getfoundry.sh)):
+The contract tests ([Foundry](https://getfoundry.sh), with `forge` on your PATH):
 
 ```bash
 git submodule update --init --recursive
@@ -183,13 +183,13 @@ Sequence diagrams for every flow are in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Tests and audits
 
-256 Foundry tests pass in two modes: fixtures, and real ML-DSA-87 signing and verification through `vm.ffi`. They include a Q-Day attacker suite (`QDayAttack.t.sol`), invariants, and cross-language vectors that pin the TypeScript SDK to the bytes Solidity builds (`CrossLang.t.sol`).
+256 Foundry tests pass in each of two modes: fixtures, and real ML-DSA-87 signing and verification through `vm.ffi`. They include a Q-Day attacker suite (`QDayAttack.t.sol`), invariants, and cross-language vectors that pin the TypeScript SDK to the bytes Solidity builds (`CrossLang.t.sol`).
 
 The internal review (an agent that hadn't written the code) found 0 Critical, 0 High, 1 Medium (M-1), 3 Low and 9 Info, all fixed or documented in `45c4b5b`. QCAI stage 1, on the draft at `6d41e84`, scored 85/100, risk MEDIUM, with 5 findings (1 High, 2 Medium, 1 Low, 1 Info). Stage 2, on the deployed code at `45c4b5b`, scored 85/100 and MEDIUM again: 5 findings, three of them repeats. We checked all ten against the code: none needed a source change, and each decision has a test in `QCAI1.t.sol` or `QCAI2.t.sol`. Both B-1 (a cancel bug we deliberately left in that draft) and M-1 were in the code it read; neither is among its five. Details and the finding-by-finding table: [AUDIT.md](docs/AUDIT.md).
 
 ## Full setup
 
-Requirements: [Foundry](https://getfoundry.sh), Node 22.13+ (the relay uses `node:sqlite`), pnpm 10, npm (for `contracts/ffi` only) and [gitleaks](https://github.com/gitleaks/gitleaks) (the pre-commit hook needs it). The live web demo also needs [QoreX](https://chromewebstore.google.com/detail/qorex/cflpnggbnnifibblifgbeobogdpfjpcg) 0.4.0+ in Chrome or Edge, set to testnet (diana).
+Requirements: [Foundry](https://getfoundry.sh) (`forge` on PATH), Node 22.13+ (the relay uses `node:sqlite`), pnpm 10, npm (for `contracts/ffi` only) and [gitleaks](https://github.com/gitleaks/gitleaks) (the pre-commit hook needs it). The live web demo also needs [QoreX](https://chromewebstore.google.com/detail/qorex/cflpnggbnnifibblifgbeobogdpfjpcg) 0.4.0+ in Chrome or Edge, set to testnet (diana).
 
 ```bash
 git clone https://github.com/LeonardoRyuta/ebb-pq-intents && cd ebb-pq-intents
@@ -215,6 +215,8 @@ TypeScript workspace (SDK, CLI, relay, solver, web):
 pnpm install
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
 ```
+
+`pnpm install` warns "Ignored build scripts: bufferutil, esbuild, keccak, utf-8-validate". That's expected; nothing here needs them, so there is no need to run `pnpm approve-builds`.
 
 ### The local demo
 
@@ -248,11 +250,11 @@ In the browser, ML-DSA-87 signatures come from the signer chosen in the header: 
 
 An order from a maker who hasn't deposited is accepted but marked `funded: false`; solvers skip it and the book shows "awaiting deposit".
 
-Ports: the relay listens on `EBB_RELAY_PORT` (default `8787`, host `EBB_RELAY_HOST`, default `127.0.0.1`), the web server on `5173` unless you pass `-- --port`. The web dev proxy sends `/relay` to `http://localhost:8787`; change that with `EBB_RELAY_PROXY`, or point the app at the relay directly with `VITE_RELAY_URL` (`apps/web/.env.example`) and allow the origin with `EBB_CORS_ORIGINS` (default `http://localhost:5173,http://127.0.0.1:5173`):
+Ports: the relay listens on `EBB_RELAY_PORT` (default `8787`, host `EBB_RELAY_HOST`, default `127.0.0.1`), the web server on `5173` unless you pass `--port` (no `--` with pnpm 10: `pnpm --filter web dev --port 5180 --strictPort`). The web dev proxy sends `/relay` to `http://localhost:8787`; change that with `EBB_RELAY_PROXY`, or point the app at the relay directly with `VITE_RELAY_URL` (`apps/web/.env.example`) and allow the origin with `EBB_CORS_ORIGINS` (default `http://localhost:5173,http://127.0.0.1:5173`):
 
 ```bash
 EBB_RELAY_PORT=9000 EBB_CORS_ORIGINS=http://localhost:5180 pnpm --filter relay start
-VITE_RELAY_URL=http://localhost:9000 pnpm --filter web dev -- --port 5180
+VITE_RELAY_URL=http://localhost:9000 pnpm --filter web dev --port 5180 --strictPort
 ```
 
 On Windows, stopping the shell can leave `node.exe` children holding the ports; `scripts/dev/stop.ps1` finds and stops them.
