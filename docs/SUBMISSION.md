@@ -132,10 +132,10 @@ MIT (`LICENSE` at the repo root).
 ## Pre-submit checklist
 
 Repository:
-- [ ] The repo is public at https://github.com/LeonardoRyuta/ebb-pq-intents, `main` is pushed, and CI is green (contracts, typescript, gitleaks).
-- [ ] `LICENSE` (MIT) is at the root, and the README credits the kits, templates and libraries.
-- [ ] `gitleaks git` over the full history is clean. No `.env`, recovery codes or mnemonics anywhere.
-- [ ] The README links to THREAT_MODEL, AUDIT, ARCHITECTURE and AI_USAGE, and every link resolves on GitHub.
+- [x] The repo is public at https://github.com/LeonardoRyuta/ebb-pq-intents, `main` is pushed, and CI is green (contracts, typescript, gitleaks).
+- [x] `LICENSE` (MIT) is at the root, and the README credits the kits, templates and libraries.
+- [x] `gitleaks git` over the full history is clean. No `.env`, recovery codes or mnemonics anywhere.
+- [x] The README links to THREAT_MODEL, AUDIT, ARCHITECTURE and AI_USAGE, and every link resolves on GitHub.
 - [ ] No `TODO` left in README.md, docs/AUDIT.md or docs/SUBMISSION.md (`grep -rn TODO README.md docs/*.md AI_USAGE.md`).
 
 Chain:
@@ -153,9 +153,9 @@ Audit:
 - [x] AUDIT.md explains "Quantum readiness: Not scored".
 
 Tests:
-- [ ] `forge test` passes, and the count in the README matches.
-- [ ] `EBB_FFI=true FOUNDRY_PROFILE=ffi forge test` passes.
-- [ ] `pnpm typecheck && pnpm lint && pnpm test && pnpm build` passes.
+- [x] `forge test` passes, and the count in the README matches.
+- [x] `EBB_FFI=true FOUNDRY_PROFILE=ffi forge test` passes.
+- [x] `pnpm typecheck && pnpm lint && pnpm test && pnpm build` passes.
 
 Media and form:
 - [ ] The video is 3:00 or less, uploaded, and plays logged out. The live demo shows testnet, not mock, or is captioned honestly.
