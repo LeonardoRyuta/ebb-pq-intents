@@ -9,12 +9,13 @@
 - Relay: SSE backlog replay, heartbeats, `funded` flag. Docs match the current UI; video shot list rewritten for the new screens.
 - Fresh-clone README test passed; `scripts/dev/stop.ps1` stops local dev processes.
 
-## Waiting on Leo
-1. Optional: QoreX `signArbitrary` probe (the code TODO in `packages/ebb-sdk/src/signer.ts`; README Limitations says it is unverified).
-2. Video: footage recorded (`video-out/ebb-demo-full.webm`, 2:48, silent; timings in docs/VIDEO.md). Leo records the voice-over and uploads; delete `~/.config/ebb/maker2.demo.json` after.
-3. Voice check: the `TODO(Leo: voice check)` lines in AI_USAGE.md and docs/VIDEO.md.
-4. Registration confirmation on build.qorechain.io.
-5. Submission: the `TODO(Leo)` fields in docs/SUBMISSION.md and AI_USAGE.md, then the form.
+- Explain mode in the web app (? in the header); demo video published (https://youtu.be/iW8qGYgY2VQ).
+- Project page created on build.qorechain.io (https://build.qorechain.io/p/ebb): 2/2 SDKs verified; on chain verified: EVM window, hybrid ML-DSA-87 txs, PQC key registration. Mini-challenge "First contract with a PQC check" earned with the settlement deployment tx. GitHub App installed; commits counted from install onwards.
+- AI_USAGE.md signed off; no TODO markers left in the README or docs.
+
+## Open
+1. On the project page, "Solidity PQC signature check" and "Solidity PQC key status" are declared but not yet verified. The page reads only the 5 listed addresses; adding the settlement contract (qor1psk708ug9w43rww0s0m6x8cz0g57vk246f2qwk) in place of Solver 2 may fix it.
+2. Optional: QoreX `signArbitrary` probe (code TODO in `packages/ebb-sdk/src/signer.ts`; README Limitations says it is unverified).
 
 ## Deadlines
-- Feature freeze Tue 1 Dec 18:00 UTC; submission ready Wed 2 Dec 18:00 UTC.
+- Submissions close Wed 2 Dec 23:59 UTC; the project page is the entry and goes read-only after that. Checks 3 to 5 Dec, judging 6 to 15 Dec.
