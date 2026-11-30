@@ -57,9 +57,9 @@ The attacker. Holds the victim's secp256k1 key and a second stolen solver key; t
 
 What went wrong first. At 23:27 the same drill ran against our first deployment and scored 14 of 16. Ebb would credit a balance to an address with no PQC key, and on QoreChain whoever registers that address first owns it. Our internal review (an agent that had not written the code) found it (M-1); the fix is commit 45c4b5b. The cost: proceeds can no longer go to a fresh cold wallet.
 
-How it trades. The maker deposits once, then signs orders in QoreX (signArbitrary). The amount owed falls linearly from start to the maker's floor; competing solvers fill when it beats the AMM, paying gas from EVM windows scoped to the settlement and their tokens. In the testnet run, a 1 qETH order falling from 3,400 to 3,000 qUSD over 90 s was filled about 50 s in, when it stood at 3,177.777778 qUSD by the solver's reckoning. Partial fills reuse a verify-once cache bound to keccak256(pubkey): 103,656 gas instead of 357,478 for the cold fill. Cancels, epoch bumps and withdrawals are ML-DSA-signed and anyone can relay them; msg.sender is never an authority. Every signed message binds the EVM chain id, the settlement address and the Cosmos chain id.
+How it trades. The maker deposits once, then signs orders with ML-DSA-87: in the browser through QoreX signArbitrary or a demo key file (the recorded testnet runs signed with local keys through the SDK). The amount owed falls linearly from start to the maker's floor; competing solvers fill when it beats the AMM, paying gas from EVM windows scoped to the settlement and their tokens. In the testnet run, a 1 qETH order falling from 3,400 to 3,000 qUSD over 90 s was filled about 50 s in, when it stood at 3,177.777778 qUSD by the solver's reckoning. Partial fills reuse a verify-once cache bound to keccak256(pubkey): 103,656 gas instead of 357,478 for the cold fill. Cancels, epoch bumps and withdrawals are ML-DSA-signed and anyone can relay them; msg.sender is never an authority. Every signed message binds the EVM chain id, the settlement address and the Cosmos chain id.
 
-QoreChain features used: pqcVerify (0x…0a01) and pqcKeyStatus (0x…0a02) behind gas-capped wrappers that fail closed (mainnet's precompiles are inactive, so Ebb reverts PqcUnavailable there); scoped EVM windows (solver: settlement, AMM, tokens; relay: settlement only) opened by hybrid-signed MsgOpenEVMWindow; QoreX signArbitrary; QoreX RainbowKit.
+QoreChain features used: pqcVerify (0x…0a01) and pqcKeyStatus (0x…0a02) behind gas-capped wrappers that fail closed (mainnet's precompiles are inactive, so Ebb reverts PqcUnavailable there); scoped EVM windows (solver: settlement, AMM, tokens; relay: settlement only) opened by hybrid-signed MsgOpenEVMWindow; QoreX signArbitrary (wired in, not yet checked against a live QoreX signature); QoreX RainbowKit.
 
 Checks: 256 Foundry tests, passing with fixtures and again with real ML-DSA-87 signing and verification through vm.ffi, including a Q-Day attacker suite and invariants; cross-language vectors pin the TypeScript SDK to the Solidity bytes. Internal review: 0 Critical, 0 High, 1 Medium (M-1), 3 Low, all fixed or documented. QCAI AI audit, run twice: 85/100, risk MEDIUM on the draft and again on the deployed code; all 10 findings answered with a test in docs/AUDIT.md, none needed a code change.
 
@@ -85,7 +85,7 @@ TODO(Leo): https://youtu.be/…
 ## Demo URL
 
 ```
-TODO(Leo): the demo is local-only by decision (see README "Run it"). Use the video link or the repo README link here, unless a hosted build is added.
+https://github.com/LeonardoRyuta/ebb-pq-intents#run-it
 ```
 
 ## Featured image
@@ -94,7 +94,7 @@ TODO(Leo): the demo is local-only by decision (see README "Run it"). Use the vid
 
 ## Testnet addresses
 
-Paste into the "Testnet addresses" section, then press Check again.
+The form takes at most 5 addresses. Entered on 2026-11-30: Solver 1, Relay submitter, Maker 2, Deployer, Solver 2 (between them: hybrid window opening, PQC key registration, scoped windows, and the fills that call pqcVerify / pqcKeyStatus). The full list, for reference:
 
 ```
 qor1psk708ug9w43rww0s0m6x8cz0g57vk246f2qwk   EbbSettlement   (0x0c2de79f882bab11b9cf83f7a31f027a29e65955)
@@ -116,7 +116,7 @@ Source: `deployments/9800.json` and `deployments/accounts.json`. Only txs from l
 
 ## Kits and network features (declared)
 
-- Kits: `@qorechain/sdk`, `@qorechain/qorex-rainbowkit`. TODO(Leo): pick from the form's list.
+- Kits: `@qorechain/sdk`, `@qorechain/qorex-rainbowkit` (the two in our package.json files; the form verifies kits from them). Ticked on the form.
 - Network features: EVM window (including scoped `allowed_targets`), hybrid tx (window opening), PQC key registration, Solidity PQC signature check (`pqcVerify` + `pqcKeyStatus`). Check that each shows Verified after Check again.
 
 ## Special awards
