@@ -51,7 +51,8 @@ export function useBalances(owner: Address | undefined) {
   const [data, setData] = useState<Balances | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lastFill = useEbb((s) => s.lastFill);
-  const refresh = useCallback(() => {
+  const balanceTick = useEbb((s) => s.balanceTick);
+  const read = useCallback(() => {
     if (!owner || !ready) return;
     ebb
       .balances(owner)
@@ -62,7 +63,12 @@ export function useBalances(owner: Address | undefined) {
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [owner, ready]);
   useEffect(() => {
-    refresh();
-  }, [refresh, lastFill]);
+    read();
+  }, [read, lastFill, balanceTick]);
+  // After an action, the relay answers once the tx is sent, not mined (~1.5 s blocks): read again a few times.
+  const refresh = useCallback(() => {
+    read();
+    for (const ms of [2500, 6000]) setTimeout(read, ms);
+  }, [read]);
   return { data: owner && data?.owner === owner ? data : null, error, refresh };
 }

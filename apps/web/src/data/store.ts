@@ -18,6 +18,8 @@ export interface EbbState {
   marketHistory: readonly MarketTick[];
   /** Order hashes that changed in the last event, for row flashes. */
   lastFill?: FillEvent;
+  /** Bumped on any on-chain event that changes an internal balance (withdraw, deposit, cancel, epoch). */
+  balanceTick?: number;
   /** True while a screen shows simulated data in live mode (the Attack console without a recorded run). */
   simulatedOnScreen?: boolean;
 }
@@ -59,7 +61,8 @@ function apply(e: EbbEvent) {
     case "cancel":
     case "epoch":
     case "withdraw":
-      // Order status changes arrive as `order` events; these are for toasts and the log.
+      // Order status changes arrive as `order` events; here we only tell balance views to re-read.
+      set({ balanceTick: (state.balanceTick ?? 0) + 1 });
       break;
   }
 }
