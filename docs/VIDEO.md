@@ -84,7 +84,7 @@ Picture: the featured image (2:37). `github.com/LeonardoRyuta/ebb-pq-intents` fa
 
 The voice-over is about 355 words, roughly 2:30 at 140 words a minute, against 2:48 of footage. The tightest sections are the cold open (20 s for about 50 words) and what was at stake (19 s for about 50). If you run long there, start the next section's lines a beat late; the trade has slack while the price falls (0:53 to 1:21).
 
-TODO(Leo: voice check): read it aloud once. Change any sentence you wouldn't say.
+The voice-over was recorded and the video published on 2026-11-30: https://youtu.be/iW8qGYgY2VQ
 
 ## Recorded footage
 
