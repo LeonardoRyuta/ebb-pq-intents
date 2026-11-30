@@ -84,7 +84,7 @@ Receipts from the IR-1 deployment (`deployments/e2e-latest.json` and `attack-lat
 | bumpEpoch (ML-DSA, relayed) | 233,482 |
 | honest fill in the attack drill | 323,917 |
 | deposit / approve | 91,371 / 46,463 |
-| EbbSettlement creation | 2,420,343 (pre-IR-1: 2,396,351, TODO(verify): not in the committed deployment files) |
+| EbbSettlement creation | 2,420,343 (pre-IR-1: 2,396,351, from `deployments/9800.json` as committed in `d0a4a32`) |
 
 The cache hit saves about 220k gas against the warm cold fill (about 68%), because it skips the 4.6 KB of calldata under the EIP-7623 floor and the ~91k verify.
 

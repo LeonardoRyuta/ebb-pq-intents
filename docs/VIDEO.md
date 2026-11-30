@@ -104,7 +104,7 @@ All in `video-out/`, which is gitignored. The files are VP8 WebM, which YouTube 
 | 10 | `10-end-card.webm` | 11 s | `docs/assets/featured.png` and the repo URL |
 | | `ebb-demo-full.webm` | 2:48 | 01 to 10 joined, no gaps |
 
-Not recorded: the QoreX signing prompt. The trade is signed with the demo key, and the header says so. If the `signArbitrary` probe is done (`TODO(qorex-probe)`), a QoreX prompt shot can be cut in after 0:51; the voice-over doesn't depend on it.
+Not recorded: the QoreX signing prompt. The trade is signed with the demo key, and the header says so. If the QoreX `signArbitrary` probe is ever run, a QoreX prompt shot can be cut in after 0:51; the voice-over doesn't depend on it.
 
 ## Re-shooting
 

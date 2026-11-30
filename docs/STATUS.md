@@ -10,12 +10,11 @@
 - Fresh-clone README test passed; `scripts/dev/stop.ps1` stops local dev processes.
 
 ## Waiting on Leo
-1. Public links for the two QCAI reports, if the dashboard offers them (AUDIT.md TODOs).
-2. QoreX `signArbitrary` probe (`TODO(qorex-probe)`).
-3. Video: footage recorded (`video-out/ebb-demo-full.webm`, 2:48, silent; timings in docs/VIDEO.md). Leo records the voice-over and uploads; delete `~/.config/ebb/maker2.demo.json` after.
-4. Voice check: the `TODO(Leo: voice check)` lines in AI_USAGE.md and docs/VIDEO.md.
-5. Registration confirmation on build.qorechain.io.
-6. Submission: the `TODO(Leo)` fields in docs/SUBMISSION.md and AI_USAGE.md, then the form.
+1. Optional: QoreX `signArbitrary` probe (the code TODO in `packages/ebb-sdk/src/signer.ts`; README Limitations says it is unverified).
+2. Video: footage recorded (`video-out/ebb-demo-full.webm`, 2:48, silent; timings in docs/VIDEO.md). Leo records the voice-over and uploads; delete `~/.config/ebb/maker2.demo.json` after.
+3. Voice check: the `TODO(Leo: voice check)` lines in AI_USAGE.md and docs/VIDEO.md.
+4. Registration confirmation on build.qorechain.io.
+5. Submission: the `TODO(Leo)` fields in docs/SUBMISSION.md and AI_USAGE.md, then the form.
 
 ## Deadlines
 - Feature freeze Tue 1 Dec 18:00 UTC; submission ready Wed 2 Dec 18:00 UTC.

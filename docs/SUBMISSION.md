@@ -149,7 +149,7 @@ Chain:
 Audit:
 - [x] The stage-1 QCAI PDF (draft `6d41e84`) is in `docs/audit/`, and its findings are mapped in docs/AUDIT.md.
 - [x] The stage-2 QCAI PDF (final code `45c4b5b`) is in `docs/audit/`, and every finding from both stages is fixed with a test or explained.
-- [ ] The public audit links are in AUDIT.md.
+- [x] Both QCAI PDFs are in `docs/audit/` (the dashboard has no public report link; AUDIT.md says so).
 - [x] AUDIT.md explains "Quantum readiness: Not scored".
 
 Tests:

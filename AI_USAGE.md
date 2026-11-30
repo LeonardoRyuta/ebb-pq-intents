@@ -68,6 +68,6 @@ The steps no agent could or should do:
 
 AI-written code was reviewed by AI and by automated tools. I reviewed the decisions and the outputs, but nobody read all of the code line by line by hand. TODO(Leo): describe what you reviewed by hand. W7 and QCAI are both AI reviewers, so their blind spots may overlap; the one comparison we have is that W7 found M-1 and QCAI stage 1 didn't.
 
-The research relies on public docs and pages as of 2026-11-28. Some items were still unverified when written, for example the exact shape of a QoreX `signArbitrary` result (`TODO(qorex-probe)`).
+The research relies on public docs and pages as of 2026-11-28. Some items were still unverified when written, for example the exact shape of a QoreX `signArbitrary` result, which is still unverified (README, Limitations).
 
 Commit history doesn't show the AI's role. I turned off the `Co-Authored-By` trailers on commits and PRs on purpose (`.claude/settings.json`, logged in `docs/DECISIONS.md`), so this file is the record instead. The plan, spec, decision log, research notes and review report are committed, so the reasoning behind each choice can be traced. The prompts and agent transcripts are not in the repo. TODO(Leo): decide whether to publish an excerpt.

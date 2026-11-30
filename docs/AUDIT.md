@@ -8,13 +8,15 @@ QCAI stage 1 scored the draft 85/100, risk MEDIUM, with 5 findings. That draft (
 
 QCAI stage 2 read the final code (`45c4b5b`, the source deployed on testnet) and again scored 85/100, MEDIUM, with 5 findings. Three repeat stage 1 with a different emphasis, two are new (the epoch bump and front-running). None needed a code change; the new tests are in `contracts/test/QCAI2.t.sol`. [Triage below](#qcai-stage-2-findings). Stage 2 did not mention B-1 or M-1, both fixed by then.
 
+The dashboard's AI Audit page has no shareable report link, only Export PDF, so both PDFs are committed here.
+
 We follow the format of the QoreChain workshop vault's `audit/README.md`: audit the draft, fix every finding with a test, then audit the final code again. Reports live in [`docs/audit/`](audit/).
 
 | Stage | Input | Tool and setting | Report | Score / risk |
 |---|---|---|---|---|
-| Stage 1 (first complete draft) | `contracts/src/EbbSettlement.sol` + libs, flattened at commit `6d41e84` → [`docs/audit/stage1-EbbSettlement.flat.sol`](audit/stage1-EbbSettlement.flat.sol) | dashboard.qorechain.io → AI Audit → "Ethereum (EVM/Solidity)", network Testnet, 2026-11-29 | [`stage1-2026-11-29-qcai.pdf`](audit/stage1-2026-11-29-qcai.pdf), transcript [`stage1-2026-11-29-qcai.md`](audit/stage1-2026-11-29-qcai.md); public link TODO(Leo) | 85/100 / MEDIUM, 5 findings |
+| Stage 1 (first complete draft) | `contracts/src/EbbSettlement.sol` + libs, flattened at commit `6d41e84` → [`docs/audit/stage1-EbbSettlement.flat.sol`](audit/stage1-EbbSettlement.flat.sol) | dashboard.qorechain.io → AI Audit → "Ethereum (EVM/Solidity)", network Testnet, 2026-11-29 | [`stage1-2026-11-29-qcai.pdf`](audit/stage1-2026-11-29-qcai.pdf), transcript [`stage1-2026-11-29-qcai.md`](audit/stage1-2026-11-29-qcai.md) | 85/100 / MEDIUM, 5 findings |
 | Internal review #1 (W7, an AI reviewer that did not write the code) | `main` after the stage-1 draft (cross-maker cancel fix and gas caps included) | Line-by-line read, `forge test` in both modes, 7 PoC tests | [`docs/audit/internal-review-1.md`](audit/internal-review-1.md) | 0 Critical, 0 High, 1 Medium, 3 Low, 9 Info. All fixed or documented in `45c4b5b` |
-| Stage 2 (final) | Final `EbbSettlement` + libs, flattened at commit `45c4b5b` (the deployed source) → [`docs/audit/stage2-EbbSettlement.flat.sol`](audit/stage2-EbbSettlement.flat.sol) | Same setting, 2026-11-30 | [`stage2-2026-11-30-qcai.pdf`](audit/stage2-2026-11-30-qcai.pdf), transcript [`stage2-2026-11-30-qcai.md`](audit/stage2-2026-11-30-qcai.md); public link TODO(Leo) | 85/100 / MEDIUM, 5 findings |
+| Stage 2 (final) | Final `EbbSettlement` + libs, flattened at commit `45c4b5b` (the deployed source) → [`docs/audit/stage2-EbbSettlement.flat.sol`](audit/stage2-EbbSettlement.flat.sol) | Same setting, 2026-11-30 | [`stage2-2026-11-30-qcai.pdf`](audit/stage2-2026-11-30-qcai.pdf), transcript [`stage2-2026-11-30-qcai.md`](audit/stage2-2026-11-30-qcai.md) | 85/100 / MEDIUM, 5 findings |
 
 To reproduce the audit input:
 

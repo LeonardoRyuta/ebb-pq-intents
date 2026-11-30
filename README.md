@@ -157,7 +157,7 @@ The text is ASCII (lowercase `0x` hex, decimal integers, no trailing newline), s
 - `pqcVerify` (`0x…0a01`, selector `0xf52bde0a`) checks every signature (`PqcLib.verify`), capped at `75,000 + 8 × input length` gas because a malformed call burns everything it is forwarded (R8 saw ~4.9M).
 - `pqcKeyStatus` (`0x…0a02`, selector `0x850dfe51`) supplies the key (`PqcLib.provenKey`), which saves ~2.6 KB of EIP-7623-priced calldata. We decode the chain's real 4-output ABI; `@qorechain/evm@0.14` lists only 3 and drops `possessionProven`.
 - Scoped EVM windows (`MsgOpenEVMWindow.allowed_targets`), opened hybrid-signed via `EthNativeSigner({ signMode: "hybrid" })`. A stolen solver key with a live window can fill only at signed prices; the relay's window reaches only the settlement, which accepts nothing from it without a maker's signature.
-- QoreX `signArbitrary` (`window.qorex.native.signArbitrary("qorechain-diana", qor1, DATA)`) signs in the wallet; `QorexPqcSigner` (`packages/ebb-sdk/src/signer.ts`) extracts the ML-DSA-87 half. Its parser follows the documented message-signing-v1 shape, but we have not captured a live QoreX signature yet: `TODO(qorex-probe)`. `@qorechain/qorex-rainbowkit` connects the wallet.
+- QoreX `signArbitrary` (`window.qorex.native.signArbitrary("qorechain-diana", qor1, DATA)`) signs in the wallet; `QorexPqcSigner` (`packages/ebb-sdk/src/signer.ts`) extracts the ML-DSA-87 half. Its parser follows the documented message-signing-v1 shape, but we have not captured a live QoreX signature yet (see [Limitations](#limitations)). `@qorechain/qorex-rainbowkit` connects the wallet.
 
 | Account | EVM txs for | `allowed_targets` | Default size |
 |---|---|---|---|
@@ -316,7 +316,7 @@ qUSD, qETH and `MiniAMM` are worthless test contracts with an open, capped `mint
 
 The PQC precompiles are inactive on mainnet, so every Ebb path, deposits included, fails closed there with `PqcUnavailable`. Ebb does nothing on mainnet today.
 
-The QoreX signing path has not been checked against a live QoreX signature (`TODO(qorex-probe)`). The E2E and drill runs sign with local ML-DSA-87 keys through the SDK.
+The QoreX signing path has not been checked against a live QoreX signature: the parser in `QorexPqcSigner` follows the documented message-signing-v1 shape, and `src/signer.ts` marks it provisional. The E2E and drill runs sign with local ML-DSA-87 keys through the SDK.
 
 Future work: delegating a scoped, expiring session key with one ML-DSA statement, so the UI can sign many orders without a prompt each (R4 option b); a best-effort `fillBatch` (IR-1 I-1); a TWAP or sanity band for the solver's price (I-9); binding the key hash into the epoch so rotation is also a durable cancel-all (an L-2 option we didn't take); more relays and CoW-style direct matching.
 
